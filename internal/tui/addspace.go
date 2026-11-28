@@ -31,7 +31,10 @@ type addSpaceForm struct {
 	root    string
 	problem error
 	// save adds the repository at root in group, this machine's server's but in tests.
-	save    func(root, group string) error
+	save func(root, group string) error
+	// host is where the repository is, empty for this machine: another host's path is that host's, which
+	// its server checks when it adds it.
+	host    string
 	busy    bool
 	err     error
 	width   int
@@ -98,6 +101,10 @@ func (f *addSpaceForm) chosenGroup() string {
 // check works out what the path adds, as it is typed, so a path that cannot be added is refused before
 // anything is written.
 func (f *addSpaceForm) check() {
+	if f.host != "" {
+		f.root, f.problem = strings.TrimSpace(f.path.Value()), nil
+		return
+	}
 	f.root, f.problem = spaces.NewSpaceRoot(f.roots, f.path.Value())
 }
 
@@ -178,7 +185,11 @@ func (f *addSpaceForm) View() tea.View {
 func (f *addSpaceForm) render() string {
 	th, width := f.th, max(f.width-4, 20)
 	line := func(spans ...look.Span) string { return th.Render(look.Plain, spans...) }
-	lines := append([]string{line(look.Heading("Add a repository")), ""}, fieldLines(th, "repository", &f.path, width)...)
+	heading := "Add a repository"
+	if f.host != "" {
+		heading += " on " + f.host
+	}
+	lines := append([]string{line(look.Heading(heading)), ""}, fieldLines(th, "repository", &f.path, width)...)
 	groupAt := len(lines)
 	lines = append(append(lines, f.group.lines(f.onGroup(), width)...), "")
 	switch {
@@ -188,6 +199,9 @@ func (f *addSpaceForm) render() string {
 		lines = append(lines, line(th.Cut(width, look.Error(f.problem.Error()))...))
 	default:
 		says := "Adds " + config.Tilde(f.root) + " to this machine's spaces"
+		if f.host != "" {
+			says = "Adds the repository " + f.root + " is in to " + f.host + "'s spaces, as " + f.host + " finds it"
+		}
 		if g := f.chosenGroup(); g != "" {
 			says += ", in " + g
 		}
@@ -253,30 +267,51 @@ func (f *addSpaceForm) restore(d map[string]string) tea.Cmd {
 }
 
 // RunAddSpace runs the add space form, meant for a kitty popup, with path filled in and group chosen,
-// until the space is added or the form is left.
-func RunAddSpace(ctx context.Context, path, group string) error {
+// until the space is added or the form is left: on host, another host, a path there, which its server
+// adds.
+func RunAddSpace(ctx context.Context, path, group, host string) error {
 	cfg, err := loadForAdd()
 	if err != nil {
 		return err
 	}
-	if err := runPopup(ctx, openAddSpaceForm(cfg.Spaces, groupNames(cfg), path, group)); err != nil {
+	f := openAddSpaceForm(cfg.Spaces, groupsOn(cfg, host), path, group)
+	if host != "" {
+		f.host, f.save = host, func(root, group string) error {
+			return addOn(cfg, host, root, group)
+		}
+		f.check()
+	}
+	if err := runPopup(ctx, f); err != nil {
 		return fmt.Errorf("running the add space form: %w", err)
 	}
 	return nil
 }
 
 // AddSpace adds the repository at path to the spaces, in group, without asking, as the form does once
-// confirmed.
-func AddSpace(path, group string) error {
+// confirmed: on host, another host, a path there.
+func AddSpace(path, group, host string) error {
 	cfg, err := loadForAdd()
 	if err != nil {
 		return err
+	}
+	if host != "" {
+		return addOn(cfg, host, path, group)
 	}
 	root, err := spaces.NewSpaceRoot(cfg.Spaces, path)
 	if err != nil {
 		return err
 	}
 	return saveSpace(root, group)
+}
+
+// addOn has host's server add the repository path is in there, in group.
+func addOn(cfg config.Config, host, path, group string) error {
+	h, hangUp, err := spaces.HostOf(cfg, host)
+	if err != nil {
+		return err
+	}
+	defer hangUp()
+	return h.NewSpace(spaces.AdHocSpace{Root: path, Group: group})
 }
 
 // loadForAdd is the config, empty when there is none yet, as adding a space creates it.

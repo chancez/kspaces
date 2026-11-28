@@ -13,7 +13,7 @@ import (
 
 func (a *app) addCommand() *cobra.Command {
 	var yes bool
-	var group string
+	var group, host string
 	var window int
 	cmd := &cobra.Command{
 		Use:   "add [PATH]",
@@ -29,20 +29,21 @@ func (a *app) addCommand() *cobra.Command {
 			}
 			if window != 0 {
 				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
-					return spaces.AskAddSpace(cfg, st, group)
+					return spaces.AskAddSpace(cfg, st, group, host)
 				})
 			}
 			if !yes {
-				return tui.RunAddSpace(cmd.Context(), path, group)
+				return tui.RunAddSpace(cmd.Context(), path, group, host)
 			}
 			if path == "" {
 				return errors.New("--yes needs a PATH")
 			}
-			return tui.AddSpace(path, group)
+			return tui.AddSpace(path, group, host)
 		},
 	}
 	cmd.Flags().BoolVar(&yes, "yes", false, "add without asking")
 	cmd.Flags().StringVar(&group, "group", "", "put the space in this group")
+	cmd.Flags().StringVar(&host, "host", "", "add the repository on this host, one of [hosts], PATH being a path there, absolute or ~/")
 	a.fromFlag(cmd, &window, "the repository of its directory")
 	cmd.MarkFlagsMutuallyExclusive("from", "yes")
 	return cmd

@@ -335,8 +335,8 @@ func TestByHostOpensAdHoc(t *testing.T) {
 	}
 }
 
-// a opens the form that makes a space on the host under the cursor; A, the one that adds a repository,
-// only under this machine, whose config it is.
+// a opens the form that makes a space on the host under the cursor, and A the one that adds a repository
+// there.
 func TestByHostAddSpace(t *testing.T) {
 	e := newSidebarEnv(t)
 	calls := fakeKittenCalls(t)
@@ -361,7 +361,7 @@ func TestByHostAddSpace(t *testing.T) {
 			}
 		}
 	}
-	want := [][]string{{"a", "new-space", "white:"}, {"a", "new-space"}, {"A", "add"}}
+	want := [][]string{{"a", "new-space", "white:"}, {"A", "add", "--host", "white"}, {"a", "new-space"}, {"A", "add"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("launched %q\nwant %q", got, want)
 	}

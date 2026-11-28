@@ -45,11 +45,15 @@ func NewSpaceRoot(roots []string, path string) (string, error) {
 }
 
 // AskAddSpace opens the form that adds a space, in a popup as NewWorktree's, with the repository of the
-// window the sidebar is beside filled in, and group chosen, when not empty.
-func AskAddSpace(cfg config.Config, st kitty.State, group string) error {
+// window the sidebar is beside filled in, and group chosen, when not empty; on host, another host's, with
+// no path filled in, as that window's directory is this machine's.
+func AskAddSpace(cfg config.Config, st kitty.State, group, host string) error {
 	args := []string{"add"}
 	if group != "" {
 		args = append(args, "--group", group)
+	}
+	if host != "" {
+		return launchForm(cfg, st, formPanel, append(args, "--host", host)...)
 	}
 	if st.HomeDir != "" {
 		if top, err := repoRoot(st.HomeDir); err == nil {

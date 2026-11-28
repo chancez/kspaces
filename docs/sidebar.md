@@ -365,7 +365,7 @@ group, New space, and Add repository.
 | Group | Fold / Unfold group | `space` | hide or show a group's spaces, on its header |
 | Space | Select | | turn on the [select mode](#selecting) with the row ticked, a group's header too |
 | Space | New space | `a` | make an ad hoc space on the cursor's host, in a form; on every row |
-| Space | Add repository | `A` | add a repository to this machine's spaces, in a form; on every row of this machine's, on a group's header or its spaces' rows in that group |
+| Space | Add repository | `A` | add a repository to the spaces of the cursor's host, in a form; on a group's header or its spaces' rows in that group |
 
 Each item that changes something opens a form in a popup, with buttons and keys to confirm or cancel: an
 overlay over the window beside the sidebar, or with `[sidebar] popup = "panel"` a centered panel of its own,
@@ -640,7 +640,9 @@ below it puts the new space in one, `none` or the groups in the sidebar's order:
 one of its spaces' rows, that group at first, else `none`. Add has this machine's kspaces server keep the
 repository, last, in the group chosen, see [Order](#order); the config is left as it is, and every command
 then has it as a space, as one the config lists. Every sidebar shows the new space at its next refresh.
-**Remove space** on such a space forgets it there, its repository left as it is. `kspaces add [PATH] --group NAME` opens the form on a group. Left without adding, the form keeps
+**Remove space** on such a space forgets it there, its repository left as it is. Under another host the
+form takes a path there, absolute or `~/` for its home, and that host's server finds the repository it is
+in and adds it; `kspaces add --host HOST PATH` does the same. `kspaces add [PATH] --group NAME` opens the form on a group. Left without adding, the form keeps
 its path and group for the next time it opens on the same PATH and group.
 
 **Reply**, on a status entry, is for answering a program that waits, a blocked one above all, without

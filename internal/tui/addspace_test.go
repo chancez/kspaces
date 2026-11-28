@@ -125,7 +125,7 @@ func TestAddSpaceWithoutAsking(t *testing.T) {
 	got := []string{}
 	for _, p := range []string{filepath.Join(home, "plain"), filepath.Join(home, "repo", "sub"), "~/repo"} {
 		msg := "added"
-		if err := AddSpace(p, ""); err != nil {
+		if err := AddSpace(p, "", ""); err != nil {
 			msg = err.Error()
 		}
 		got = append(got, msg)
@@ -253,5 +253,25 @@ func TestAddSpaceFormDraft(t *testing.T) {
 	f.Update(keyMsg("ctrl+r"))
 	if got, want := f.draft(), map[string]string{"path": "~/repo", "group": "none"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("cleared to %v, want %v", got, want)
+	}
+}
+
+// On another host the form takes the path as that host's, which its server checks and resolves, adding it
+// in the group chosen.
+func TestAddSpaceFormOnHost(t *testing.T) {
+	var added []string
+	f := newAddSpaceForm(nil, []string{"lab"}, "~/src/homelab", "lab")
+	f.host, f.save = "white", func(root, group string) error { added = append(added, root+" "+group); return nil }
+	f.check()
+	f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
+	got := []string{formScreen(f)[1], formScreen(f)[6]}
+	_, cmd := f.Update(keyMsg("enter"))
+	if cmd == nil {
+		t.Fatal("enter added nothing")
+	}
+	f.Update(cmd())
+	want := []string{"  Add a repository on white", "  Adds the repository ~/src/homelab is in to white's spaces, as white finds it, in lab"}
+	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(added, []string{"~/src/homelab lab"}) {
+		t.Errorf("said %q, added %q\nwant %q, added the path in lab", got, added, want)
 	}
 }

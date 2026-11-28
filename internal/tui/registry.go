@@ -364,17 +364,13 @@ var (
 			return m.newSpace(s.host, s.group)
 		},
 	}
-	// actAddSpace adds a repository to this machine's config, so not with the cursor under another host,
-	// whose config it is not.
+	// actAddSpace adds a repository to the spaces of the host under the cursor.
 	actAddSpace = &interact.Action[*sidebar, spacesSubject]{
 		Title:   "Add repository",
 		Section: sectionSpace,
-		Applies: func(m *sidebar, s spacesSubject) bool {
-			return s.host == "" && (m.cursor < 0 || m.cursor >= len(m.rows) || m.rows[m.cursor].Host == "")
-		},
 		Run: func(m *sidebar, s spacesSubject) tea.Cmd {
 			m.remote = false
-			return m.addSpace(s.group)
+			return m.addSpace(s.group, s.host)
 		},
 	}
 )
