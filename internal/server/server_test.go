@@ -91,7 +91,8 @@ func (h *fakeHost) SaveLayout(key string, revision int64, l spaces.SharedLayout)
 	return h.store.SaveLayout(key, revision, l)
 }
 
-func (h *fakeHost) NewSpace(name, dir string) error {
+func (h *fakeHost) NewSpace(a spaces.AdHocSpace) error {
+	name, dir := a.Name, a.Dir
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.asked = append(h.asked, "new-space "+name+" "+dir)
@@ -486,7 +487,7 @@ func TestClientWorktrees(t *testing.T) {
 		if err := c.RemoveWorktree("/src/gr/.worktrees/dev", spaces.RemoveOptions{Force: true, DeleteBranch: true}); err != nil {
 			t.Fatal(err)
 		}
-		if err := c.NewSpace("scratch", "/tmp/x"); err != nil {
+		if err := c.NewSpace(spaces.AdHocSpace{Name: "scratch", Dir: "/tmp/x"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := c.RemoveSpace("scratch"); err != nil {

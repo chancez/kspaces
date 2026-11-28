@@ -35,8 +35,10 @@ type SpaceRemoval struct {
 	Host string
 	// AdHoc is an ad hoc space, its host's server's, see AdHocSpace.
 	AdHoc bool
-	// Root is a configured space's, empty for a topic space.
+	// Root is a repository's, empty for a topic space, and Kept says this machine's server keeps it rather
+	// than the config.
 	Root string
+	Kept bool
 	// Sessions are its kitty sessions with windows or a saved file, which go.
 	Sessions []string
 	// Provider are the provider's sessions in it, and those its kitty sessions' windows show.
@@ -69,6 +71,7 @@ func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 	if r.Root == "" {
 		r.AdHoc = hostHasAdHoc(cfg, r.Host, name)
 	}
+	r.Kept = r.Root != "" && slices.Contains(cfg.Kept, r.Root)
 	if len(cfg.Provider) > 0 {
 		r.Caps = ProviderCapabilities(cfg.Provider)
 	}
@@ -172,7 +175,11 @@ func RemoveSpace(cfg config.Config, ref string, fate Fate) error {
 		defer hangUp()
 		return errors.Join(append(errs, h.RemoveSpace(name))...)
 	}
-	if r.Root != "" {
+	switch {
+	case r.Kept:
+		// One this machine's server keeps, rather than the config.
+		errs = append(errs, ThisHost().EditSpaces(SpaceEdit{Op: EditForget, Key: r.Root}))
+	case r.Root != "":
 		errs = append(errs, config.SaveRemoveSpace(r.Root))
 	}
 	if r.Caps[CapRemoveSpace] && (r.Root == "" || fate == FateEnd) && !r.AdHoc {

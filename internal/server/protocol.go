@@ -91,6 +91,8 @@ type saved struct {
 
 // spaceParams are a new-space's and a remove-space's: the space's name, and where a new one starts.
 type spaceParams struct {
-	Name string `json:"name"`
-	Dir  string `json:"dir,omitempty"`
+	Name  string `json:"name"`
+	Dir   string `json:"dir,omitempty"`
+	Root  string `json:"root,omitempty"`
+	Group string `json:"group,omitempty"`
 }

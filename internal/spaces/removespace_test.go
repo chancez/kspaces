@@ -94,3 +94,49 @@ func TestRemoveTopicSpace(t *testing.T) {
 		t.Error("default could be removed")
 	}
 }
+
+// Removing a repository this machine's server keeps forgets it there, the config and the repository left
+// as they are.
+func TestRemoveKeptSpace(t *testing.T) {
+	r := gittest.New(t)
+	r.Commit("first")
+	name := filepath.Base(r.Dir)
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	UseHost(nil)
+	defer UseHost(nil)
+	cfgPath := filepath.Join(home, "kspaces", "kspaces.toml")
+	if err := os.MkdirAll(filepath.Dir(cfgPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, []byte("spaces = [\"/src/kitty\"]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ThisHost().NewSpace(AdHocSpace{Root: r.Dir, Group: "work"}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	t.Setenv("PATH", dir+":/bin:/usr/bin")
+	fakeKittenLs(t, dir, `[]`)
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := PlanSpaceRemoval(cfg, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !plan.Kept || plan.Root != r.Dir {
+		t.Errorf("plan %+v, want %s kept", plan, r.Dir)
+	}
+	if err := RemoveSpace(cfg, name, FateEnd); err != nil {
+		t.Fatal(err)
+	}
+	hd, _ := ThisHost().Load(false)
+	data, _ := os.ReadFile(cfgPath)
+	got := []any{hd.AdHoc, string(data)}
+	if want := []any{[]AdHocSpace{}, "spaces = [\"/src/kitty\"]\n"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

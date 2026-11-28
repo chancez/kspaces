@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/state"
 )
 
 // HostData is what a host's server holds of the host, see docs/server.md: its config, or why it could not
@@ -48,8 +50,8 @@ type Host interface {
 	// SaveLayout saves l as the layout of the copy key names, if it is still at revision, and is its new
 	// revision; ErrLayoutConflict when it is not.
 	SaveLayout(key string, revision int64, l SharedLayout) (int64, error)
-	// NewSpace makes an ad hoc space on the host, see AdHocSpace.
-	NewSpace(name, dir string) error
+	// NewSpace keeps a, an ad hoc space or a repository, on the host, last, see AdHocSpace.
+	NewSpace(a AdHocSpace) error
 	// RemoveSpace removes the host's ad hoc space name, ending the provider's sessions in it there.
 	RemoveSpace(name string) error
 	// EditSpaces changes the spaces and groups the host keeps, see SpaceEdit.
@@ -69,12 +71,17 @@ func UseHost(h Host) {
 }
 
 // ThisHost is the host data's source UseHost set, else a LocalHost of the process's own that leaves git
-// and gh alone, as in tests.
+// and gh alone, as in tests, keeping its spaces where a server would.
 func ThisHost() Host {
 	hostMu.Lock()
 	defer hostMu.Unlock()
 	if thisHost == nil {
-		thisHost = &LocalHost{load: loadHost}
+		h := &LocalHost{load: loadHost}
+		// Its spaces where a server's are, so the config sees the repositories it keeps, see keptRoots.
+		if dir, err := state.Dir(); err == nil {
+			h.adHoc.path = filepath.Join(dir, "spaces.json")
+		}
+		thisHost = h
 	}
 	return thisHost
 }
@@ -204,16 +211,28 @@ func (h *LocalHost) SaveLayout(key string, revision int64, l SharedLayout) (int6
 	return h.layouts.save(key, revision, l)
 }
 
-// NewSpace keeps the ad hoc space name, starting in dir, and loads, so it shows at once.
-func (h *LocalHost) NewSpace(name, dir string) error {
+// NewSpace keeps a, an ad hoc space by its name or a repository by its root, which no other space here
+// may be, and loads, so it shows at once.
+func (h *LocalHost) NewSpace(a AdHocSpace) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
-	if err := CheckAdHocName(cfg, name); err != nil {
+	if a.Group != "" {
+		if err := CheckGroupName(a.Group); err != nil {
+			return err
+		}
+	}
+	a.Config = false
+	if a.Root != "" {
+		if slices.Contains(cfg.Spaces, a.Root) {
+			return fmt.Errorf("%s is already a space", config.Tilde(a.Root))
+		}
+		a.Name, a.Dir = "", ""
+	} else if err := CheckAdHocName(cfg, a.Name); err != nil {
 		return err
 	}
-	if err := h.adHoc.add(AdHocSpace{Name: name, Dir: dir}); err != nil {
+	if err := h.adHoc.add(a); err != nil {
 		return err
 	}
 	h.Load(true)

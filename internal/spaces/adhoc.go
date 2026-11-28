@@ -232,10 +232,13 @@ func AdHocDir(dir string) (string, error) {
 	return abs, nil
 }
 
-// AskNewSpace opens the form that makes an ad hoc space on host, empty for this machine, in a popup as
-// NewWorktree's.
-func AskNewSpace(cfg config.Config, st kitty.State, host string) error {
+// AskNewSpace opens the form that makes an ad hoc space on host, empty for this machine, in group, empty
+// for none, in a popup as NewWorktree's.
+func AskNewSpace(cfg config.Config, st kitty.State, host, group string) error {
 	args := []string{"new-space"}
+	if group != "" {
+		args = append(args, "--group", group)
+	}
 	if host != "" {
 		args = append(args, host+":")
 	}

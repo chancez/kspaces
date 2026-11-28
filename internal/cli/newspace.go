@@ -9,7 +9,7 @@ import (
 )
 
 func (a *app) newSpaceCommand() *cobra.Command {
-	var dir string
+	var dir, group string
 	var stay bool
 	cmd := &cobra.Command{
 		Use:   "new-space [[HOST:]NAME]",
@@ -29,7 +29,7 @@ NAME, or with HOST: alone, it opens a form that asks for them.`,
 				host, name = spaces.SplitCopy(args[0])
 			}
 			if name == "" {
-				return tui.RunNewSpace(cmd.Context(), cfg, host, dir)
+				return tui.RunNewSpace(cmd.Context(), cfg, host, dir, group)
 			}
 			h, hangUp := spaces.ThisHost(), func() {}
 			if host != "" {
@@ -40,7 +40,7 @@ NAME, or with HOST: alone, it opens a form that asks for them.`,
 				return err
 			}
 			defer hangUp()
-			if err := h.NewSpace(name, dir); err != nil {
+			if err := h.NewSpace(spaces.AdHocSpace{Name: name, Dir: dir, Group: group}); err != nil {
 				return err
 			}
 			if stay {
@@ -51,5 +51,6 @@ NAME, or with HOST: alone, it opens a form that asks for them.`,
 	}
 	cmd.Flags().StringVar(&dir, "dir", "", "the directory its windows start in, the host's home directory by default; another host's as that host has it")
 	cmd.Flags().BoolVar(&stay, "background", false, "make it without switching to it")
+	cmd.Flags().StringVar(&group, "group", "", "put it in this group of its host's")
 	return cmd
 }

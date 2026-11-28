@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path/filepath"
 	"strings"
 
 	"charm.land/bubbles/v2/textinput"
@@ -17,9 +16,8 @@ import (
 )
 
 // addSpaceForm asks for a repository, and the group to put it in when there are groups, shows the root it
-// would add or why it cannot, and adds it to the config's spaces, in the file of the group's spaces. The
-// sidebars pick it up when they next read the config. It is meant for a kitty popup, like the new worktree
-// form.
+// would add or why it cannot, and adds it to this machine's spaces, which its server keeps, see
+// spaces.AdHocSpace. It is meant for a kitty popup, like the new worktree form.
 type addSpaceForm struct {
 	th *look.Theme
 	// The configured spaces, to refuse one already there.
@@ -32,8 +30,8 @@ type addSpaceForm struct {
 	// root is what the path adds, or problem why it cannot be added, for the path as typed.
 	root    string
 	problem error
-	// file is the config file the space goes in, for the group chosen.
-	file    string
+	// save adds the repository at root in group, this machine's server's but in tests.
+	save    func(root, group string) error
 	busy    bool
 	err     error
 	width   int
@@ -57,8 +55,13 @@ func newAddSpaceForm(roots, groups []string, path, group string) *addSpaceForm {
 			nil, false, &noChoice{name: "none"}, group, nil, nil)}
 	moveFocus(f.fields(), &f.focus, 0)
 	f.check()
-	f.locate()
+	f.save = saveSpace
 	return f
+}
+
+// saveSpace adds the repository at root to this machine's spaces, in group.
+func saveSpace(root, group string) error {
+	return spaces.ThisHost().NewSpace(spaces.AdHocSpace{Root: root, Group: group})
 }
 
 type addedMsg struct{ err error }
@@ -83,7 +86,6 @@ func (f *addSpaceForm) onGroup() bool { return f.group.picks() && f.focus == 1 }
 func (f *addSpaceForm) cycleGroup(delta int) tea.Cmd {
 	f.group.cycle(delta)
 	f.focus = 1
-	f.locate()
 	return moveFocus(f.fields(), &f.focus, 0)
 }
 
@@ -99,16 +101,10 @@ func (f *addSpaceForm) check() {
 	f.root, f.problem = spaces.NewSpaceRoot(f.roots, f.path.Value())
 }
 
-// locate works out the file the space goes in, for the group chosen. A config that cannot be read says
-// why when the space is added.
-func (f *addSpaceForm) locate() {
-	f.file, _ = config.GroupFile(f.chosenGroup())
-}
-
 func (f *addSpaceForm) add() tea.Cmd {
 	f.busy, f.err = true, nil
-	root, group := f.root, f.chosenGroup()
-	return func() tea.Msg { return addedMsg{config.SaveSpace(root, group)} }
+	save, root, group := f.save, f.root, f.chosenGroup()
+	return func() tea.Msg { return addedMsg{save(root, group)} }
 }
 
 func (f *addSpaceForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -191,12 +187,9 @@ func (f *addSpaceForm) render() string {
 	case f.problem != nil:
 		lines = append(lines, line(th.Cut(width, look.Error(f.problem.Error()))...))
 	default:
-		says := "Adds " + config.Tilde(f.root) + " to the spaces"
+		says := "Adds " + config.Tilde(f.root) + " to this machine's spaces"
 		if g := f.chosenGroup(); g != "" {
 			says += ", in " + g
-		}
-		if name := config.FileName(f.file); f.file != "" && name != "kspaces.toml" {
-			says += ", in " + name
 		}
 		lines = append(lines, line(th.Cut(width, look.Muted(says))...))
 	}
@@ -255,7 +248,6 @@ func (f *addSpaceForm) restore(d map[string]string) tea.Cmd {
 		f.group.choose(v)
 	}
 	f.check()
-	f.locate()
 	f.focus = 0
 	return moveFocus(f.fields(), &f.focus, 0)
 }
@@ -284,7 +276,7 @@ func AddSpace(path, group string) error {
 	if err != nil {
 		return err
 	}
-	return config.SaveSpace(root, group)
+	return saveSpace(root, group)
 }
 
 // loadForAdd is the config, empty when there is none yet, as adding a space creates it.
@@ -296,11 +288,7 @@ func loadForAdd() (config.Config, error) {
 	return cfg, err
 }
 
-// groupNames are the groups cfg's spaces are in, in the sidebar's order.
+// groupNames are this machine's groups, as its server keeps them and the config names them.
 func groupNames(cfg config.Config) []string {
-	var listed []spaces.Space
-	for _, root := range cfg.Spaces {
-		listed = append(listed, spaces.Space{Root: root, Group: cfg.Space[filepath.Base(root)].Group})
-	}
-	return spaces.Order{Groups: cfg.Groups}.GroupNames(listed)
+	return groupsOn(cfg, "")
 }

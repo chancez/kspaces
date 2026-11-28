@@ -58,7 +58,7 @@ func TestNewSpaceForm(t *testing.T) {
 	} {
 		var got made
 		f = newNewSpaceForm(cfg, c.host, c.dir)
-		f.newSpace = func(name, dir string) error { got.name, got.dir = name, dir; return nil }
+		f.newSpace = func(a spaces.AdHocSpace) error { got.name, got.dir = a.Name, a.Dir; return nil }
 		f.open = func(wt spaces.Worktree) error { got.opened = wt; return nil }
 		f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
 		typeInto(f, "scratch")

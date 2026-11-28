@@ -17,7 +17,7 @@ func (a *app) addCommand() *cobra.Command {
 	var window int
 	cmd := &cobra.Command{
 		Use:   "add [PATH]",
-		Short: "Add the git repository PATH is in to the spaces, in a form with PATH filled in",
+		Short: "Add the git repository PATH is in to this machine's spaces, in a form with PATH filled in",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path := ""
@@ -42,7 +42,7 @@ func (a *app) addCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&yes, "yes", false, "add without asking")
-	cmd.Flags().StringVar(&group, "group", "", "put the space in this group, in the config file that lists its spaces")
+	cmd.Flags().StringVar(&group, "group", "", "put the space in this group")
 	a.fromFlag(cmd, &window, "the repository of its directory")
 	cmd.MarkFlagsMutuallyExclusive("from", "yes")
 	return cmd

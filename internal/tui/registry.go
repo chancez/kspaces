@@ -358,7 +358,7 @@ var (
 		Section: sectionSpace,
 		Run: func(m *sidebar, s spacesSubject) tea.Cmd {
 			m.remote = false
-			return m.newSpace(s.host)
+			return m.newSpace(s.host, s.group)
 		},
 	}
 	// actAddSpace adds a repository to this machine's config, so not with the cursor under another host,

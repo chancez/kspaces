@@ -15,6 +15,8 @@ import (
 //   - EditRenameGroup renames Group to Name, its spaces with it.
 //   - EditRemoveGroup forgets Group, which must hold no space.
 //   - EditRename renames the space Key to Name.
+//   - EditForget forgets the space Key, a repository the host keeps or a configured space's place, its
+//     sessions and the repository left as they are.
 //   - EditArrange puts the spaces Keys in that order, each in its group in Groups, as a drag leaves them,
 //     before those it does not name; the configured spaces among them, Configs, are placed here.
 type SpaceEdit struct {
@@ -37,6 +39,7 @@ const (
 	EditRemoveGroup = "remove-group"
 	EditRename      = "rename"
 	EditArrange     = "arrange"
+	EditForget      = "forget"
 )
 
 // ErrNoSuchSpace is an edit of a space the host does not keep.
@@ -123,6 +126,12 @@ func (e SpaceEdit) apply(k *spacesFile, configured map[string][]string) error {
 			return fmt.Errorf("%s: %w", e.Name, ErrSpaceExists)
 		}
 		k.Spaces[i].Name = e.Name
+	case EditForget:
+		i := find(e.Key)
+		if i < 0 {
+			return fmt.Errorf("%s: %w", e.Key, ErrNoSuchSpace)
+		}
+		k.Spaces = slices.Delete(k.Spaces, i, i+1)
 	case EditArrange:
 		var out []AdHocSpace
 		for _, key := range e.Keys {

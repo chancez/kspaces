@@ -111,7 +111,9 @@ func (f *removeSpaceForm) render() string {
 			lines = append(lines, line(row))
 		}
 	}
-	if f.plan.Root != "" {
+	if f.plan.Kept {
+		text(fmt.Sprintf("Takes %s out of this machine's spaces. The repository stays as it is.", config.Tilde(f.plan.Root)))
+	} else if f.plan.Root != "" {
 		text(fmt.Sprintf("Takes %s out of the spaces in the config. The repository stays as it is.", config.Tilde(f.plan.Root)))
 	} else if f.plan.Host != "" {
 		text("Has " + f.plan.Host + " end the sessions in " + f.plan.Name + " there, and remove the space.")

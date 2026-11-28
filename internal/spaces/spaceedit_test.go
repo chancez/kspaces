@@ -39,6 +39,8 @@ func TestSpaceEdits(t *testing.T) {
 		{SpaceEdit{Op: EditArrange, Keys: []string{"/src/gr", "scratch"}, Configs: []string{"/src/gr"}, Groups: map[string]string{"/src/gr": "work", "scratch": "play"}},
 			spacesFile{Spaces: []AdHocSpace{{Root: "/src/gr", Config: true, Group: "work"}, {Name: "scratch", Group: "play"}, {Name: "notes"}}, Groups: []string{"home", "work", "play"}}, ""},
 		{SpaceEdit{Op: EditArrange, Keys: []string{"/src/kitty"}}, start, "/src/kitty: no such space"},
+		{SpaceEdit{Op: EditForget, Key: "notes"}, spacesFile{Spaces: []AdHocSpace{{Name: "scratch", Group: "home"}}, Groups: []string{"home"}}, ""},
+		{SpaceEdit{Op: EditForget, Key: "nope"}, start, "nope: no such space"},
 	} {
 		k := spacesFile{Spaces: append([]AdHocSpace(nil), start.Spaces...), Groups: append([]string(nil), start.Groups...)}
 		s0 := k

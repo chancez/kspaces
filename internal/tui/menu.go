@@ -330,10 +330,10 @@ func (m *sidebar) editCmd(host string, e spaces.SpaceEdit) tea.Cmd {
 
 // newSpace opens the form that makes an ad hoc space on host, empty for this machine, in a popup as
 // newWorktree's.
-func (m *sidebar) newSpace(host string) tea.Cmd {
+func (m *sidebar) newSpace(host, group string) tea.Cmd {
 	cfg, st := m.cfg, m.kitty
 	return func() tea.Msg {
-		if err := spaces.AskNewSpace(cfg, st, host); err != nil {
+		if err := spaces.AskNewSpace(cfg, st, host, group); err != nil {
 			return failedMsg{err}
 		}
 		return nil

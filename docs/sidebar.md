@@ -628,12 +628,10 @@ filled in with the repository of the window the sidebar is beside, and shows the
 the directory's work tree, `~/` for the home directory. A directory in no repository, or a repository
 already in the spaces, is refused before you confirm. With spaces in [groups](#groups), a `group` choice
 below it puts the new space in one, `none` or the groups in the sidebar's order: from a group's header, or
-one of its spaces' rows, that group at first, else `none`. Add appends the root to `spaces` as text, so the
-file's comments and layout stay as they were, and writes through a symlinked config to its target: in a
-group as `{ path = "~/src/x", group = "work" }`, in the config file that lists the most of the group's
-spaces, whatever its name, so a `conf.d/work.toml` holding the work group's spaces gets the new one, else in
-kspaces.toml, which the form names when it is another file. Every sidebar shows the new space at its next
-refresh. `kspaces add [PATH] --group NAME` opens the form on a group. Left without adding, the form keeps
+one of its spaces' rows, that group at first, else `none`. Add has this machine's kspaces server keep the
+repository, last, in the group chosen, see [Order](#order); the config is left as it is, and every command
+then has it as a space, as one the config lists. Every sidebar shows the new space at its next refresh.
+**Remove space** on such a space forgets it there, its repository left as it is. `kspaces add [PATH] --group NAME` opens the form on a group. Left without adding, the form keeps
 its path and group for the next time it opens on the same PATH and group.
 
 **Reply**, on a status entry, is for answering a program that waits, a blocked one above all, without

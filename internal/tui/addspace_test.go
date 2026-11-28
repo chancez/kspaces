@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/chancez/kspaces/internal/gittest"
+	"github.com/chancez/kspaces/internal/spaces"
 )
 
 // addSpaceEnv is a home directory with a repository at ~/repo, a directory in no repository at ~/plain and
@@ -23,6 +24,9 @@ func addSpaceEnv(t *testing.T) (home, config string) {
 	}
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".state"))
+	spaces.UseHost(nil)
+	t.Cleanup(func() { spaces.UseHost(nil) })
 	for _, dir := range []string{filepath.Join(home, "repo", "sub"), filepath.Join(home, "plain"), filepath.Join(home, ".config", "kspaces")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
@@ -61,7 +65,7 @@ func TestAddSpaceForm(t *testing.T) {
 	screen := func(path, says, buttons string) []string {
 		return []string{"", "  Add a repository", "", "  repository " + path, "", "  " + says, "", "   " + buttons, ""}
 	}
-	if got, want := formScreen(f), screen("~/repo/sub", "Adds ~/repo to the spaces", "Add enter    Cancel esc"); !reflect.DeepEqual(got, want) {
+	if got, want := formScreen(f), screen("~/repo/sub", "Adds ~/repo to this machine's spaces", "Add enter    Cancel esc"); !reflect.DeepEqual(got, want) {
 		t.Errorf("a directory in a repository:\n%q\nwant\n%q", got, want)
 	}
 
@@ -92,15 +96,18 @@ func TestAddSpaceForm(t *testing.T) {
 	f = newAddSpaceForm(roots, nil, "~/repo", "")
 	f.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
 	_, cmd := f.Update(keyMsg("enter"))
-	if want := append(screen("~/repo", "Adds ~/repo to the spaces", "Cancel esc")[:7], "  Adding...", "", "   Cancel esc", ""); cmd == nil || !reflect.DeepEqual(formScreen(f), want) {
+	if want := append(screen("~/repo", "Adds ~/repo to this machine's spaces", "Cancel esc")[:7], "  Adding...", "", "   Cancel esc", ""); cmd == nil || !reflect.DeepEqual(formScreen(f), want) {
 		t.Fatalf("enter: cmd %v\n%q\nwant\n%q", cmd != nil, formScreen(f), want)
 	}
 	if _, quit := f.Update(cmd()); quit == nil || quit() != tea.Quit() {
 		t.Errorf("the form stayed after adding: %v", f.err)
 	}
 	data, err := os.ReadFile(config)
-	if want := "# Mine.\nspaces = [\n  \"~/other\", # old\n  \"~/repo\",\n]\n"; err != nil || string(data) != want {
-		t.Errorf("config %q, %v\nwant %q", data, err, want)
+	if want := "# Mine.\nspaces = [\n  \"~/other\", # old\n]\n"; err != nil || string(data) != want {
+		t.Errorf("config %q, %v\nwant %q, as it was", data, err, want)
+	}
+	if got, want := keptOrder(t), []string{filepath.Join(home, "repo")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("this machine keeps %q, want %q", got, want)
 	}
 	// A second form, as from another sidebar, refuses it now.
 	cfg, _ = loadForAdd()
@@ -124,21 +131,21 @@ func TestAddSpaceWithoutAsking(t *testing.T) {
 		got = append(got, msg)
 	}
 	data, _ := os.ReadFile(config)
-	got = append(got, string(data))
+	got = append(append(got, string(data)), keptOrder(t)...)
 	want := []string{
 		filepath.Join(home, "plain") + " is not in a git repository",
 		"added",
 		"~/repo is already a space",
-		"# Mine.\nspaces = [\n  \"~/other\", # old\n  \"~/repo\",\n]\n",
+		"# Mine.\nspaces = [\n  \"~/other\", # old\n]\n",
+		filepath.Join(home, "repo"),
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
 }
 
-// With spaces in groups the form chooses one, the group it was opened from at first, and says the file the
-// space goes in, the one listing the group's spaces, when it is not kspaces.toml; left and right change
-// the group, none among them.
+// With spaces in groups the form chooses one, the group it was opened from at first; left and right
+// change the group, none among them. The space goes in the group chosen on this machine's server.
 func TestAddSpaceFormGroup(t *testing.T) {
 	home, config := addSpaceEnv(t)
 	local := filepath.Join(filepath.Dir(config), "conf.d", "local.toml")
@@ -167,8 +174,8 @@ func TestAddSpaceFormGroup(t *testing.T) {
 	f.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 	choice := "  left/right group  space list"
 	want := [][]string{
-		screen("< work >", "Adds ~/repo to the spaces, in work, in conf.d/local.toml", ""),
-		screen("< none >  left/right change  space list", "Adds ~/repo to the spaces", choice),
+		screen("< work >", "Adds ~/repo to this machine's spaces, in work", ""),
+		screen("< none >  left/right change  space list", "Adds ~/repo to this machine's spaces", choice),
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%q\nwant\n%q", got, want)
@@ -181,8 +188,11 @@ func TestAddSpaceFormGroup(t *testing.T) {
 		t.Fatalf("the form stayed: %v", f.err)
 	}
 	data, err := os.ReadFile(local)
-	if want := "spaces = [{ path = \"~/w1\", group = \"work\" }, { path = \"~/repo\", group = \"work\" }]\n"; err != nil || string(data) != want {
-		t.Errorf("local.toml %q, %v\nwant %q", data, err, want)
+	if want := "spaces = [{ path = \"~/w1\", group = \"work\" }]\n"; err != nil || string(data) != want {
+		t.Errorf("local.toml %q, %v\nwant %q, as it was", data, err, want)
+	}
+	if got, want := keptOrder(t), []string{"work:" + filepath.Join(home, "repo")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("this machine keeps %q, want %q", got, want)
 	}
 }
 

@@ -282,7 +282,7 @@ func (c *serverConn) answer(msg message) (any, error) {
 			return nil, err
 		}
 		if msg.Method == methodNewSpace {
-			return struct{}{}, h.NewSpace(p.Name, p.Dir)
+			return struct{}{}, h.NewSpace(spaces.AdHocSpace{Name: p.Name, Dir: p.Dir, Root: p.Root, Group: p.Group})
 		}
 		return struct{}{}, h.RemoveSpace(p.Name)
 	case methodEditSpaces:

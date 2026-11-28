@@ -99,8 +99,8 @@ func (c *Client) SaveLayout(key string, revision int64, l spaces.SharedLayout) (
 }
 
 // NewSpace has the server's host make an ad hoc space, see spaces.AdHocSpace.
-func (c *Client) NewSpace(name, dir string) error {
-	return c.call(methodNewSpace, spaceParams{Name: name, Dir: dir}, nil)
+func (c *Client) NewSpace(a spaces.AdHocSpace) error {
+	return c.call(methodNewSpace, spaceParams{Name: a.Name, Dir: a.Dir, Root: a.Root, Group: a.Group}, nil)
 }
 
 // EditSpaces has the server's host change the spaces and groups it keeps, see spaces.SpaceEdit.

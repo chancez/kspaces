@@ -502,7 +502,7 @@ func TestDragOrLeave(t *testing.T) {
 func TestMoveAdHocSpace(t *testing.T) {
 	e := newSidebarEnv(t)
 	newConfig(t, orderConfig)
-	if err := spaces.ThisHost().NewSpace("scratch", ""); err != nil {
+	if err := spaces.ThisHost().NewSpace(spaces.AdHocSpace{Name: "scratch"}); err != nil {
 		t.Fatal(err)
 	}
 	snap := orderFixture()

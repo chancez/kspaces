@@ -31,8 +31,10 @@ type newSpaceForm struct {
 	width   int
 	zones   map[string][]look.Zone
 	buttons controls[*newSpaceForm]
+	// group is the group it goes in, empty for none.
+	group string
 	// newSpace makes it on the host, and open opens it, the host's and kitty's but in tests.
-	newSpace func(name, dir string) error
+	newSpace func(a spaces.AdHocSpace) error
 	open     func(wt spaces.Worktree) error
 }
 
@@ -76,13 +78,13 @@ func (f *newSpaceForm) ready() bool {
 // create has the host make the space, then opens it.
 func (f *newSpaceForm) create() tea.Cmd {
 	f.busy, f.err = true, nil
-	newSpace, open, host := f.newSpace, f.open, f.host
+	newSpace, open, host, group := f.newSpace, f.open, f.host, f.group
 	name, dir := strings.TrimSpace(f.name.Value()), strings.TrimSpace(f.dir.Value())
 	if host == "" {
 		dir, _ = spaces.AdHocDir(dir)
 	}
 	return func() tea.Msg {
-		if err := newSpace(name, dir); err != nil {
+		if err := newSpace(spaces.AdHocSpace{Name: name, Dir: dir, Group: group}); err != nil {
 			return spaceMadeMsg{err}
 		}
 		return spaceMadeMsg{open(spaces.AdHocWorktree(host, name, dir))}
@@ -152,7 +154,11 @@ func (f *newSpaceForm) render() string {
 		lines = append(lines, line(th.Cut(width, look.Error(f.problem().Error()))...), "")
 	default:
 		dir := cmp.Or(strings.TrimSpace(f.dir.Value()), "the home directory")
-		lines = append(lines, line(th.Cut(width, look.Muted("Makes "+strings.TrimSpace(f.name.Value())+" on "+host+", starting in "+dir+", and opens it"))...), "")
+		in := ""
+		if f.group != "" {
+			in = ", in " + f.group
+		}
+		lines = append(lines, line(th.Cut(width, look.Muted("Makes "+strings.TrimSpace(f.name.Value())+" on "+host+in+", starting in "+dir+", and opens it"))...), "")
 	}
 	switch {
 	case f.busy:
@@ -171,9 +177,9 @@ func (f *newSpaceForm) render() string {
 	return boxed(append(lines, line(buttons...)))
 }
 
-// RunNewSpace runs the form that makes an ad hoc space on host, empty for this machine, with dir filled
-// in, meant for a kitty popup.
-func RunNewSpace(ctx context.Context, cfg config.Config, host, dir string) error {
+// RunNewSpace runs the form that makes an ad hoc space on host, empty for this machine, in group, with
+// dir filled in, meant for a kitty popup.
+func RunNewSpace(ctx context.Context, cfg config.Config, host, dir, group string) error {
 	h, hangUp := spaces.ThisHost(), func() {}
 	if host != "" {
 		var err error
@@ -183,7 +189,7 @@ func RunNewSpace(ctx context.Context, cfg config.Config, host, dir string) error
 	}
 	defer hangUp()
 	f := newNewSpaceForm(cfg, host, dir)
-	f.newSpace = h.NewSpace
+	f.group, f.newSpace = group, h.NewSpace
 	f.open = func(wt spaces.Worktree) error { return spaces.OpenFromOverlay(cfg, wt, spaces.OpenOptions{}) }
 	if err := runPopup(ctx, f); err != nil {
 		return fmt.Errorf("running the new space form: %w", err)
