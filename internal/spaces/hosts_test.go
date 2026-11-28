@@ -34,7 +34,8 @@ func TestHostViews(t *testing.T) {
 		{Others: []Space{def}, Spaces: []Space{gr}, Detached: map[string]Detached{"gr": {Hosts: []HostSessions{{Sessions: []ProviderSession{sessions[0]}}}}}},
 		{Host: "nas", Detached: map[string]Detached{}, Err: "ssh: connect to host nas: Connection refused"},
 		{Host: "white", Spaces: []Space{homelab},
-			Others: []Space{{Name: "homelab-media", Worktrees: []Worktree{{Session: "white:homelab-media", Host: "white"}}}},
+			Others: []Space{{Name: "default", Worktrees: []Worktree{{Session: "white:default", Host: "white"}}},
+				{Name: "homelab-media", Worktrees: []Worktree{{Session: "white:homelab-media", Host: "white"}}}},
 			Detached: map[string]Detached{
 				"homelab":       {Hosts: []HostSessions{{Host: "white", Sessions: []ProviderSession{sessions[1]}}}},
 				"homelab-media": {Hosts: []HostSessions{{Host: "white", Sessions: sessions[2:4]}}},

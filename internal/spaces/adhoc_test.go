@@ -88,7 +88,7 @@ func TestKeptSpacesListed(t *testing.T) {
 
 // Another host's spaces are arranged as this machine's, its ad hoc spaces among them, each a copy of its
 // one kitty session in its directory there; the provider's space of the host's sessions that is no space
-// of its is one of its sessions in no space, in its home directory, and its default is not listed.
+// of its is one of its sessions in no space, in its home directory, after its default, its shell.
 func TestHostViewsAdHoc(t *testing.T) {
 	sessions := []ProviderSession{
 		{ID: "w:a", Space: "media", Host: "white"},
@@ -102,7 +102,8 @@ func TestHostViewsAdHoc(t *testing.T) {
 	want := []any{[]Space{
 		{Name: "scratch", Group: "lab", Worktrees: []Worktree{{Session: "white:scratch", Host: "white", Path: "/srv/scratch"}}},
 		{Name: "empty", Worktrees: []Worktree{{Session: "white:empty", Host: "white"}}},
-	}, []Space{{Name: "media", Worktrees: []Worktree{{Session: "white:media", Host: "white"}}}}, []string{"lab"}}
+	}, []Space{{Name: "default", Worktrees: []Worktree{{Session: "white:default", Host: "white"}}},
+		{Name: "media", Worktrees: []Worktree{{Session: "white:media", Host: "white"}}}}, []string{"lab"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("white\n%+v\nwant\n%+v", got, want)
 	}

@@ -110,6 +110,7 @@ func TestByHost(t *testing.T) {
 		nas,
 		"",
 		"▼ white " + strings.Repeat("─", 22),
+		"  " + termIcon + "default",
 		"  " + runningIcon + "homelab-media",
 		"",
 		"▼ " + repoIcon + "homelab main",
@@ -254,7 +255,7 @@ func TestByHostFoldsPerHost(t *testing.T) {
 	e := newSidebarEnv(t)
 	e.m.Update(sameRootFixture())
 	e.m.Update(tea.FocusMsg{})
-	e.m.cursor = slices.IndexFunc(e.m.rows, func(r spaces.Row) bool { return r.Host == "white" && r.Main && r.Space != nil })
+	e.m.cursor = slices.IndexFunc(e.m.rows, func(r spaces.Row) bool { return r.Host == "white" && r.Main && r.Space != nil && r.Space.Root != "" })
 	e.press("space")
 	folded := map[string]bool{}
 	for _, r := range e.m.rows {
@@ -398,7 +399,7 @@ func TestByHostMoveSpace(t *testing.T) {
 	}
 	var order []string
 	for _, r := range e.m.rows {
-		if r.Host == "white" && r.Main {
+		if r.Host == "white" && r.Main && (!r.Other || r.AdHoc) {
 			order = append(order, r.Space.Name)
 		}
 	}

@@ -35,12 +35,17 @@ func HostViews(others, spaces []Space, sessions []ProviderSession, detached map[
 			listed[s.Name] = true
 		}
 		// The provider's spaces of its sessions that are none of its spaces, as its own: each opens as a copy
-		// of its one kitty session, in its home there. Its ad hoc spaces are among its spaces.
+		// of its one kitty session, in its home there, default's among its own. Its ad hoc spaces are among its
+		// spaces.
 		topics := map[string]bool{}
 		for _, s := range sessions {
 			if s.Host == host && !listed[s.SpaceName()] && s.SpaceName() != defaultSpace {
 				topics[s.SpaceName()] = true
 			}
+		}
+		// Its default first, its shell, as this machine's is: what the host's row opens.
+		if rv.Loaded {
+			v.Others = append(v.Others, Space{Name: defaultSpace, Worktrees: []Worktree{{Session: CopyName(host, defaultSpace), Host: host}}})
 		}
 		for _, name := range slices.Sorted(maps.Keys(topics)) {
 			v.Others = append(v.Others, Space{Name: name, Worktrees: []Worktree{{Session: CopyName(host, name), Host: host}}})
