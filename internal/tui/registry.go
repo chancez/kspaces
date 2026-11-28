@@ -1314,7 +1314,8 @@ func init() {
 	bindRow(entryKind, actCleanup, rowCleanup)
 	bindRow(entryKind, actRemoveSpaceRow, rowRemoveSpace)
 	interact.Via(entryKind, func(s entrySubject) (spacesSubject, bool) {
-		if s.row.Space == nil || s.row.Other {
+		// A session in no space is in no group; an ad hoc space's row is in its own.
+		if s.row.Space == nil || s.row.Other && !s.row.AdHoc {
 			return spacesSubject{host: s.row.Host}, true
 		}
 		return spacesSubject{group: s.row.Space.Group, host: s.row.Host}, true

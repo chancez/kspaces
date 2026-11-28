@@ -46,7 +46,14 @@ NAME, or with HOST: alone, it opens a form that asks for them.`,
 			if stay {
 				return nil
 			}
-			return spaces.OpenAdHoc(cfg, spaces.AdHocWorktree(host, name, dir))
+			wt := spaces.AdHocWorktree(host, name, dir)
+			if host != "" {
+				// Its directory as the host's server resolved it.
+				if wt, err = spaces.FindCopy(cfg, host, name); err != nil {
+					return err
+				}
+			}
+			return spaces.OpenAdHoc(cfg, wt)
 		},
 	}
 	cmd.Flags().StringVar(&dir, "dir", "", "the directory its windows start in, the host's home directory by default; another host's as that host has it")

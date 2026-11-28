@@ -33,12 +33,18 @@ type newSpaceForm struct {
 	buttons controls[*newSpaceForm]
 	// group is the group it goes in, empty for none.
 	group string
+	// made is the space made, its host's but not yet opened, so trying again only opens it.
+	made *spaces.AdHocSpace
 	// newSpace makes it on the host, and open opens it, the host's and kitty's but in tests.
 	newSpace func(a spaces.AdHocSpace) error
 	open     func(wt spaces.Worktree) error
 }
 
-type spaceMadeMsg struct{ err error }
+// spaceMadeMsg is what making the space and opening it came to: made when the host made it.
+type spaceMadeMsg struct {
+	made *spaces.AdHocSpace
+	err  error
+}
 
 // newNewSpaceForm is the form for an ad hoc space on host, its directory filled in with dir.
 func newNewSpaceForm(cfg config.Config, host, dir string) *newSpaceForm {
@@ -93,11 +99,16 @@ func (f *newSpaceForm) create() tea.Cmd {
 	if host == "" {
 		dir, _ = spaces.AdHocDir(dir)
 	}
+	made := f.made
 	return func() tea.Msg {
-		if err := newSpace(spaces.AdHocSpace{Name: name, Dir: dir, Group: group}); err != nil {
-			return spaceMadeMsg{err}
+		if made == nil {
+			a := spaces.AdHocSpace{Name: name, Dir: dir, Group: group}
+			if err := newSpace(a); err != nil {
+				return spaceMadeMsg{err: err}
+			}
+			made = &a
 		}
-		return spaceMadeMsg{open(spaces.AdHocWorktree(host, name, dir))}
+		return spaceMadeMsg{made: made, err: open(spaces.AdHocWorktree(host, made.Name, made.Dir))}
 	}
 }
 
@@ -110,7 +121,7 @@ func (f *newSpaceForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return f, nil
 	case spaceMadeMsg:
-		f.busy, f.err = false, msg.err
+		f.busy, f.err, f.made = false, msg.err, msg.made
 		if msg.err == nil {
 			return f, tea.Quit
 		}
@@ -200,7 +211,18 @@ func RunNewSpace(ctx context.Context, cfg config.Config, host, dir, group string
 	defer hangUp()
 	f := newNewSpaceForm(cfg, host, dir)
 	f.group, f.newSpace = group, h.NewSpace
-	f.open = func(wt spaces.Worktree) error { return spaces.OpenFromOverlay(cfg, wt, spaces.OpenOptions{}) }
+	f.open = func(wt spaces.Worktree) error {
+		// Another host's directory as its server resolved it.
+		if wt.Host != "" {
+			_, name := spaces.SplitCopy(wt.Session)
+			found, err := spaces.FindCopy(cfg, wt.Host, name)
+			if err != nil {
+				return err
+			}
+			wt = found
+		}
+		return spaces.OpenFromOverlay(cfg, wt, spaces.OpenOptions{})
+	}
 	if err := runPopup(ctx, f); err != nil {
 		return fmt.Errorf("running the new space form: %w", err)
 	}

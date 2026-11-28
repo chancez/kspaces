@@ -2,6 +2,7 @@ package spaces
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/gittest"
 )
 
 // An ad hoc space is named as cm names a space, and is not default nor a configured space.
@@ -199,5 +201,50 @@ func TestKeptRootsInConfig(t *testing.T) {
 	got := []any{cfg.Spaces, cfg.Kept}
 	if want := []any{[]string{"/src/gr", "/src/kitty"}, []string{"/src/kitty"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// The host checks a space made on it as its own: an ad hoc space's directory, ~/ for its home, must be
+// one, kept absolute; a repository's root is the top of the repository a path is in, and one named as an
+// ad hoc space there is refused.
+func TestNewSpaceChecked(t *testing.T) {
+	home, cfgDir := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(home, "notes"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r := gittest.New(t)
+	r.Commit("first")
+	h := NewLocalHost("", t.TempDir())
+	h.load = func() HostData { return HostData{Config: &config.Config{}} }
+	var got []string
+	for _, a := range []AdHocSpace{
+		{Name: "notes", Dir: "~/notes"},
+		{Name: "typo", Dir: "~/nope"},
+		{Name: filepath.Base(r.Dir)},
+		{Root: r.Dir},
+		{Root: "relative/thing"},
+	} {
+		got = append(got, fmt.Sprint(h.NewSpace(a)))
+	}
+	got = append(got, fmt.Sprint(h.adHoc.list()))
+	want := []string{
+		"<nil>",
+		"~/nope is not a directory",
+		"<nil>",
+		filepath.Base(r.Dir) + ": there is a space of that name, an ad hoc one",
+		"relative/thing is not a directory",
+		fmt.Sprint([]AdHocSpace{{Name: "notes", Dir: filepath.Join(home, "notes")}, {Name: filepath.Base(r.Dir)}}),
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

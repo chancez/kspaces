@@ -212,7 +212,9 @@ func (h *LocalHost) SaveLayout(key string, revision int64, l SharedLayout) (int6
 }
 
 // NewSpace keeps a, an ad hoc space by its name or a repository by its root, which no other space here
-// may be, and loads, so it shows at once.
+// may be, and loads, so it shows at once. Both are checked here, on the host they are of: the directory an
+// ad hoc space starts in must be one, ~/ for this host's home, and a root is the top of the repository a
+// path is in, as git reports it.
 func (h *LocalHost) NewSpace(a AdHocSpace) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -225,12 +227,22 @@ func (h *LocalHost) NewSpace(a AdHocSpace) error {
 	}
 	a.Config = false
 	if a.Root != "" {
-		if slices.Contains(cfg.Spaces, a.Root) {
-			return fmt.Errorf("%s is already a space", config.Tilde(a.Root))
+		root, err := NewSpaceRoot(cfg.Spaces, a.Root)
+		if err != nil {
+			return err
 		}
-		a.Name, a.Dir = "", ""
-	} else if err := CheckAdHocName(cfg, a.Name); err != nil {
-		return err
+		name := filepath.Base(root)
+		if slices.ContainsFunc(h.adHoc.list(), func(o AdHocSpace) bool { return o.Name == name && o.Root == "" }) {
+			return fmt.Errorf("%s: %w, an ad hoc one", name, ErrSpaceExists)
+		}
+		a.Root, a.Name, a.Dir = root, "", ""
+	} else {
+		if err := CheckAdHocName(cfg, a.Name); err != nil {
+			return err
+		}
+		if a.Dir, err = AdHocDir(a.Dir); err != nil {
+			return err
+		}
 	}
 	if err := h.adHoc.add(a); err != nil {
 		return err

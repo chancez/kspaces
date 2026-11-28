@@ -1,10 +1,13 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -92,5 +95,49 @@ func TestNewSpaceFormOtherHostsNames(t *testing.T) {
 	}
 	if want := []string{".dotfiles is a configured space", "<nil>"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// A space made that could not be opened is only opened when tried again, not made a second time.
+func TestNewSpaceFormOpensAgain(t *testing.T) {
+	made, opens := 0, 0
+	f := newNewSpaceForm(config.Config{}, "white", "")
+	f.newSpace = func(spaces.AdHocSpace) error { made++; return nil }
+	f.open = func(spaces.Worktree) error {
+		opens++
+		if opens == 1 {
+			return errors.New("kitty went away")
+		}
+		return nil
+	}
+	f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
+	typeInto(f, "scratch")
+	for range 2 {
+		if _, cmd := f.Update(keyMsg("enter")); cmd != nil {
+			f.Update(cmd())
+		}
+	}
+	if made != 1 || opens != 2 || f.err != nil {
+		t.Errorf("made %d, opened %d times, err %v; want made once, opened twice", made, opens, f.err)
+	}
+}
+
+// a on an ad hoc space's row in a group makes the new space in that group.
+func TestNewSpaceInAdHocsGroup(t *testing.T) {
+	e := newSidebarEnv(t)
+	calls := fakeKittenCalls(t)
+	snap := fixture(time.Now())
+	snap.Spaces = append(snap.Spaces, spaces.Space{Name: "scratch", Group: "work", Worktrees: []spaces.Worktree{{Session: "scratch"}}})
+	e.m.Update(snap)
+	e.m.Update(tea.FocusMsg{})
+	e.m.cursor = e.row("scratch")
+	cmd := e.press("a")
+	if cmd == nil {
+		t.Fatal("a ran nothing")
+	}
+	cmd()
+	got := calls()
+	if last := got[len(got)-1]; !slices.Equal(last[len(last)-3:], []string{"new-space", "--group", "work"}) {
+		t.Errorf("a launched %q, want the form on work", last)
 	}
 }
