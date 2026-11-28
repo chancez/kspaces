@@ -109,3 +109,43 @@ func TestRenameSpaceRefused(t *testing.T) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
 }
+
+// editingHost is a Host that records the edits asked of it.
+type editingHost struct {
+	fakeHost
+	edits []SpaceEdit
+}
+
+func (h *editingHost) EditSpaces(e SpaceEdit) error {
+	h.edits = append(h.edits, e)
+	return nil
+}
+
+// Another host's ad hoc space is renamed by its server, and the copy's saved session here follows; one
+// with windows open here is refused.
+func TestRenameRemoteSpace(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	white := &editingHost{}
+	UseRemotes(func(string, config.HostSettings) Host { return white })
+	defer UseRemotes(nil)
+	sessions := t.TempDir()
+	if err := os.WriteFile(filepath.Join(sessions, "white:scratch.kitty-session"), []byte("launch --var=kspaces_space=scratch sh\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{SessionsDir: sessions, Hosts: map[string]config.HostSettings{"white": {}}}
+	dir := t.TempDir()
+	t.Setenv("PATH", dir+":/bin:/usr/bin")
+	fakeKittenLs(t, dir, `[{"tabs": [{"windows": [{"id": 1, "session_name": "white:scratch"}]}]}]`)
+	refused := RenameSpace(cfg, "white", "scratch", "notes")
+	fakeKittenLs(t, dir, `[]`)
+	if err := RenameSpace(cfg, "white", "scratch", "notes"); err != nil {
+		t.Fatal(err)
+	}
+	renamed, _ := os.ReadFile(filepath.Join(sessions, "white:notes.kitty-session"))
+	got := []any{refused.Error(), white.edits, string(renamed)}
+	want := []any{"close white:scratch first: kitty cannot rename a session with windows open",
+		[]SpaceEdit{{Op: EditRename, Key: "scratch", Name: "notes"}}, "launch --var=kspaces_space=notes sh\n"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}

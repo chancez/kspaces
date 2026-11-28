@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"reflect"
 	"slices"
@@ -362,5 +363,59 @@ func TestByHostAddSpace(t *testing.T) {
 	want := [][]string{{"a", "new-space", "white:"}, {"a", "new-space"}, {"A", "add"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("launched %q\nwant %q", got, want)
+	}
+}
+
+// whiteSpacesFixture is remoteFixture with white keeping the ad hoc space scratch after homelab, its
+// configured space, both in no group.
+func whiteSpacesFixture() spaces.Snapshot {
+	snap := remoteFixture()
+	rv := snap.Remotes["white"]
+	rv.AdHoc = []spaces.AdHocSpace{{Name: "scratch"}}
+	rv.Spaces = append(rv.Spaces, spaces.Space{Name: "scratch", Worktrees: []spaces.Worktree{{Session: "white:scratch", Host: "white"}}})
+	snap.Remotes["white"] = rv
+	return snap
+}
+
+// K and J move another host's space among its spaces, as on this machine's: the rows show it at once, and
+// the host's server keeps the order, its configured spaces placed there with the rest. A drag stays among
+// the host's own rows: let go on this machine's, nothing moves.
+func TestByHostMoveSpace(t *testing.T) {
+	e := newSidebarEnv(t)
+	var edits []string
+	was := editOn
+	editOn = func(_ config.Config, host string, ed spaces.SpaceEdit) error {
+		edits = append(edits, fmt.Sprintf("%s %s %q %q", host, ed.Op, ed.Keys, ed.Configs))
+		return nil
+	}
+	t.Cleanup(func() { editOn = was })
+	e.m.Update(whiteSpacesFixture())
+	e.m.Update(tea.FocusMsg{})
+	e.m.cursor = e.hostRow("white", "white:homelab")
+	cmd := e.press("J")
+	if cmd == nil {
+		t.Fatal("J on white's homelab ran nothing")
+	}
+	var order []string
+	for _, r := range e.m.rows {
+		if r.Host == "white" && r.Main {
+			order = append(order, r.Space.Name)
+		}
+	}
+	cmd()
+	want := []any{[]string{"scratch", "homelab"}, []string{`white arrange ["scratch" "/home/me/homelab"] ["/home/me/homelab"]`}}
+	if got := []any{order, edits}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+
+	// Dragged onto this machine's gr, white's homelab stays where it is.
+	edits = nil
+	e.m.render()
+	from := e.hostRow("white", "white:homelab")
+	e.m.press = &press{row: e.m.rows[from], key: rowKey(e.m.rows[from])}
+	e.m.dragTo(headerRows + e.hostRow("", "gr") - e.m.offset)
+	e.m.release(0, headerRows+e.hostRow("", "gr")-e.m.offset)
+	if got := e.m.rows[from].Space.Name; got != "homelab" || len(edits) != 0 {
+		t.Errorf("after dropping on gr, row %d is %s, edits %q", from, got, edits)
 	}
 }

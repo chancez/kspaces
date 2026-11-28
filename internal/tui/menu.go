@@ -321,7 +321,7 @@ func (m *sidebar) ask(open func(cfg config.Config, st kitty.State) error) tea.Cm
 func (m *sidebar) editCmd(host string, e spaces.SpaceEdit) tea.Cmd {
 	cfg, self, p := m.cfg, m.self, m.poller
 	return func() tea.Msg {
-		if err := spaces.EditOn(cfg, host, e); err != nil {
+		if err := editOn(cfg, host, e); err != nil {
 			return failedMsg{err}
 		}
 		return p.Poll().View(self)

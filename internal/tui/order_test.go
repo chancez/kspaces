@@ -517,3 +517,33 @@ func TestMoveAdHocSpace(t *testing.T) {
 		t.Errorf("K on scratch: %q, want %q", got, want)
 	}
 }
+
+// Dragging an ad hoc space onto another moves it there, each by its own name, as neither has a root.
+func TestDragAdHocSpace(t *testing.T) {
+	e := newSidebarEnv(t)
+	newConfig(t, orderConfig)
+	for _, name := range []string{"scratch", "notes"} {
+		if err := spaces.ThisHost().NewSpace(spaces.AdHocSpace{Name: name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	snap := orderFixture()
+	snap.Spaces = append(snap.Spaces, spaces.Space{Name: "scratch", Worktrees: []spaces.Worktree{{Session: "scratch"}}},
+		spaces.Space{Name: "notes", Worktrees: []spaces.Worktree{{Session: "notes"}}})
+	e.m.Update(snap)
+	e.m.render()
+	_, y := e.zone(fmt.Sprintf(entryZone, e.row("scratch")))
+	e.pressOn("notes", y)
+	e.letGo(y)
+	var names []string
+	for _, r := range e.m.rows {
+		if r.AdHoc {
+			names = append(names, r.Space.Name)
+		}
+	}
+	got := []any{names, keptOrder(t)}
+	want := []any{[]string{"notes", "scratch"}, []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken", "notes", "scratch"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

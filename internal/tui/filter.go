@@ -208,13 +208,7 @@ func (m *sidebar) setRows() {
 // keeps its place, as it did before the rows changed.
 func (m *sidebar) rebuildRows(at cursorPos) {
 	key, entry := at.key, at.entry
-	if m.byHost() {
-		m.rows = m.hostRows()
-	} else {
-		// This machine's, with its own detached sessions: a host the config does not name has no server to
-		// say what its sessions are of.
-		m.rows = m.listRows("", m.others, m.listed(), spaces.DetachedOn(m.detached, ""), nil)
-	}
+	m.rows = m.computeRows()
 	m.pruneTicks()
 	if entry >= 0 {
 		m.cursor = min(len(m.rows)+entry, max(m.numEntries()-1, 0))
@@ -274,6 +268,15 @@ func (m *sidebar) listRows(host string, others, list []spaces.Space, detached ma
 		rows = spaces.AwakeRows(rows, m.suspended)
 	}
 	return spaces.WithSessions(rows, detached)
+}
+
+// computeRows are the rows as the list is now: by host, or this machine's, with its own sessions: a host
+// the config does not name has no server to say what its sessions are of.
+func (m *sidebar) computeRows() []spaces.Row {
+	if m.byHost() {
+		return m.hostRows()
+	}
+	return m.listRows("", m.others, m.listedOn(""), spaces.DetachedOn(m.detached, ""), nil)
 }
 
 // rowKey names the entry a row is, the same across refreshes and filters: its session, for a space whose

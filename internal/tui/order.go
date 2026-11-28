@@ -72,6 +72,8 @@ func (m *sidebar) openSortMenu(y int) {
 // arrangement is an order of the spaces, and of each one's linked worktrees, as the rows show it or as a
 // move will leave it.
 type arrangement struct {
+	// host is whose spaces they are, empty for this machine.
+	host string
 	// The sessions in no space, which do not move but are held where they are with the rest.
 	others []string
 	// Each group's spaces together, as BuildRows lists them, by spaces.Space.Key.
@@ -81,10 +83,19 @@ type arrangement struct {
 	linked map[string][]spaces.Worktree
 }
 
-// shown is the order the rows are in, folded spaces' worktrees too, and folded and hidden groups' spaces.
-func (m *sidebar) shown() arrangement {
-	a := arrangement{groups: map[string]string{}, linked: map[string][]spaces.Worktree{}}
-	for _, r := range spaces.BuildRows(m.others, m.spaces, nil, nil, m.rowOrder()) {
+// shown is the order this machine's rows are in, see shownOn.
+func (m *sidebar) shown() arrangement { return m.shownOn("") }
+
+// shownOn is the order host's rows are in, "" for this machine's, folded spaces' worktrees too, and
+// folded and hidden groups' spaces.
+func (m *sidebar) shownOn(host string) arrangement {
+	a := arrangement{host: host, groups: map[string]string{}, linked: map[string][]spaces.Worktree{}}
+	o := m.rowOrder()
+	others := m.others
+	if host != "" {
+		o.Groups, others = m.remotes[host].Groups, nil
+	}
+	for _, r := range spaces.BuildRows(others, m.spacesOn(host), nil, nil, o) {
 		switch {
 		case r.Space == nil || r.Missing:
 		case r.Other && !r.AdHoc:
@@ -97,6 +108,27 @@ func (m *sidebar) shown() arrangement {
 		}
 	}
 	return a
+}
+
+// spacesOn are host's spaces, "" for this machine's, as the sidebar has them.
+func (m *sidebar) spacesOn(host string) []spaces.Space {
+	if host == "" {
+		return m.spaces
+	}
+	return m.remotes[host].Spaces
+}
+
+// setSpacesOn makes list host's spaces, as a move leaves them before its server says.
+func (m *sidebar) setSpacesOn(host string, list []spaces.Space) {
+	if host == "" {
+		m.spaces = list
+		return
+	}
+	rv := m.remotes[host]
+	rv.Spaces = list
+	remotes := maps.Clone(m.remotes)
+	remotes[host] = rv
+	m.remotes = remotes
 }
 
 // held ranks everything in a for spaces.Order.Held.
@@ -116,11 +148,11 @@ func (a arrangement) held() map[string]int {
 	return h
 }
 
-// movable reports whether a row can be moved by hand: a space, or a linked worktree within its space.
-// Sessions in no space keep their names' order, and a missing worktree stays last.
+// movable reports whether a row can be moved by hand: a space, this machine's or another host's, or a
+// linked worktree within this machine's space. Sessions in no space keep their names' order, and a
+// missing worktree stays last.
 func movable(r spaces.Row) bool {
-	// This machine's alone: another host's spaces keep its order.
-	return r.Space != nil && (!r.Other || r.AdHoc) && !r.Missing && (r.Main || r.Worktree != nil) && r.Host == "" && !r.Remote()
+	return r.Space != nil && (!r.Other || r.AdHoc) && !r.Missing && (r.Main || r.Worktree != nil && r.Host == "" && !r.Remote())
 }
 
 // place is where r is in a, and how many it is among: a space among the spaces of its group, a linked
@@ -155,7 +187,7 @@ func (a arrangement) move(r spaces.Row, to int) arrangement {
 		return a
 	}
 	to = min(max(to, 0), n-1)
-	out := arrangement{others: a.others, roots: a.roots, groups: a.groups, linked: maps.Clone(a.linked)}
+	out := arrangement{host: a.host, others: a.others, roots: a.roots, groups: a.groups, linked: maps.Clone(a.linked)}
 	if r.Main {
 		start, _ := a.group(r.Space.Key())
 		out.roots = moved(a.roots, start+from, start+to)
@@ -168,7 +200,7 @@ func (a arrangement) move(r spaces.Row, to int) arrangement {
 // regroup is a with the space of r moved into group, at place to among its spaces, a copy.
 func (a arrangement) regroup(r spaces.Row, group string, to int) arrangement {
 	root := r.Space.Key()
-	out := arrangement{others: a.others, groups: maps.Clone(a.groups), linked: a.linked}
+	out := arrangement{host: a.host, others: a.others, groups: maps.Clone(a.groups), linked: a.linked}
 	out.roots = slices.DeleteFunc(slices.Clone(a.roots), func(x string) bool { return x == root })
 	out.groups[root] = group
 	start, n := out.block(group)
@@ -207,46 +239,69 @@ func dirs(wts []spaces.Worktree) []string {
 }
 
 // keep makes a, the order after moving r, the manual order, in every sidebar: the spaces', with the group
-// a space was moved into, on this machine's server, see spaces.SpaceEdit, and the linked worktrees' in the
-// state directory. Moving in an automatic mode switches to manual, from the order shown, so every space's
-// worktrees are saved as they are shown. The rows show a at once, and a fresh load follows for what the
-// server now says; what it refuses puts the rows back.
+// a space was moved into, on their host's server, see spaces.SpaceEdit, and this machine's linked
+// worktrees' in the state directory. Moving in an automatic mode switches to manual, from the order shown,
+// so every space's worktrees are saved as they are shown. The rows show a at once, and a fresh load
+// follows for what the server now says; what it refuses puts the rows back. Another host's server is
+// asked in the background, as it is reached over ssh.
 func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 	automatic := m.sortMode() != spaces.SortManual
+	own := m.spacesOn(a.host)
+	order := spaces.Order{Groups: m.order.Groups}
+	if a.host != "" {
+		order.Groups = m.remotes[a.host].Groups
+	}
 	// The order as the manual mode shows it, each group's spaces together: a move that leaves it as it is,
 	// as of a worktree, need not be saved.
 	var listed []string
-	for _, row := range spaces.BuildRows(nil, m.spaces, nil, nil, spaces.Order{Groups: m.order.Groups}) {
+	for _, row := range spaces.BuildRows(nil, own, nil, nil, order) {
 		if row.Main {
 			listed = append(listed, row.Space.Key())
 		}
 	}
+	var remote tea.Cmd
 	regrouped := r.Main && a.groups[r.Space.Key()] != r.Space.Group
 	if regrouped || !slices.Equal(a.roots, listed) {
-		// The configured spaces the server holds no place for yet are placed with the rest.
-		var configs []string
-		for _, s := range m.spaces {
-			if s.Root != "" && !slices.Contains(m.cfg.Kept, s.Root) {
-				configs = append(configs, s.Root)
+		e := spaces.SpaceEdit{Op: spaces.EditArrange, Keys: a.roots, Configs: m.configuredOn(a.host), Groups: a.groups}
+		if a.host == "" {
+			if err := m.editSpaces(e); err != nil {
+				m.failed, m.held = err, nil
+				m.setRows()
+				return nil
+			}
+		} else {
+			cfg, host, p, self := m.cfg, a.host, m.poller, m.self
+			remote = func() tea.Msg {
+				if err := editOn(cfg, host, e); err != nil {
+					return failedMsg{err}
+				}
+				return p.Poll().View(self)
 			}
 		}
-		err := m.editSpaces(spaces.SpaceEdit{Op: spaces.EditArrange, Keys: a.roots, Configs: configs, Groups: a.groups})
-		if err != nil {
-			m.failed, m.held = err, nil
-			m.setRows()
-			return nil
-		}
-		byRoot := map[string]spaces.Space{}
-		for _, s := range m.spaces {
+		byKey := map[string]spaces.Space{}
+		for _, s := range own {
 			if g, ok := a.groups[s.Key()]; ok {
 				s.Group = g
 			}
-			byRoot[s.Key()] = s
+			byKey[s.Key()] = s
 		}
-		m.spaces = make([]spaces.Space, 0, len(a.roots))
-		for _, root := range a.roots {
-			m.spaces = append(m.spaces, byRoot[root])
+		moved := make([]spaces.Space, 0, len(a.roots))
+		for _, key := range a.roots {
+			moved = append(moved, byKey[key])
 		}
+		m.setSpacesOn(a.host, moved)
+	}
+	if a.host != "" {
+		m.held = nil
+		if automatic {
+			m.order.Mode = spaces.SortManual
+			if err := spaces.SaveSort(spaces.SortManual); err != nil {
+				m.failed = err
+			}
+		}
+		m.setRows()
+		m.scrollToCursor()
+		return remote
 	}
 	saved := maps.Clone(m.order.Worktrees)
 	if saved == nil {
@@ -281,7 +336,8 @@ func (m *sidebar) moveRow(delta int) tea.Cmd {
 	if m.narrowed() || m.cursor < 0 || m.cursor >= len(m.rows) || !movable(m.rows[m.cursor]) {
 		return nil
 	}
-	r, a := m.rows[m.cursor], m.shown()
+	r := m.rows[m.cursor]
+	a := m.shownOn(r.Host)
 	from, n := a.place(r)
 	if from < 0 || from+delta < 0 || from+delta >= n {
 		return nil
@@ -303,7 +359,31 @@ func (m *sidebar) keepOrder() {
 	}
 }
 
+// editOn is spaces.EditOn, which tests watch.
+var editOn = spaces.EditOn
+
 // editSpaces has this machine's server change the spaces and groups it keeps, see spaces.SpaceEdit.
 func (m *sidebar) editSpaces(e spaces.SpaceEdit) error {
 	return spaces.ThisHost().EditSpaces(e)
+}
+
+// configuredOn are the roots of host's configured spaces, "" for this machine's: those its server keeps
+// no repository of, which an arrangement places there.
+func (m *sidebar) configuredOn(host string) []string {
+	kept := m.cfg.Kept
+	if host != "" {
+		kept = nil
+		for _, a := range m.remotes[host].AdHoc {
+			if a.Root != "" && !a.Config {
+				kept = append(kept, a.Root)
+			}
+		}
+	}
+	var out []string
+	for _, s := range m.spacesOn(host) {
+		if s.Root != "" && !slices.Contains(kept, s.Root) {
+			out = append(out, s.Root)
+		}
+	}
+	return out
 }

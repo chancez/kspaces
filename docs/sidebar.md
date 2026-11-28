@@ -262,7 +262,8 @@ Dragging a space's row moves the space, and dragging a linked worktree's row mov
 The rows show where it goes as the mouse moves, the dragged row lit, and letting go keeps it there; `esc`
 or a right click while dragging puts it back. A press let go of on the row it was on is a click, which is
 why a row opens when the mouse is let go rather than pressed. `K` and `J` move the cursor's row up and
-down the same way, an ad hoc space as a repository's. A session in no space and a missing worktree do not move, and neither does anything
+down the same way, an ad hoc space as a repository's, and another host's spaces among its own, which its
+server keeps; a worktree only within this machine's spaces. A session in no space and a missing worktree do not move, and neither does anything
 while a filter is on, nor by dragging in the [select mode](#selecting), where a drag ticks rows. `K` and
 `J` move a space among the spaces of its group, or of none, and do nothing past the first or the last of
 them. Dragging a space onto another group's space, or onto its header, first in it, moves the space into

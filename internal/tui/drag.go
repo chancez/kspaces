@@ -56,7 +56,7 @@ func (m *sidebar) dragTo(y int) {
 		if i >= 0 && i < len(m.rows) && rowKey(m.rows[i]) == p.key {
 			return
 		}
-		a := m.shown()
+		a := m.shownOn(p.row.Host)
 		p.drag = &a
 		m.unhover()
 	}
@@ -65,7 +65,7 @@ func (m *sidebar) dragTo(y int) {
 		return
 	}
 	var next arrangement
-	if root := p.row.Space.Root; p.row.Main && group != p.drag.groups[root] {
+	if key := p.row.Space.Key(); p.row.Main && group != p.drag.groups[key] {
 		next = p.drag.regroup(p.row, group, to)
 	} else if from, _ := p.drag.place(p.row); from != to {
 		next = p.drag.move(p.row, to)
@@ -75,9 +75,10 @@ func (m *sidebar) dragTo(y int) {
 	// Moving past a row taller than the dragged one would leave the mouse on it, which would move the
 	// dragged one back: wait for the mouse to go further.
 	if on != "" {
-		o := m.rowOrder()
-		o.Held = next.held()
-		rows := spaces.BuildRows(m.others, m.regrouped(next), m.folded, m.hidden, o)
+		was, held := *p.drag, m.held
+		*p.drag, m.held = next, next.held()
+		rows := m.computeRows()
+		*p.drag, m.held = was, held
 		if i >= 0 && i < len(rows) && dragItem(rows[i], p.row) == on {
 			return
 		}
@@ -87,27 +88,30 @@ func (m *sidebar) dragTo(y int) {
 	m.setRows()
 }
 
-// listed are the spaces as the rows show them: while a drag moves a space into another group, in it.
-func (m *sidebar) listed() []spaces.Space {
-	if m.press == nil || m.press.drag == nil {
-		return m.spaces
+// listedOn are host's spaces, "" for this machine's, as the rows show them: while a drag moves one of
+// them into another group, in it.
+func (m *sidebar) listedOn(host string) []spaces.Space {
+	if m.press == nil || m.press.drag == nil || m.press.drag.host != host {
+		return m.spacesOn(host)
 	}
 	return m.regrouped(*m.press.drag)
 }
 
-// regrouped are the spaces in the groups a says: m.spaces when a moves none into another, else a copy.
+// regrouped are a's host's spaces in the groups a says: as they are when a moves none into another, else
+// a copy.
 func (m *sidebar) regrouped(a arrangement) []spaces.Space {
+	own := m.spacesOn(a.host)
 	var out []spaces.Space
-	for i, s := range m.spaces {
-		if g, ok := a.groups[s.Root]; ok && g != s.Group {
+	for i, s := range own {
+		if g, ok := a.groups[s.Key()]; ok && g != s.Group {
 			if out == nil {
-				out = slices.Clone(m.spaces)
+				out = slices.Clone(own)
 			}
 			out[i].Group = g
 		}
 	}
 	if out == nil {
-		return m.spaces
+		return own
 	}
 	return out
 }
@@ -119,10 +123,14 @@ func (m *sidebar) regrouped(a arrangement) []spaces.Space {
 // session, empty for none.
 func (m *sidebar) dropAt(i int) (group string, to int, on string, ok bool) {
 	p := m.press
+	// The rows of the dragged row's host alone: another host's spaces are its own.
+	if i >= 0 && i < len(m.rows) && (m.rows[i].Host != p.drag.host || m.rows[i].HostHeader) {
+		return "", 0, "", false
+	}
 	if p.row.Main {
 		var first, last *spaces.Space
 		for _, r := range m.rows {
-			if r.Space != nil && !r.Other {
+			if r.Space != nil && (!r.Other || r.AdHoc) && r.Host == p.drag.host {
 				if first == nil {
 					first = r.Space
 				}
@@ -143,11 +151,11 @@ func (m *sidebar) dropAt(i int) (group string, to int, on string, ok bool) {
 			return "", 0, "", false
 		case r.Group != nil:
 			return r.Group.Name, 0, "", true
-		case r.Other || r.Space == nil:
+		case r.Other && !r.AdHoc || r.Space == nil:
 			return "", 0, "", true
 		default:
 			to, _ := p.drag.place(spaces.Row{Space: r.Space, Main: true})
-			return r.Space.Group, to, r.Space.Root, true
+			return r.Space.Group, to, r.Space.Key(), true
 		}
 	}
 	root := p.row.Space.Root
@@ -172,13 +180,13 @@ func (m *sidebar) dropAt(i int) (group string, to int, on string, ok bool) {
 	return group, 0, "", true
 }
 
-// dragItem is what r is among what dragged moves among: a space's root, or a worktree's session.
+// dragItem is what r is among what dragged moves among: a space's key, or a worktree's session.
 func dragItem(r, dragged spaces.Row) string {
 	switch {
-	case r.Space == nil || r.Other:
+	case r.Space == nil || r.Other && !r.AdHoc:
 		return ""
 	case dragged.Main:
-		return r.Space.Root
+		return r.Space.Key()
 	case r.Worktree != nil:
 		return r.Worktree.Session
 	}

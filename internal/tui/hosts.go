@@ -22,7 +22,10 @@ func (m *sidebar) byHost() bool {
 // left out whole, and a blank row goes between hosts.
 func (m *sidebar) hostRows() []spaces.Row {
 	var out []spaces.Row
-	for _, v := range spaces.HostViews(m.others, m.listed(), m.sessions, m.detached, m.remotes) {
+	for _, v := range spaces.HostViews(m.others, m.listedOn(""), m.sessions, m.detached, m.remotes) {
+		if v.Host != "" {
+			v.Spaces = m.listedOn(v.Host)
+		}
 		rows := m.listRows(v.Host, v.Others, v.Spaces, v.Detached, v.Groups)
 		if len(rows) == 0 && m.narrowed() {
 			continue
