@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
@@ -71,6 +72,30 @@ func CheckGroupName(name string) error {
 type spacesFile struct {
 	Spaces []AdHocSpace `json:"spaces"`
 	Groups []string     `json:"groups,omitempty"`
+	// Gone are the ad hoc spaces renamed or removed lately, see SpaceGone.
+	Gone []SpaceGone `json:"gone,omitempty"`
+}
+
+// SpaceGone is an ad hoc space a host renamed, to To, or removed, To empty, so every machine showing it,
+// the host too, follows, see followGone. Kept until a space takes the name again, the last goneKept of
+// them.
+type SpaceGone struct {
+	Name string    `json:"name"`
+	To   string    `json:"to,omitempty"`
+	At   time.Time `json:"at"`
+}
+
+// goneKept is how many renamed or removed spaces a host keeps saying so of.
+const goneKept = 64
+
+// gone records that the space name went, renamed to to or removed, and that to, a name a space has now,
+// is not gone.
+func (k *spacesFile) gone(name, to string, at time.Time) {
+	k.Gone = slices.DeleteFunc(k.Gone, func(g SpaceGone) bool { return g.Name == name || to != "" && g.Name == to })
+	k.Gone = append(k.Gone, SpaceGone{Name: name, To: to, At: at})
+	if len(k.Gone) > goneKept {
+		k.Gone = k.Gone[len(k.Gone)-goneKept:]
+	}
 }
 
 // adHocStore is the spaces and groups a host keeps, in a file, "" for none, as in tests.
@@ -113,6 +138,14 @@ func (s *adHocStore) list() []AdHocSpace {
 }
 
 // groups is the groups kept, in order.
+// goneList is the spaces gone lately, see SpaceGone.
+func (s *adHocStore) goneList() []SpaceGone {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.load()
+	return slices.Clone(s.kept.Gone)
+}
+
 func (s *adHocStore) groups() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -133,6 +166,10 @@ func (s *adHocStore) add(a AdHocSpace) error {
 			k.Spaces = slices.Delete(k.Spaces, i, i+1)
 		}
 		k.Spaces = append(k.Spaces, a)
+		// A space of a name gone before is not that one.
+		k.Gone = slices.DeleteFunc(k.Gone, func(g SpaceGone) bool {
+			return a.Name != "" && g.Name == a.Name || a.Root != "" && g.Name == filepath.Base(a.Root)
+		})
 		if a.Group != "" && !slices.Contains(k.Groups, a.Group) {
 			k.Groups = append(k.Groups, a.Group)
 		}
@@ -146,7 +183,9 @@ func (s *adHocStore) remove(name string) (bool, error) {
 	err := s.edit(func(k *spacesFile) error {
 		n := len(k.Spaces)
 		k.Spaces = slices.DeleteFunc(k.Spaces, func(o AdHocSpace) bool { return !o.Config && o.Name == name })
-		had = len(k.Spaces) < n
+		if had = len(k.Spaces) < n; had {
+			k.gone(name, "", time.Now())
+		}
 		return nil
 	})
 	return had, err
@@ -165,7 +204,7 @@ func (s *adHocStore) edit(f func(k *spacesFile) error) error {
 		defer unlock()
 	}
 	s.load()
-	k := spacesFile{Spaces: slices.Clone(s.kept.Spaces), Groups: slices.Clone(s.kept.Groups)}
+	k := spacesFile{Spaces: slices.Clone(s.kept.Spaces), Groups: slices.Clone(s.kept.Groups), Gone: slices.Clone(s.kept.Gone)}
 	if err := f(&k); err != nil {
 		return err
 	}

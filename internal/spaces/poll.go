@@ -48,6 +48,7 @@ type Shared struct {
 	// The spaces this host keeps and its groups, in order, from the host data, see AdHocSpace.
 	AdHoc  []AdHocSpace `json:"ad_hoc,omitempty"`
 	Groups []string     `json:"groups,omitempty"`
+	Gone   []SpaceGone  `json:"gone,omitempty"`
 }
 
 // sharedSpace is a Space with its errors as text.
@@ -83,7 +84,7 @@ func loadShared(h Host, pushed *HostData) Shared {
 			return Shared{Err: err.Error()}
 		}
 	}
-	sh := Shared{Config: hd.Config, Err: hd.Err, Spaces: hd.Spaces, Pending: hd.Pending, Git: hd.Git, AdHoc: hd.AdHoc, Groups: hd.Groups}
+	sh := Shared{Config: hd.Config, Err: hd.Err, Spaces: hd.Spaces, Pending: hd.Pending, Git: hd.Git, AdHoc: hd.AdHoc, Groups: hd.Groups, Gone: hd.Gone}
 	if cfg := sh.Config; cfg != nil {
 		sh.Saved = savedSessions(cfg.SessionsDir)
 		sh.Suspended = suspendedSessions(cfg.SessionsDir)
@@ -230,7 +231,7 @@ func NewPoller() *Poller {
 		}
 		return p.remoteHost(name)
 	})
-	p.share = func(sh Shared) { shareLayouts(ls, sh, self) }
+	p.share = func(sh Shared) { shareLayouts(ls, sh, self); followGone(sh, liveGone{windows: sh.Windows}) }
 	if dial := remoteDialer(); dial != nil {
 		p.remotes = newRemotes(dial)
 	}

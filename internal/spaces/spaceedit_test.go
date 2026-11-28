@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/chancez/kspaces/internal/config"
 )
@@ -34,7 +35,8 @@ func TestSpaceEdits(t *testing.T) {
 		{SpaceEdit{Op: EditRenameGroup, Group: "home", Name: "work"}, start, "there is a group work"},
 		{SpaceEdit{Op: EditRemoveGroup, Group: "home"}, start, "the group home holds spaces: move them out first"},
 		{SpaceEdit{Op: EditRemoveGroup, Group: "work"}, start, "the group work holds spaces: move them out first"},
-		{SpaceEdit{Op: EditRename, Key: "notes", Name: "journal"}, spacesFile{Spaces: []AdHocSpace{{Name: "journal"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home"}}, ""},
+		{SpaceEdit{Op: EditRename, Key: "notes", Name: "journal"}, spacesFile{Spaces: []AdHocSpace{{Name: "journal"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home"},
+			Gone: []SpaceGone{{Name: "notes", To: "journal"}}}, ""},
 		{SpaceEdit{Op: EditRename, Key: "notes", Name: "scratch"}, start, "scratch: there is a space of that name"},
 		{SpaceEdit{Op: EditRename, Key: "notes", Name: "notes"}, start, ""},
 		{SpaceEdit{Op: EditArrange, Keys: []string{"/src/gr", "scratch"}, Configs: []string{"/src/gr"}, Groups: map[string]string{"/src/gr": "work", "scratch": "play"}},
@@ -53,6 +55,9 @@ func TestSpaceEdits(t *testing.T) {
 		if err != nil {
 			got = err.Error()
 			k = s0
+		}
+		for i := range k.Gone {
+			k.Gone[i].At = time.Time{}
 		}
 		if got != s.err || !reflect.DeepEqual(k, s.want) {
 			t.Errorf("%+v: %+v, %q\nwant %+v, %q", s.edit, k, got, s.want, s.err)
@@ -177,5 +182,43 @@ func TestStoresShareTheirFiles(t *testing.T) {
 	want := []any{[]AdHocSpace{{Name: "scratch"}, {Name: "notes"}, {Name: "mail"}}, []string{"scratch", "notes", "mail"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// A host says which of its spaces were renamed or removed, until a space takes the name again.
+func TestGoneRecords(t *testing.T) {
+	s := &adHocStore{}
+	names := func() []string {
+		var out []string
+		for _, g := range s.goneList() {
+			out = append(out, g.Name+">"+g.To)
+		}
+		return out
+	}
+	var got [][]string
+	for _, step := range []func() error{
+		func() error { return s.add(AdHocSpace{Name: "scratch"}) },
+		func() error { _, err := s.remove("scratch"); return err },
+		func() error { return s.add(AdHocSpace{Name: "notes"}) },
+		func() error {
+			return s.edit(func(k *spacesFile) error {
+				return SpaceEdit{Op: EditRename, Key: "notes", Name: "journal"}.apply(k, nil)
+			})
+		},
+		func() error { return s.add(AdHocSpace{Name: "scratch"}) },
+		func() error {
+			return s.edit(func(k *spacesFile) error {
+				return SpaceEdit{Op: EditRename, Key: "journal", Name: "notes"}.apply(k, nil)
+			})
+		},
+	} {
+		if err := step(); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, names())
+	}
+	want := [][]string{nil, {"scratch>"}, {"scratch>"}, {"scratch>", "notes>journal"}, {"notes>journal"}, {"journal>notes"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

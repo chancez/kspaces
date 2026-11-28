@@ -30,6 +30,8 @@ type HostData struct {
 	// AdHoc are the spaces the host keeps, in order, see AdHocSpace, and Groups its groups, in order.
 	AdHoc  []AdHocSpace `json:"ad_hoc,omitempty"`
 	Groups []string     `json:"groups,omitempty"`
+	// Gone are its ad hoc spaces renamed or removed lately, see SpaceGone.
+	Gone []SpaceGone `json:"gone,omitempty"`
 }
 
 // Host is where this host's data comes from: its server, or LocalHost in the server itself.
@@ -159,7 +161,7 @@ func (h *LocalHost) Load(fresh bool) (HostData, error) {
 	}
 	start := time.Now()
 	hd := h.load()
-	hd.AdHoc, hd.Groups = h.adHoc.list(), h.adHoc.groups()
+	hd.AdHoc, hd.Groups, hd.Gone = h.adHoc.list(), h.adHoc.groups(), h.adHoc.goneList()
 	if w := h.watcher(); w != nil {
 		hd.Git = w.Update(hostTargets(hd))
 		h.write(hd.Git)

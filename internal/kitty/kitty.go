@@ -435,6 +435,13 @@ func SetSessionVar(session, key, value string) error {
 	return err
 }
 
+// SetSession moves the tabs match finds to the kitty session name, as kitty's set-session does; kitty
+// before set-session refuses.
+func SetSession(match, name string) error {
+	_, err := kitten("set-session", "--match-tab", match, name)
+	return err
+}
+
 // SaveSessions saves sessions to their files now, with the session saver's kspaces_save_sessions action.
 // kitty runs it before answering.
 func SaveSessions(sessions ...string) error {

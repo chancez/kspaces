@@ -202,7 +202,12 @@ another host's, and has the provider remove its space.
 **Rename space**, in an ad hoc space's menu, asks for the new name in a form: its host renames it, in its
 place and group, moves the provider's sessions in it to the new name and has the provider remove the old,
 and takes the layout it keeps of it along, and the space's saved kitty session here follows. A space with
-windows open here is refused, as kitty cannot rename a session: close it first. `kspaces rename-space
+windows open here is refused, as kitty cannot rename a session: close it first. Every other machine
+showing the space follows, the host too, as the host says which of its spaces were renamed or removed: a
+renamed one's windows there move to the new name's session, or with a kitty before set-session close,
+what runs in them left running, to open again under the new name from the layout its host keeps; a
+removed one's windows close, its host having ended what ran in them. Each machine's saved kitty session
+of the space follows too. `kspaces rename-space
 [HOST:]NAME [NEW]` does the same, without NEW in the form.
 
 A host keeps the order of its spaces and their groups, ad hoc and configured alike: first the configured

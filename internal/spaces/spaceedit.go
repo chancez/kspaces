@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 )
 
 // SpaceEdit is a change to the spaces and groups a host keeps, see Host.EditSpaces, as Op says:
@@ -136,6 +137,7 @@ func (e SpaceEdit) apply(k *spacesFile, configured map[string][]string) error {
 			return fmt.Errorf("%s: %w", e.Name, ErrSpaceExists)
 		}
 		k.Spaces[i].Name = e.Name
+		k.gone(e.Key, e.Name, time.Now())
 	case EditImport:
 		// The ones with no place yet are listed first, as before, in the config's order.
 		var first []AdHocSpace
