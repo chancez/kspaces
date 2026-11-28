@@ -79,16 +79,21 @@ type adHocStore struct {
 	path string
 	kept spacesFile
 	read bool
+	// stamp is the file's when it was read, see stamp.
+	stamp stamp
 }
 
+// load reads the file, the first time and whenever it changed since.
 func (s *adHocStore) load() {
-	if s.read {
-		return
-	}
-	s.read = true
 	if s.path == "" {
+		s.read = true
 		return
 	}
+	now := fileStamp(s.path)
+	if s.read && now == s.stamp {
+		return
+	}
+	s.read, s.stamp, s.kept = true, now, spacesFile{}
 	b, err := os.ReadFile(s.path)
 	if err != nil {
 		return
@@ -147,10 +152,18 @@ func (s *adHocStore) remove(name string) (bool, error) {
 	return had, err
 }
 
-// edit has f change what is kept, and writes it, by a rename, unless f fails.
+// edit has f change what is kept, as the file has it now, and writes it, by a rename, unless f fails; under
+// the file's lock, so another process changing it waits.
 func (s *adHocStore) edit(f func(k *spacesFile) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.path != "" {
+		unlock, err := lockFile(s.path)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
 	s.load()
 	k := spacesFile{Spaces: slices.Clone(s.kept.Spaces), Groups: slices.Clone(s.kept.Groups)}
 	if err := f(&k); err != nil {
@@ -160,6 +173,9 @@ func (s *adHocStore) edit(f func(k *spacesFile) error) error {
 		return err
 	}
 	s.kept = k
+	if s.path != "" {
+		s.stamp = fileStamp(s.path)
+	}
 	return nil
 }
 

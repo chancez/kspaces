@@ -142,3 +142,39 @@ func TestImportConfig(t *testing.T) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
+
+// Two servers keeping one host's spaces and layouts, as for two environments of one state directory, each
+// see what the other changed, and neither's change undoes the other's.
+func TestStoresShareTheirFiles(t *testing.T) {
+	dir := t.TempDir()
+	a, b := NewLocalHost("", dir), NewLocalHost("", dir)
+	if err := a.adHoc.add(AdHocSpace{Name: "scratch"}); err != nil {
+		t.Fatal(err)
+	}
+	b.adHoc.list()
+	if err := a.adHoc.add(AdHocSpace{Name: "notes"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.adHoc.add(AdHocSpace{Name: "mail"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.layouts.save("scratch", 0, SharedLayout{Writer: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	b.layouts.changed(nil)
+	if _, err := a.layouts.save("notes", 0, SharedLayout{Writer: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.layouts.save("mail", 0, SharedLayout{Writer: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for _, l := range a.layouts.changed([]CopyLayout{{Key: "scratch"}, {Key: "notes"}, {Key: "mail"}}) {
+		keys = append(keys, l.Key)
+	}
+	got := []any{a.adHoc.list(), keys}
+	want := []any{[]AdHocSpace{{Name: "scratch"}, {Name: "notes"}, {Name: "mail"}}, []string{"scratch", "notes", "mail"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

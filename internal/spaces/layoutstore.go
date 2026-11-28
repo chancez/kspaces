@@ -28,20 +28,43 @@ type layoutStore struct {
 	mu      sync.Mutex
 	path    string
 	layouts map[string]CopyLayout
+	// stamp is the file's when it was read, see stamp.
+	stamp stamp
 }
 
-// read is the store's file, read once.
+// read is the store's file, read the first time and whenever it changed since.
 func (s *layoutStore) read() {
-	if s.layouts != nil {
-		return
-	}
-	s.layouts = map[string]CopyLayout{}
 	if s.path == "" {
+		if s.layouts == nil {
+			s.layouts = map[string]CopyLayout{}
+		}
 		return
 	}
+	now := fileStamp(s.path)
+	if s.layouts != nil && now == s.stamp {
+		return
+	}
+	s.layouts, s.stamp = map[string]CopyLayout{}, now
 	if b, err := os.ReadFile(s.path); err == nil {
 		_ = json.Unmarshal(b, &s.layouts)
 	}
+}
+
+// locked runs f under the file's lock, the layouts read afresh, see storefile.go.
+func (s *layoutStore) locked(f func() error) error {
+	if s.path != "" {
+		unlock, err := lockFile(s.path)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
+	s.read()
+	err := f()
+	if s.path != "" {
+		s.stamp = fileStamp(s.path)
+	}
+	return err
 }
 
 // changed are the layouts of known the store has at another revision than known gives: one saved since,
@@ -66,18 +89,22 @@ func (s *layoutStore) changed(known []CopyLayout) []CopyLayout {
 func (s *layoutStore) save(key string, revision int64, l SharedLayout) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.read()
-	have := s.layouts[key]
-	if have.Revision != revision {
-		return 0, ErrLayoutConflict
-	}
-	next := CopyLayout{Key: key, Revision: have.Revision + 1, Layout: &l}
-	s.layouts[key] = next
-	if err := s.write(); err != nil {
-		s.layouts[key] = have
-		return 0, err
-	}
-	return next.Revision, nil
+	var rev int64
+	err := s.locked(func() error {
+		have := s.layouts[key]
+		if have.Revision != revision {
+			return ErrLayoutConflict
+		}
+		next := CopyLayout{Key: key, Revision: have.Revision + 1, Layout: &l}
+		s.layouts[key] = next
+		if err := s.write(); err != nil {
+			s.layouts[key] = have
+			return err
+		}
+		rev = next.Revision
+		return nil
+	})
+	return rev, err
 }
 
 // rename moves the layout of old to new, as a space renamed takes its layout along, at the first
@@ -85,14 +112,15 @@ func (s *layoutStore) save(key string, revision int64, l SharedLayout) (int64, e
 func (s *layoutStore) rename(old, new string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.read()
-	have, ok := s.layouts[old]
-	if !ok {
-		return nil
-	}
-	delete(s.layouts, old)
-	s.layouts[new] = CopyLayout{Key: new, Revision: s.layouts[new].Revision + 1, Layout: have.Layout}
-	return s.write()
+	return s.locked(func() error {
+		have, ok := s.layouts[old]
+		if !ok {
+			return nil
+		}
+		delete(s.layouts, old)
+		s.layouts[new] = CopyLayout{Key: new, Revision: s.layouts[new].Revision + 1, Layout: have.Layout}
+		return s.write()
+	})
 }
 
 // write replaces the file with the layouts, by a rename.
