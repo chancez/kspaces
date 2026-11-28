@@ -69,7 +69,10 @@ func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 		}
 	}
 	if r.Root == "" {
-		r.AdHoc = hostHasAdHoc(cfg, r.Host, name)
+		var err error
+		if r.AdHoc, err = hostHasAdHoc(cfg, r.Host, name); err != nil && r.Host != "" {
+			return r, fmt.Errorf("asking %s: %w", r.Host, err)
+		}
 	}
 	r.Kept = r.Root != "" && slices.Contains(cfg.Kept, r.Root)
 	if len(cfg.Provider) > 0 {
@@ -217,18 +220,18 @@ func RemoveSpaceInBackground(name string, fate Fate) error {
 
 // hostHasAdHoc says whether the space name is an ad hoc space of host, "" for this machine, as its server
 // says.
-func hostHasAdHoc(cfg config.Config, host, name string) bool {
+func hostHasAdHoc(cfg config.Config, host, name string) (bool, error) {
 	h, hangUp := ThisHost(), func() {}
 	if host != "" {
 		var err error
 		if h, hangUp, err = HostOf(cfg, host); err != nil {
-			return false
+			return false, err
 		}
 	}
 	defer hangUp()
 	hd, err := h.Load(false)
 	if err != nil {
-		return false
+		return false, err
 	}
-	return slices.ContainsFunc(hd.AdHoc, func(a AdHocSpace) bool { return a.Name == name })
+	return slices.ContainsFunc(hd.AdHoc, func(a AdHocSpace) bool { return a.Name == name && a.Root == "" }), nil
 }

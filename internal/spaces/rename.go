@@ -16,6 +16,9 @@ import (
 // saved file here follows, the space in it renamed, as does what the session saver kept of it. A space
 // with windows open here is refused: kitty cannot rename a session.
 func RenameSpace(cfg config.Config, host, old, new string) error {
+	if new == old {
+		return nil
+	}
 	session, renamed := copyOf(host, old), copyOf(host, new)
 	st, err := kitty.LoadState(kitty.FocusedWindow)
 	if err != nil {

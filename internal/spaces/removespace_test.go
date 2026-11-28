@@ -1,6 +1,8 @@
 package spaces
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -138,5 +140,36 @@ func TestRemoveKeptSpace(t *testing.T) {
 	got := []any{hd.AdHoc, string(data)}
 	if want := []any{[]AdHocSpace{}, "spaces = [\"/src/kitty\"]\n"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// A host asked to remove a space of its sessions in no space that is a repository's there refuses before
+// it ends any session; a host that cannot be asked says why.
+func TestRemoveRemoteSpaceRefused(t *testing.T) {
+	r := gittest.New(t)
+	r.Commit("first")
+	cfgDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte("provider = [\"prov\"]\nspaces = [\""+r.Dir+"\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, calls := fakeProvider(t, map[string]string{"capabilities": `{"capabilities": ["list", "kill"]}`, "list": `{"sessions": []}`}, nil)
+	name := filepath.Base(r.Dir)
+	err := NewLocalHost("", t.TempDir()).RemoveSpace(name)
+	got := []any{fmt.Sprint(err), calls()}
+	UseRemotes(func(string, config.HostSettings) Host {
+		return &fakeHost{err: errors.New("ssh: connect to host white: Connection refused")}
+	})
+	defer UseRemotes(nil)
+	_, err = PlanSpaceRemoval(config.Config{Hosts: map[string]config.HostSettings{"white": {}}}, "white:scratch")
+	got = append(got, fmt.Sprint(err))
+	want := []any{name + " is a repository's space here, removed where it is kept, not as a space of its sessions", []string(nil),
+		"asking white: ssh: connect to host white: Connection refused"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

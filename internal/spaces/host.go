@@ -258,6 +258,12 @@ func (h *LocalHost) RemoveSpace(name string) error {
 	if err != nil {
 		return err
 	}
+	// A repository's space is not one of its sessions in no space: refused before anything ends.
+	for _, root := range cfg.Spaces {
+		if filepath.Base(root) == name {
+			return fmt.Errorf("%s is a repository's space here, removed where it is kept, not as a space of its sessions", name)
+		}
+	}
 	err = endSpaceOnHost(cfg, name)
 	if _, ferr := h.adHoc.remove(name); ferr != nil {
 		err = errors.Join(err, ferr)

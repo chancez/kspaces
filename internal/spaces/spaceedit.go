@@ -129,6 +129,9 @@ func (e SpaceEdit) apply(k *spacesFile, configured map[string][]string) error {
 		if i < 0 || k.Spaces[i].Config {
 			return fmt.Errorf("%s: %w", e.Key, ErrNoSuchSpace)
 		}
+		if e.Name == e.Key {
+			return nil
+		}
 		if slices.ContainsFunc(k.Spaces, func(a AdHocSpace) bool { return a.Name == e.Name && !a.Config }) {
 			return fmt.Errorf("%s: %w", e.Name, ErrSpaceExists)
 		}
