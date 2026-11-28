@@ -200,3 +200,18 @@ func TestRemoteEditsInOrder(t *testing.T) {
 		}
 	})
 }
+
+// The host renaming one of its spaces for another machine renames its own kitty session's file of it too.
+func TestHostRenamesItsSavedSession(t *testing.T) {
+	_, _, sessions := renameEnv(t, map[string]string{"capabilities": `{"capabilities": []}`})
+	if err := os.WriteFile(filepath.Join(sessions, "scratch.kitty-session"), []byte("launch --var=kspaces_space=scratch sh\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ThisHost().EditSpaces(SpaceEdit{Op: EditRename, Key: "scratch", Name: "notes"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(sessions, "notes.kitty-session"))
+	if err != nil || string(got) != "launch --var=kspaces_space=notes sh\n" {
+		t.Errorf("notes.kitty-session %q, %v", got, err)
+	}
+}

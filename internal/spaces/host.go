@@ -265,8 +265,13 @@ func (h *LocalHost) RemoveSpace(name string) error {
 		}
 	}
 	err = endSpaceOnHost(cfg, name)
-	if _, ferr := h.adHoc.remove(name); ferr != nil {
+	had, ferr := h.adHoc.remove(name)
+	if ferr != nil {
 		err = errors.Join(err, ferr)
+	}
+	// Its kitty session's file here, which its own windows here would open again.
+	if had {
+		err = errors.Join(err, endFile(cfg, name))
 	}
 	h.Load(true)
 	return err
@@ -291,7 +296,9 @@ func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 	}
 	err = h.adHoc.edit(func(k *spacesFile) error { return e.apply(k, configured) })
 	if err == nil && e.Op == EditRename {
-		err = errors.Join(moveSpaceOnHost(cfg, e.Key, e.Name), h.layouts.rename(e.Key, e.Name))
+		// Its sessions, its layout and its kitty session's file here follow it.
+		err = errors.Join(moveSpaceOnHost(cfg, e.Key, e.Name), h.layouts.rename(e.Key, e.Name),
+			renameSavedSession(cfg.SessionsDir, e.Key, e.Name, e.Key, e.Name))
 	}
 	h.Load(true)
 	return err
