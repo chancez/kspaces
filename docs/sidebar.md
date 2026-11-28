@@ -230,7 +230,7 @@ to the next way, as `s` does; a right click opens the list's menu, the three tic
 
 | Mode | Icon | Order |
 |---|---|---|
-| Manual | bars; a triple bar in Unicode, `=` in ASCII | the spaces as kspaces.toml lists them, and each space's linked worktrees as they were moved, any not moved yet after them in git's order |
+| Manual | bars; a triple bar in Unicode, `=` in ASCII | the spaces in the order their host keeps, and each space's linked worktrees as they were moved, any not moved yet after them in git's order |
 | Activity | a clock; a clock face in Unicode, `@` in ASCII | the session focused most recently first, a space by its most recent session; sessions with no windows last, in manual order |
 | Status | a warning sign; `!` in Unicode and ASCII | the most urgent status first, as the status list ranks them, blocked, failed, done, working, idle, then none; a space by its most urgent session, ties by activity |
 
@@ -249,25 +249,19 @@ Dragging a space's row moves the space, and dragging a linked worktree's row mov
 The rows show where it goes as the mouse moves, the dragged row lit, and letting go keeps it there; `esc`
 or a right click while dragging puts it back. A press let go of on the row it was on is a click, which is
 why a row opens when the mouse is let go rather than pressed. `K` and `J` move the cursor's row up and
-down the same way. A session in no space and a missing worktree do not move, and neither does anything
+down the same way, an ad hoc space as a repository's. A session in no space and a missing worktree do not move, and neither does anything
 while a filter is on, nor by dragging in the [select mode](#selecting), where a drag ticks rows. `K` and
 `J` move a space among the spaces of its group, or of none, and do nothing past the first or the last of
 them. Dragging a space onto another group's space, or onto its header, first in it, moves the space into
-that group; onto a session in no space, first in no group. Groups are not reordered by moving, only by
-`groups` in kspaces.toml. Moving a space rewrites the order of `spaces` in kspaces.toml, or in the
-[config file](kitty.md#more-config-files) that lists it, as text, each entry with the comments on the lines
-right above it and after it on its line, through a symlinked config to its target, each group's spaces
-together as the list shows them. Moving it into another group rewrites its entry too, a path becoming
-`{ path = "~/src/x", group = "work" }` and a table's group changing or going, and moves the entry, with its
-comments, to the config file that lists the most of that group's spaces, as **Add repository** picks the file,
-so a space dragged into the group a `conf.d/work.toml` holds goes there. A group set in a `[space.NAME]` table
-stays that table's: dragging the space out of it says to change it there. Moving a worktree keeps its
+that group; onto a session in no space, first in no group. Groups are not reordered by moving: they keep
+the order the host keeps. Moving a space keeps the order of every space and its group on this machine's
+kspaces server, in `$XDG_STATE_HOME/kspaces/spaces.json`, configured spaces too: the config is left as it
+is, and a configured space's group there gives way to the one it was moved into. Moving a worktree keeps its
 space's order, by the worktrees' directories, in `$XDG_STATE_HOME/kspaces/state.json`. Either moves the order of
 every sidebar.
 
-Moving in activity or status switches to manual, starting from the order shown: the spaces are written to
-kspaces.toml as they were shown and every space's worktrees saved as they were shown, then the move is
-made.
+Moving in activity or status switches to manual, starting from the order shown: the spaces are kept as
+they were shown and every space's worktrees saved as they were shown, then the move is made.
 
 ## Selecting
 

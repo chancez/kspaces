@@ -7,7 +7,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/tui/interact"
 )
@@ -74,9 +73,9 @@ func (m *sidebar) openSortMenu(y int) {
 type arrangement struct {
 	// The sessions in no space, which do not move but are held where they are with the rest.
 	others []string
-	// Each group's spaces together, as BuildRows lists them.
+	// Each group's spaces together, as BuildRows lists them, by spaces.Space.Key.
 	roots []string
-	// By root: the group of each space, and its linked worktrees.
+	// By key: the group of each space, and its linked worktrees.
 	groups map[string]string
 	linked map[string][]spaces.Worktree
 }
@@ -87,11 +86,11 @@ func (m *sidebar) shown() arrangement {
 	for _, r := range spaces.BuildRows(m.others, m.spaces, nil, nil, m.rowOrder()) {
 		switch {
 		case r.Space == nil || r.Missing:
-		case r.Other:
+		case r.Other && !r.AdHoc:
 			a.others = append(a.others, r.Worktree.Session)
 		case r.Main:
-			a.roots = append(a.roots, r.Space.Root)
-			a.groups[r.Space.Root] = r.Space.Group
+			a.roots = append(a.roots, r.Space.Key())
+			a.groups[r.Space.Key()] = r.Space.Group
 		default:
 			a.linked[r.Space.Root] = append(a.linked[r.Space.Root], *r.Worktree)
 		}
@@ -120,15 +119,15 @@ func (a arrangement) held() map[string]int {
 // Sessions in no space keep their names' order, and a missing worktree stays last.
 func movable(r spaces.Row) bool {
 	// This machine's alone: another host's spaces keep its order.
-	return r.Space != nil && !r.Other && !r.Missing && (r.Main || r.Worktree != nil) && r.Host == "" && !r.Remote()
+	return r.Space != nil && (!r.Other || r.AdHoc) && !r.Missing && (r.Main || r.Worktree != nil) && r.Host == "" && !r.Remote()
 }
 
 // place is where r is in a, and how many it is among: a space among the spaces of its group, a linked
 // worktree among its space's. -1 when a does not have it.
 func (a arrangement) place(r spaces.Row) (int, int) {
 	if r.Main {
-		start, n := a.group(r.Space.Root)
-		return slices.Index(a.roots[start:start+n], r.Space.Root), n
+		start, n := a.group(r.Space.Key())
+		return slices.Index(a.roots[start:start+n], r.Space.Key()), n
 	}
 	wts := a.linked[r.Space.Root]
 	return slices.IndexFunc(wts, func(wt spaces.Worktree) bool { return wt.Session == r.Worktree.Session }), len(wts)
@@ -157,7 +156,7 @@ func (a arrangement) move(r spaces.Row, to int) arrangement {
 	to = min(max(to, 0), n-1)
 	out := arrangement{others: a.others, roots: a.roots, groups: a.groups, linked: maps.Clone(a.linked)}
 	if r.Main {
-		start, _ := a.group(r.Space.Root)
+		start, _ := a.group(r.Space.Key())
 		out.roots = moved(a.roots, start+from, start+to)
 	} else {
 		out.linked[r.Space.Root] = moved(a.linked[r.Space.Root], from, to)
@@ -167,7 +166,7 @@ func (a arrangement) move(r spaces.Row, to int) arrangement {
 
 // regroup is a with the space of r moved into group, at place to among its spaces, a copy.
 func (a arrangement) regroup(r spaces.Row, group string, to int) arrangement {
-	root := r.Space.Root
+	root := r.Space.Key()
 	out := arrangement{others: a.others, groups: maps.Clone(a.groups), linked: a.linked}
 	out.roots = slices.DeleteFunc(slices.Clone(a.roots), func(x string) bool { return x == root })
 	out.groups[root] = group
@@ -206,29 +205,31 @@ func dirs(wts []spaces.Worktree) []string {
 	return ans
 }
 
-// keep makes a, the order after moving r, the manual order, in every sidebar: the spaces' in the config,
-// with the group a space was moved into, and the linked worktrees' in the state directory. Moving in an
-// automatic mode switches to manual, from the order shown, so every space's worktrees are saved as they are
-// shown. The rows show a at once, and a fresh load follows for what the config now says; what the config
-// refuses, as a group a [space.NAME] table sets, puts the rows back.
+// keep makes a, the order after moving r, the manual order, in every sidebar: the spaces', with the group
+// a space was moved into, on this machine's server, see spaces.SpaceEdit, and the linked worktrees' in the
+// state directory. Moving in an automatic mode switches to manual, from the order shown, so every space's
+// worktrees are saved as they are shown. The rows show a at once, and a fresh load follows for what the
+// server now says; what it refuses puts the rows back.
 func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 	automatic := m.sortMode() != spaces.SortManual
-	// kspaces.toml's order as the manual mode shows it, each group's spaces together: a move that leaves
-	// it as it is, as of a worktree, need not rewrite the file only to group them there too.
+	// The order as the manual mode shows it, each group's spaces together: a move that leaves it as it is,
+	// as of a worktree, need not be saved.
 	var listed []string
 	for _, row := range spaces.BuildRows(nil, m.spaces, nil, nil, spaces.Order{Groups: m.order.Groups}) {
 		if row.Main {
-			listed = append(listed, row.Space.Root)
+			listed = append(listed, row.Space.Key())
 		}
 	}
-	regrouped := r.Main && a.groups[r.Space.Root] != r.Space.Group
+	regrouped := r.Main && a.groups[r.Space.Key()] != r.Space.Group
 	if regrouped || !slices.Equal(a.roots, listed) {
-		var err error
-		if regrouped {
-			err = config.MoveSpace(r.Space.Root, a.groups[r.Space.Root], a.roots)
-		} else {
-			err = config.SaveSpacesOrder(a.roots)
+		// The configured spaces the server holds no place for yet are placed with the rest.
+		var configs []string
+		for _, s := range m.spaces {
+			if s.Root != "" && !slices.Contains(m.cfg.Kept, s.Root) {
+				configs = append(configs, s.Root)
+			}
 		}
+		err := m.editSpaces(spaces.SpaceEdit{Op: spaces.EditArrange, Keys: a.roots, Configs: configs, Groups: a.groups})
 		if err != nil {
 			m.failed, m.held = err, nil
 			m.setRows()
@@ -236,10 +237,10 @@ func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 		}
 		byRoot := map[string]spaces.Space{}
 		for _, s := range m.spaces {
-			if g, ok := a.groups[s.Root]; ok {
+			if g, ok := a.groups[s.Key()]; ok {
 				s.Group = g
 			}
-			byRoot[s.Root] = s
+			byRoot[s.Key()] = s
 		}
 		m.spaces = make([]spaces.Space, 0, len(a.roots))
 		for _, root := range a.roots {
@@ -299,4 +300,9 @@ func (m *sidebar) keepOrder() {
 	default:
 		m.held = nil
 	}
+}
+
+// editSpaces has this machine's server change the spaces and groups it keeps, see spaces.SpaceEdit.
+func (m *sidebar) editSpaces(e spaces.SpaceEdit) error {
+	return spaces.ThisHost().EditSpaces(e)
 }

@@ -15,13 +15,18 @@ import (
 //   - EditRenameGroup renames Group to Name, its spaces with it.
 //   - EditRemoveGroup forgets Group, which must hold no space.
 //   - EditRename renames the space Key to Name.
+//   - EditArrange puts the spaces Keys in that order, each in its group in Groups, as a drag leaves them,
+//     before those it does not name; the configured spaces among them, Configs, are placed here.
 type SpaceEdit struct {
-	Op     string `json:"op"`
-	Key    string `json:"key,omitempty"`
-	Config bool   `json:"config,omitempty"`
-	Group  string `json:"group,omitempty"`
-	Before string `json:"before,omitempty"`
-	Name   string `json:"name,omitempty"`
+	Op      string            `json:"op"`
+	Key     string            `json:"key,omitempty"`
+	Config  bool              `json:"config,omitempty"`
+	Group   string            `json:"group,omitempty"`
+	Before  string            `json:"before,omitempty"`
+	Name    string            `json:"name,omitempty"`
+	Keys    []string          `json:"keys,omitempty"`
+	Configs []string          `json:"configs,omitempty"`
+	Groups  map[string]string `json:"groups,omitempty"`
 }
 
 // The SpaceEdit ops.
@@ -31,6 +36,7 @@ const (
 	EditRenameGroup = "rename-group"
 	EditRemoveGroup = "remove-group"
 	EditRename      = "rename"
+	EditArrange     = "arrange"
 )
 
 // ErrNoSuchSpace is an edit of a space the host does not keep.
@@ -117,6 +123,25 @@ func (e SpaceEdit) apply(k *spacesFile, configured map[string][]string) error {
 			return fmt.Errorf("%s: %w", e.Name, ErrSpaceExists)
 		}
 		k.Spaces[i].Name = e.Name
+	case EditArrange:
+		var out []AdHocSpace
+		for _, key := range e.Keys {
+			a := AdHocSpace{Root: key, Config: true}
+			if i := find(key); i >= 0 {
+				a = k.Spaces[i]
+			} else if !slices.Contains(e.Configs, key) {
+				return fmt.Errorf("%s: %w", key, ErrNoSuchSpace)
+			}
+			a.Group = e.Groups[key]
+			addGroup(a.Group)
+			out = append(out, a)
+		}
+		for _, a := range k.Spaces {
+			if !slices.Contains(e.Keys, a.Key()) {
+				out = append(out, a)
+			}
+		}
+		k.Spaces = out
 	default:
 		return fmt.Errorf("no edit %q", e.Op)
 	}

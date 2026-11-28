@@ -18,8 +18,10 @@ type Row struct {
 	Worktree *Worktree
 	// The space's own row, which opens its main worktree.
 	Main bool
-	// A session that belongs to no space, see placeSessions.
+	// A session that belongs to no space, see placeSessions, or an ad hoc space's, a space of its one session,
+	// which AdHoc says, listed among the spaces.
 	Other bool
+	AdHoc bool
 	// A missing worktree of the space, see Space.Missing. Its Worktree has no path.
 	Missing bool
 	// On a space's own row: its linked worktrees are hidden. On a group's header: its spaces are.
@@ -107,7 +109,7 @@ func BuildRows(others, spaces []Space, folded, hidden map[string]bool, order Ord
 				rows = append(rows, Row{})
 			}
 			// An ad hoc space, with no root, is a space of its one session, as the sessions in no space are.
-			r := Row{Space: s, Main: true, Folded: folded[s.Root] && s.HasLinked(), Other: s.Root == ""}
+			r := Row{Space: s, Main: true, Folded: folded[s.Root] && s.HasLinked(), Other: s.Root == "", AdHoc: s.Root == ""}
 			if len(s.Worktrees) > 0 {
 				r.Worktree = &s.Worktrees[0]
 			}

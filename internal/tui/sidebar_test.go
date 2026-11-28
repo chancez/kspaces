@@ -78,6 +78,8 @@ func newSidebarEnv(t *testing.T) *sidebarEnv {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	// A host of the test's own, in memory, whose spaces no other test sees.
+	spaces.UseHost(nil)
 	e := &sidebarEnv{t: t, m: newSidebar(0)}
 	e.m.Update(tea.WindowSizeMsg{Width: 30, Height: 40})
 	e.m.Update(fixture(time.Now()))

@@ -34,6 +34,9 @@ func TestSpaceEdits(t *testing.T) {
 		{SpaceEdit{Op: EditRemoveGroup, Group: "work"}, start, "the group work holds spaces: move them out first"},
 		{SpaceEdit{Op: EditRename, Key: "notes", Name: "journal"}, spacesFile{Spaces: []AdHocSpace{{Name: "journal"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home"}}, ""},
 		{SpaceEdit{Op: EditRename, Key: "notes", Name: "scratch"}, start, "scratch: there is a space of that name"},
+		{SpaceEdit{Op: EditArrange, Keys: []string{"/src/gr", "scratch"}, Configs: []string{"/src/gr"}, Groups: map[string]string{"/src/gr": "work", "scratch": "play"}},
+			spacesFile{Spaces: []AdHocSpace{{Root: "/src/gr", Config: true, Group: "work"}, {Name: "scratch", Group: "play"}, {Name: "notes"}}, Groups: []string{"home", "work", "play"}}, ""},
+		{SpaceEdit{Op: EditArrange, Keys: []string{"/src/kitty"}}, start, "/src/kitty: no such space"},
 	} {
 		k := spacesFile{Spaces: append([]AdHocSpace(nil), start.Spaces...), Groups: append([]string(nil), start.Groups...)}
 		s0 := k

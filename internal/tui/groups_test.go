@@ -291,9 +291,10 @@ func TestMoveKeysInGroup(t *testing.T) {
 	type state struct {
 		Screen, Cursor []string
 		Config         string
+		Kept           []string
 	}
-	now := func() state { return state{e.spacesScreen(), e.highlighted(), cfg()} }
-	unmoved := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupDocs, "", homeHeader, groupKitty), []string{groupGr[0]}, orderConfig}
+	now := func() state { return state{e.spacesScreen(), e.highlighted(), cfg(), keptOrder(t)} }
+	unmoved := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupDocs, "", homeHeader, groupKitty), []string{groupGr[0]}, orderConfig, nil}
 
 	e.m.Update(tea.FocusMsg{})
 	e.press("k", "K")
@@ -302,7 +303,7 @@ func TestMoveKeysInGroup(t *testing.T) {
 	}
 	e.press("J")
 	moved := state{groupsScreen("", workHeader, groupDocs, "", groupGr[0], groupGr[1], groupGr[2], "", homeHeader, groupKitty), []string{groupGr[0]},
-		"# Mine.\nspaces = [\n  \"/src/broken\",\n  \"/src/docs\",\n  \"/src/gr\", # work\n  # the terminal\n  \"/src/kitty\",\n]\n"}
+		orderConfig, []string{"/src/broken", "work:/src/docs", "work:/src/gr", "personal:/src/kitty"}}
 	if got := now(); !reflect.DeepEqual(got, moved) {
 		t.Errorf("J on gr:\n%#v\nwant\n%#v", got, moved)
 	}
@@ -333,29 +334,28 @@ func TestMoveKeysInGroup(t *testing.T) {
 const groupsConfig = "# Mine.\nspaces = [\n  { path = \"/src/gr\", group = \"work\" }, # work\n  # the terminal\n" +
 	"  { path = \"/src/kitty\", group = \"personal\" },\n  { path = \"/src/docs\", group = \"work\" },\n  \"/src/broken\",\n]\n"
 
-// Dragging a space onto another group's space puts it in that group, where that space is, its entry
-// rewritten with the group; onto a session in no space, first in no group, its entry a path again.
+// Dragging a space onto another group's space puts it in that group, where that space is, on this
+// machine's server, the config left as it is; onto a session in no space, first in no group.
 func TestDragAcrossGroups(t *testing.T) {
 	e := newGroupsEnv(t)
 	cfg := newConfig(t, groupsConfig)
 	type state struct {
 		Screen []string
 		Config string
+		Kept   []string
 	}
-	now := func() state { return state{e.spacesScreen(), cfg()} }
+	now := func() state { return state{e.spacesScreen(), cfg(), keptOrder(t)} }
 	e.pressOn("kitty", headerRows+e.row("docs"))
 	e.letGo(headerRows + e.row("docs"))
 	want := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupKitty, "", groupDocs),
-		"# Mine.\nspaces = [\n  \"/src/broken\",\n  { path = \"/src/gr\", group = \"work\" }, # work\n  # the terminal\n" +
-			"  { path = \"/src/kitty\", group = \"work\" },\n  { path = \"/src/docs\", group = \"work\" },\n]\n"}
+		groupsConfig, []string{"/src/broken", "work:/src/gr", "work:/src/kitty", "work:/src/docs"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("kitty onto docs:\n%#v\nwant\n%#v", got, want)
 	}
 	e.pressOn("docs", headerRows+e.row("default"))
 	e.letGo(headerRows + e.row("default"))
 	want = state{[]string{spacesTitle, "", "  " + termIcon + "default", "", groupDocs, "", groupBroken, "", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupKitty},
-		"# Mine.\nspaces = [\n  \"/src/docs\",\n  \"/src/broken\",\n  { path = \"/src/gr\", group = \"work\" }, # work\n  # the terminal\n" +
-			"  { path = \"/src/kitty\", group = \"work\" },\n]\n"}
+		groupsConfig, []string{"/src/docs", "/src/broken", "work:/src/gr", "work:/src/kitty"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("docs onto default:\n%#v\nwant\n%#v", got, want)
 	}
@@ -363,8 +363,7 @@ func TestDragAcrossGroups(t *testing.T) {
 	e.pressOn("docs", headerRows+e.headerRow("work"))
 	e.letGo(headerRows + e.headerRow("work"))
 	want = state{groupsScreen("", workHeader, groupDocs, "", groupGr[0], groupGr[1], groupGr[2], "", groupKitty),
-		"# Mine.\nspaces = [\n  \"/src/broken\",\n  { path = \"/src/docs\", group = \"work\" },\n  { path = \"/src/gr\", group = \"work\" }, # work\n  # the terminal\n" +
-			"  { path = \"/src/kitty\", group = \"work\" },\n]\n"}
+		groupsConfig, []string{"/src/broken", "work:/src/docs", "work:/src/gr", "work:/src/kitty"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("docs onto work's header:\n%#v\nwant\n%#v", got, want)
 	}
