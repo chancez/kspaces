@@ -186,6 +186,32 @@ func (s *adHocStore) write(k spacesFile) error {
 	return nil
 }
 
+// moveSpaceOnHost moves the provider's sessions in the space old, on the host it runs on, to new, which
+// the provider makes, and has it remove old: a space renamed takes its sessions along.
+func moveSpaceOnHost(cfg config.Config, old, new string) error {
+	caps := ProviderCapabilities(cfg.Provider)
+	if !caps[CapList] || !caps[CapMove] {
+		return nil
+	}
+	st, err := listSessions(cfg.Provider, nil)
+	if err != nil {
+		return err
+	}
+	var in []ProviderSession
+	for _, s := range st.Sessions {
+		if s.Host == "" && s.SpaceName() == old {
+			in = append(in, s)
+		}
+	}
+	if err := MoveSessions(cfg.Provider, new, in...); err != nil {
+		return err
+	}
+	if caps[CapRemoveSpace] && slices.Contains(st.Spaces, old) {
+		return RemoveProviderSpace(cfg.Provider, old)
+	}
+	return nil
+}
+
 // endSpaceOnHost ends the provider's sessions in the space name, on the host it runs on, and has the
 // provider remove the space, as removing an ad hoc space does there: no window here shows them.
 func endSpaceOnHost(cfg config.Config, name string) error {

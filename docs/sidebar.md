@@ -194,6 +194,12 @@ to a directory: its tabs and panes can be anywhere. `kspaces new-space [HOST:]NA
 from a shell and switches to it; without a NAME, or with `HOST:` alone, it opens the form. `D` on one confirms removing it, which ends the sessions in it, on its host for
 another host's, and has the provider remove its space.
 
+**Rename space**, in an ad hoc space's menu, asks for the new name in a form: its host renames it, in its
+place and group, moves the provider's sessions in it to the new name and has the provider remove the old,
+and takes the layout it keeps of it along, and the space's saved kitty session here follows. A space with
+windows open here is refused, as kitty cannot rename a session: close it first. `kspaces rename-space
+[HOST:]NAME [NEW]` does the same, without NEW in the form.
+
 A host keeps the order of its spaces and their groups, ad hoc and configured alike: first the configured
 spaces it holds no place for, in the config's order and groups, then the rest in the order it keeps, each
 in its group there. A repository the host keeps is a space as a configured one is, to every command.

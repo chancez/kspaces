@@ -261,7 +261,9 @@ func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 		return err
 	}
 	if e.Op == EditRename {
-		return errors.New("renaming a space is not supported yet")
+		if err := CheckAdHocName(cfg, e.Name); err != nil {
+			return err
+		}
 	}
 	configured := map[string][]string{}
 	for _, root := range cfg.Spaces {
@@ -270,6 +272,9 @@ func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 		}
 	}
 	err = h.adHoc.edit(func(k *spacesFile) error { return e.apply(k, configured) })
+	if err == nil && e.Op == EditRename {
+		err = errors.Join(moveSpaceOnHost(cfg, e.Key, e.Name), h.layouts.rename(e.Key, e.Name))
+	}
 	h.Load(true)
 	return err
 }

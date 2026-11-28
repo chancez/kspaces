@@ -80,6 +80,21 @@ func (s *layoutStore) save(key string, revision int64, l SharedLayout) (int64, e
 	return next.Revision, nil
 }
 
+// rename moves the layout of old to new, as a space renamed takes its layout along, at the first
+// revision, so a machine that knew new's has it afresh.
+func (s *layoutStore) rename(old, new string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.read()
+	have, ok := s.layouts[old]
+	if !ok {
+		return nil
+	}
+	delete(s.layouts, old)
+	s.layouts[new] = CopyLayout{Key: new, Revision: s.layouts[new].Revision + 1, Layout: have.Layout}
+	return s.write()
+}
+
 // write replaces the file with the layouts, by a rename.
 func (s *layoutStore) write() error {
 	if s.path == "" {

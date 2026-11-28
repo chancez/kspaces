@@ -249,6 +249,18 @@ var (
 	}
 	// rowRemoveSpace removes a space: a configured one from the config, a topic space from the provider,
 	// with what becomes of the provider's sessions in it chosen in its form.
+	// rowRenameSpace renames an ad hoc space, this machine's or another host's, which its form refuses
+	// while it has windows open here.
+	rowRenameSpace = &rowAction{
+		title:   "Rename space",
+		desc:    "rename the space",
+		section: sectionSpace,
+		remote:  true,
+		applies: func(_ spaces.Snapshot, r spaces.Row) bool { return r.AdHoc && r.Main && r.Worktree != nil },
+		ask: func(snap spaces.Snapshot, r spaces.Row) error {
+			return spaces.AskRenameSpace(*snap.Config, snap.Kitty, r.Worktree.Session)
+		},
+	}
 	rowRemoveSpace = &rowAction{
 		title:   "Remove space",
 		key:     "D",

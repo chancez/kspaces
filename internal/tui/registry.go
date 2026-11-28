@@ -229,6 +229,7 @@ var (
 	actCleanup              = onEntry(rowCleanup)
 	actTrustConfig          = onEntry(rowTrustConfig)
 	actRemoveSpaceRow       = onEntry(rowRemoveSpace)
+	actRenameSpaceRow       = onEntry(rowRenameSpace)
 	// actSelectRow turns the select mode on with the row ticked.
 	actSelectRow = &interact.Action[*sidebar, entrySubject]{
 		Title:   "Select",
@@ -1299,7 +1300,7 @@ func init() {
 	spacesKind.Bind(actAddSpace, "A", "add a repository", "A")
 
 	entryKind = interact.NewKind(func(s entrySubject) string { return s.row.Space.Name },
-		actOpenWorktree, actOpenPlain, actRunCommand, actOpenLayout, actSaveAsLayout, actCloseSession, actSuspendSession, actOpenPR, actRemoveWorktree, actForgetSession, actNewWorktree, actNewWorktreeFromPR, actNewWorktreeFromIssue, actFold, actUnfold, actCleanup, actTrustConfig, actRemoveSpaceRow, actSelectRow)
+		actOpenWorktree, actOpenPlain, actRunCommand, actOpenLayout, actSaveAsLayout, actCloseSession, actSuspendSession, actOpenPR, actRemoveWorktree, actForgetSession, actNewWorktree, actNewWorktreeFromPR, actNewWorktreeFromIssue, actFold, actUnfold, actCleanup, actTrustConfig, actRenameSpaceRow, actRemoveSpaceRow, actSelectRow)
 	entryKind.Bind(actFold, "space", "fold or unfold the space's worktrees", "space")
 	entryKind.Bind(actUnfold, "", "", "space")
 	bindRow(entryKind, actNewWorktree, rowNewWorktree)

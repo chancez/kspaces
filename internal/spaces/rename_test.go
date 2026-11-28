@@ -1,0 +1,111 @@
+package spaces
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/chancez/kspaces/internal/config"
+)
+
+// renameEnv is a config naming the provider prov, a fake answering verbs with out, in the test's own
+// config and state directories, and this process's host fresh, keeping the ad hoc space scratch.
+func renameEnv(t *testing.T, out map[string]string) (dir string, calls func() []string, sessions string) {
+	t.Helper()
+	cfgDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	sessions = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte("provider = [\"prov\"]\nsessions = \""+sessions+"\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir, calls = fakeProvider(t, out, nil)
+	UseHost(nil)
+	t.Cleanup(func() { UseHost(nil) })
+	if err := ThisHost().NewSpace(AdHocSpace{Name: "scratch", Group: "home"}); err != nil {
+		t.Fatal(err)
+	}
+	return dir, calls, sessions
+}
+
+// Renaming an ad hoc space renames it on its host, in its place and group, moves the provider's sessions
+// in it to the new name and has the provider remove the old, and takes the layout kept of it along; its
+// saved session here follows, the space in it renamed, with what the session saver kept of it.
+func TestRenameSpace(t *testing.T) {
+	dir, calls, sessions := renameEnv(t, map[string]string{
+		"capabilities": `{"capabilities": ["list", "move", "remove-space"]}`,
+		"list":         `{"spaces": ["scratch"], "sessions": [{"id": "a", "space": "scratch", "state": "running"}, {"id": "b", "space": "other", "state": "running"}]}`,
+	})
+	fakeKittenLs(t, dir, `[]`)
+	h := ThisHost().(*LocalHost)
+	if _, err := h.SaveLayout("scratch", 0, SharedLayout{Writer: "me"}); err != nil {
+		t.Fatal(err)
+	}
+	file := "launch --var=kspaces_space=scratch --var=cm_session=x sh\nlaunch --var=kspaces_space=scratchy sh\n"
+	if err := os.WriteFile(filepath.Join(sessions, "scratch.kitty-session"), []byte(file), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveKept(sessions, map[string]Kept{"scratch": {Mode: KeepSuspended, Handles: []string{"@a"}}}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := RenameSpace(cfg, "", "scratch", "notes"); err != nil {
+		t.Fatal(err)
+	}
+	hd, _ := h.Load(false)
+	renamed, _ := os.ReadFile(filepath.Join(sessions, "notes.kitty-session"))
+	_, gone := os.Stat(filepath.Join(sessions, "scratch.kitty-session"))
+	var verbs []string
+	for _, v := range calls() {
+		if v == "move" || v == "remove-space" {
+			verbs = append(verbs, v)
+		}
+	}
+	got := []any{hd.AdHoc, h.layouts.changed([]CopyLayout{{Key: "scratch"}, {Key: "notes"}}), string(renamed), os.IsNotExist(gone),
+		LoadKept(sessions), verbs, sent(t, dir, "move"), sent(t, dir, "remove-space")}
+	want := []any{
+		[]AdHocSpace{{Name: "notes", Group: "home"}},
+		[]CopyLayout{{Key: "notes", Revision: 1, Layout: &SharedLayout{Writer: "me"}}},
+		strings.Replace(file, "kspaces_space=scratch ", "kspaces_space=notes ", 1), true,
+		map[string]Kept{"notes": {Mode: KeepSuspended, Handles: []string{"@a"}}},
+		[]string{"move", "remove-space"},
+		map[string]any{"session": "a", "space": "notes"}, map[string]any{"space": "scratch"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+// A space with windows open here is not renamed, as kitty cannot rename its session; nor is one to a
+// name taken or none.
+func TestRenameSpaceRefused(t *testing.T) {
+	dir, _, _ := renameEnv(t, map[string]string{"capabilities": `{"capabilities": []}`})
+	if err := ThisHost().NewSpace(AdHocSpace{Name: "notes"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	fakeKittenLs(t, dir, `[{"tabs": [{"windows": [{"id": 1, "session_name": "scratch"}]}]}]`)
+	got = append(got, RenameSpace(cfg, "", "scratch", "work").Error())
+	fakeKittenLs(t, dir, `[]`)
+	got = append(got, RenameSpace(cfg, "", "scratch", "notes").Error(), RenameSpace(cfg, "", "scratch", "a b").Error())
+	want := []string{
+		"close scratch first: kitty cannot rename a session with windows open",
+		"notes: there is a space of that name",
+		`"a b": a space's name is letters, digits, '.', '_' and '-'`,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
