@@ -163,7 +163,7 @@ var glyphSets = map[Glyphs][numGlyphs]string{
 		GlyphBroken:           "\u2717",
 		GlyphGone:             "\u2715", // multiplication x
 		GlyphSuspended:        "\u2016", // double vertical line
-		GlyphRunning:          "\u25b7", // white right-pointing triangle
+		GlyphRunning:          "\u25c9", // fisheye
 		GlyphCreating:         "\u25cc", // dotted circle
 		GlyphRemoving:         "\u2296", // circled minus
 		GlyphSpace:            "\u25a0", // black square
@@ -219,7 +219,7 @@ var glyphSets = map[Glyphs][numGlyphs]string{
 		GlyphBroken:      "\uf00d", // times
 		GlyphGone:        "\uf127", // chain-broken
 		GlyphSuspended:   "\uf04c", // pause
-		GlyphRunning:     "\uf04b", // play
+		GlyphRunning:     "\uf192", // dot-circle-o
 		GlyphCreating:    "\uf252", // hourglass-half
 		GlyphRemoving:    "\uf1f8", // trash
 		GlyphSpace:       "\uf401", // repo

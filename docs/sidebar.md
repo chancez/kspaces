@@ -10,7 +10,7 @@ space, a branch for a linked worktree, a terminal for a session in no space, or 
 worktrees could not be listed. The most urgent status of the row's sessions replaces the icon. The icon is
 green when the session has windows open; the row is faint when it has none, its icon a pause sign (`z` in
 ASCII, a double bar in Unicode) once the session is [suspended](kitty.md#closing-and-suspending-sessions),
-and a play sign, not faint, while its provider sessions still run, see [Session states](#session-states).
+and a dot in a ring, not faint, while its provider sessions still run, see [Session states](#session-states).
 A worktree being created has an hourglass (`+` in ASCII, a dotted circle in Unicode) and one being removed
 a trash can (`~` in ASCII, a circled minus in Unicode), in the accent, over its status. A new worktree's
 row shows from when the form or `kspaces new` starts making it. Until it is done the row offers no action:
@@ -161,7 +161,7 @@ A worktree's provider sessions are its panes, and a worktree is in one of four s
 | State | Its row | Panes here | Its sessions | Opening it |
 | --- | --- | --- | --- | --- |
 | Open | its icon green | yes | running | switches to it |
-| Running | a play sign (`&` in ASCII, a hollow triangle in Unicode), not faint | none | running | brings back its saved file or kept layout, attached to them |
+| Running | a dot in a ring (`&` in ASCII, a fisheye in Unicode), not faint | none | running | brings back its saved file or kept layout, attached to them |
 | Suspended | a pause sign, faint | none | shelved | resumes them |
 | Closed | faint | none | none | starts afresh, with its default layout |
 
