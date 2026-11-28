@@ -238,6 +238,9 @@ type RemoteView struct {
 	// of its groups.
 	AdHoc  []AdHocSpace
 	Groups []string
+	// Pending are its worktrees being created or removed, by GitKey, see MarkPending: for every machine
+	// that shows them, as for the host itself.
+	Pending map[string]PendingOp
 	// Loaded is whether it has loaded at all, so its spaces are what it has.
 	Loaded bool
 	Err    string
@@ -264,6 +267,21 @@ func RemoteViewsOf(hosts map[string]RemoteHost) (map[string]RemoteView, map[stri
 				groups = hd.Config.Groups
 			}
 			v.Spaces, v.Groups = arrangeSpaces(v.Spaces, hd.AdHoc, name, groupOf), groupOrder(hd.Groups, groups)
+			// A worktree being created is listed already, as on the host.
+			for path, op := range placePending(v.Spaces, hd.Pending) {
+				if v.Pending == nil {
+					v.Pending = map[string]PendingOp{}
+				}
+				v.Pending[GitKey(Worktree{Host: name, Path: path})] = op
+			}
+			// The worktree listed for one being created, named as the host's copies are.
+			for i := range v.Spaces {
+				for j, wt := range v.Spaces[i].Worktrees {
+					if wt.Host == "" {
+						v.Spaces[i].Worktrees[j].Host, v.Spaces[i].Worktrees[j].Session = name, CopyName(name, wt.Session)
+					}
+				}
+			}
 			for path, st := range hd.Git {
 				git[GitKey(Worktree{Host: name, Path: path})] = st
 			}

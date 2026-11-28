@@ -434,3 +434,21 @@ func TestByHostPendingIsLocal(t *testing.T) {
 		t.Errorf("white's dns is busy with this machine's removal")
 	}
 }
+
+// A worktree another host is removing is busy on every machine that shows it, and is not opened.
+func TestByHostPendingThere(t *testing.T) {
+	e := newSidebarEnv(t)
+	snap := remoteFixture()
+	rv := snap.Remotes["white"]
+	rv.Pending = map[string]spaces.PendingOp{"white:/home/me/homelab/.worktrees/dns": spaces.PendingRemove}
+	snap.Remotes["white"] = rv
+	snap.Pending = map[string]spaces.PendingOp{"white:/home/me/homelab/.worktrees/dns": spaces.PendingRemove}
+	e.m.Update(snap)
+	e.m.Update(tea.FocusMsg{})
+	e.m.cursor = e.hostRow("white", "white:homelab@dns")
+	busy := e.m.isBusy(e.m.rows[e.m.cursor])
+	cmd := e.m.openOrResumeCmd(*e.m.rows[e.m.cursor].Worktree, spaces.OpenOptions{})
+	if !busy || cmd != nil || fmt.Sprint(e.m.failed) != "white:homelab@dns is being removed on white" {
+		t.Errorf("busy %v, opened %v, failed %v", busy, cmd != nil, e.m.failed)
+	}
+}

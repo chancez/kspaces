@@ -3,6 +3,8 @@ package spaces
 import (
 	"reflect"
 	"testing"
+
+	"github.com/chancez/kspaces/internal/config"
 )
 
 // HostViews lists this machine first with everything the list has and its own detached sessions, then
@@ -43,5 +45,23 @@ func TestHostViews(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("views:\n%#v\nwant\n%#v", got, want)
+	}
+}
+
+// Another host's worktrees being created or removed are in its view, by GitKey, one being created listed
+// already, as on the host.
+func TestRemotePending(t *testing.T) {
+	hd := HostData{Config: &config.Config{}, Spaces: []sharedSpace{{Name: "gr", Root: "/home/me/gr", Worktrees: []Worktree{{Path: "/home/me/gr", Session: "gr", Branch: "main"}}}},
+		Pending: []Pending{{Op: PendingCreate, Root: "/home/me/gr", Path: "/home/me/gr/.worktrees/dev", Branch: "dev"}, {Op: PendingRemove, Root: "/home/me/gr", Path: "/home/me/gr"}}}
+	views, _ := RemoteViewsOf(map[string]RemoteHost{"white": {Data: &hd}})
+	v := views["white"]
+	var sessions []string
+	for _, wt := range v.Spaces[0].Worktrees {
+		sessions = append(sessions, wt.Session)
+	}
+	got := []any{v.Pending, sessions}
+	want := []any{map[string]PendingOp{"white:/home/me/gr/.worktrees/dev": PendingCreate, "white:/home/me/gr": PendingRemove}, []string{"white:gr", "white:gr@dev"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

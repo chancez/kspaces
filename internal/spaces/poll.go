@@ -150,6 +150,14 @@ func (sh Shared) View(self int) Snapshot {
 	snap.Remotes, snap.Git = RemoteViewsOf(sh.Remotes)
 	snap.Git = withRemoteGit(sh.Git, snap.Git)
 	snap.Pending = placePending(snap.Spaces, sh.Pending)
+	for _, v := range snap.Remotes {
+		for key, op := range v.Pending {
+			if snap.Pending == nil {
+				snap.Pending = map[string]PendingOp{}
+			}
+			snap.Pending[key] = op
+		}
+	}
 	snap.Detached = detachedBySpace(sh.Provider, toSet(sh.Kept))
 	if sh.Provider != nil {
 		snap.Caps, snap.ProviderSpaces, snap.Sessions = sh.Provider.Caps, sh.Provider.Spaces, sh.Provider.Sessions

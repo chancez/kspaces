@@ -273,7 +273,7 @@ type Snapshot struct {
 	Remotes map[string]RemoteView
 	// This machine's ad hoc spaces, see AdHocSpace.
 	AdHoc []AdHocSpace
-	// The worktrees being created or removed, by path, see placePending.
+	// The worktrees being created or removed, by GitKey, another host's too, see placePending.
 	Pending map[string]PendingOp
 	// The provider's sessions no kitty window shows, by space, which is a configured space's name or a
 	// session's in no space; nil without a provider that lists them. Only the sidebar asks.
