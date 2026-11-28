@@ -78,7 +78,8 @@ func HostOf(cfg config.Config, host string) (Host, func(), error) {
 }
 
 // FindCopy is host's copy whose session there is session, as host's server says, its main worktree's for
-// a space's name. An empty session is host's default: a shell in its home directory.
+// a space's name, an ad hoc space's starting in its directory. An empty session is host's default: a shell
+// in its home directory; a name of no space there is a space of the host's sessions in no space.
 func FindCopy(cfg config.Config, host, session string) (Worktree, error) {
 	h, hangUp, err := HostOf(cfg, host)
 	if err != nil {
@@ -93,12 +94,18 @@ func FindCopy(cfg config.Config, host, session string) (Worktree, error) {
 	if err != nil {
 		return Worktree{}, fmt.Errorf("asking %s: %w", host, err)
 	}
-	for _, s := range hd.Spaces {
-		for _, wt := range remoteSpace(host, &hd, s).Worktrees {
+	// Its spaces as the sidebar lists them, its ad hoc ones among them.
+	views, _ := RemoteViewsOf(map[string]RemoteHost{host: {Data: &hd}})
+	for _, s := range views[host].Spaces {
+		for _, wt := range s.Worktrees {
 			if wt.Session == CopyName(host, session) {
 				return wt, nil
 			}
 		}
+	}
+	// A space of its sessions in no space, as the provider files them: one kitty session, in its home.
+	if !strings.Contains(session, "@") {
+		return Worktree{Session: CopyName(host, session), Host: host}, nil
 	}
 	return Worktree{}, fmt.Errorf("%s has no worktree whose session is %s", host, session)
 }

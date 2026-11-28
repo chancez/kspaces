@@ -52,12 +52,12 @@ func TestFindCopy(t *testing.T) {
 	data := HostData{Config: &config.Config{}, Spaces: []sharedSpace{{Name: "gr", Root: "/home/me/gr", Worktrees: []Worktree{
 		{Path: "/home/me/gr", Branch: "main", Session: "gr"},
 		{Path: "/home/me/gr/.worktrees/dev", Branch: "dev", Session: "gr@dev"},
-	}}}}
+	}}}, AdHoc: []AdHocSpace{{Name: "notes", Dir: "/home/me/notes"}}}
 	UseRemotes(func(name string, h config.HostSettings) Host { return &fakeHost{data: data} })
 	t.Cleanup(func() { UseRemotes(nil) })
 	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}}}
 	var got []Worktree
-	for _, session := range []string{"gr@dev", "gr", ""} {
+	for _, session := range []string{"gr@dev", "gr", "", "notes", "media"} {
 		wt, err := FindCopy(cfg, "white", session)
 		if err != nil {
 			t.Fatal(err)
@@ -68,6 +68,9 @@ func TestFindCopy(t *testing.T) {
 		{Path: "/home/me/gr/.worktrees/dev", Branch: "dev", Session: "white:gr@dev", Host: "white"},
 		{Path: "/home/me/gr", Branch: "main", Session: "white:gr", Host: "white"},
 		{Session: "white:default", Host: "white"},
+		// Its ad hoc space, in its directory, and a space of its sessions in no space, in its home.
+		{Session: "white:notes", Host: "white", Path: "/home/me/notes"},
+		{Session: "white:media", Host: "white"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("copies\n%+v\nwant\n%+v", got, want)

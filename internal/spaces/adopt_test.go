@@ -171,3 +171,30 @@ func TestOpenPathAddsRepository(t *testing.T) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
+
+// Opening the directory an ad hoc space starts in opens that space.
+func TestOpenPathAdHoc(t *testing.T) {
+	cfgDir, dir := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	UseHost(nil)
+	defer UseHost(nil)
+	notes := t.TempDir()
+	if err := ThisHost().NewSpace(AdHocSpace{Name: "notes", Dir: notes}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":/usr/bin:/bin")
+	calls := fakeKittenLs(t, dir, "[]")
+	if err := OpenPath(config.Config{SessionsDir: t.TempDir()}, notes, OpenOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(calls(), func(c string) bool { return strings.Contains(c, "--add-to-session=notes") }) {
+		t.Errorf("kitten ran %q, no tab of notes", calls())
+	}
+}

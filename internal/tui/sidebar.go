@@ -307,7 +307,7 @@ func (m *sidebar) openWorktreeCmd(wt spaces.Worktree, opts spaces.OpenOptions) t
 // then it asks first in the resume session form, as resuming brings back all it ran. A worktree being
 // created or removed is not opened, see spaces.MarkPending: asked now, as the last poll may not know.
 func (m *sidebar) openOrResumeCmd(wt spaces.Worktree, opts spaces.OpenOptions) tea.Cmd {
-	if wt.Path != "" {
+	if wt.Path != "" && wt.Host == "" {
 		if err := spaces.CheckPending(wt.Path); err != nil {
 			m.failed = err
 			return nil

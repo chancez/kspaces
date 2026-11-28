@@ -173,16 +173,11 @@ var (
 				return false
 			case s.row.Remote():
 				return true
-			case s.row.Elsewhere():
-				return m.isOpen(s.row.Worktree) || m.caps[spaces.CapOpen] && len(m.hostSessionsOf(s.row.Worktree.Host, *s.row.Space, s.row.Worktree.Session)) > 0
 			}
 			return !s.row.Missing || m.isOpen(s.row.Worktree)
 		},
 		Run: func(m *sidebar, s entrySubject) tea.Cmd {
 			m.remote = false
-			if wt := *s.row.Worktree; s.row.Elsewhere() && !m.isOpen(&wt) {
-				return m.openSessionCmd(*s.row.Space, m.hostSessionsOf(wt.Host, *s.row.Space, wt.Session)[0])
-			}
 			return m.openOrResumeCmd(*s.row.Worktree, spaces.OpenOptions{})
 		},
 	}

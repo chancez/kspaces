@@ -420,3 +420,15 @@ func TestByHostMoveSpace(t *testing.T) {
 		t.Errorf("after dropping on gr, row %d is %s, edits %q", from, got, edits)
 	}
 }
+
+// A worktree this machine is removing does not mark another host's copy at the same path busy, which
+// would block what the copy's row offers.
+func TestByHostPendingIsLocal(t *testing.T) {
+	e := newSidebarEnv(t)
+	snap := remoteFixture()
+	snap.Pending = map[string]spaces.PendingOp{"/home/me/homelab/.worktrees/dns": spaces.PendingRemove}
+	e.m.Update(snap)
+	if r := e.m.rows[e.hostRow("white", "white:homelab@dns")]; e.m.isBusy(r) {
+		t.Errorf("white's dns is busy with this machine's removal")
+	}
+}

@@ -59,7 +59,8 @@ func onEntry(a *rowAction) *interact.Action[*sidebar, entrySubject] {
 
 // isBusy says whether r is the row of a worktree being created or removed.
 func (m *sidebar) isBusy(r spaces.Row) bool {
-	return r.Worktree != nil && r.Worktree.Path != "" && m.busy[r.Worktree.Path] != ""
+	// This machine's: another host's worktree at the same path is not.
+	return r.Worktree != nil && r.Worktree.Path != "" && r.Worktree.Host == "" && m.busy[r.Worktree.Path] != ""
 }
 
 // newWorktreeApplies is whether a worktree can be created in a row's space: one configured and read.

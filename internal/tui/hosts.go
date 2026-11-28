@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/tui/look"
@@ -62,19 +61,6 @@ func (m *sidebar) toggleHost(host string) {
 		m.failed = err
 	}
 	m.setRows()
-}
-
-// hostSessionsOf are host's sessions in the worktree whose kitty session is session, of space: those
-// tagged with its directory. The ones no window shows come first.
-func (m *sidebar) hostSessionsOf(host string, space spaces.Space, session string) []spaces.ProviderSession {
-	var out []spaces.ProviderSession
-	for _, s := range m.sessions {
-		if s.Host == host && s.SpaceName() == space.Name && space.Name+"@"+s.Tags["worktree"] == session {
-			out = append(out, s)
-		}
-	}
-	slices.SortStableFunc(out, func(a, b spaces.ProviderSession) int { return min(len(a.Windows), 1) - min(len(b.Windows), 1) })
-	return out
 }
 
 // tabTitle is the list's title.

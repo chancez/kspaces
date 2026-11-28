@@ -237,15 +237,39 @@ func FindWorktree(cfg config.Config, path string) (Space, Worktree, error) {
 	return found, best, nil
 }
 
+// adHocAt is this machine's ad hoc space starting in the directory path, as its server keeps it.
+func adHocAt(path string) (AdHocSpace, bool) {
+	hd, err := ThisHost().Load(false)
+	if err != nil {
+		return AdHocSpace{}, false
+	}
+	at := func(p string) string {
+		if r, err := filepath.EvalSymlinks(expandHome(p)); err == nil {
+			p = r
+		}
+		abs, _ := filepath.Abs(p)
+		return abs
+	}
+	for _, a := range hd.AdHoc {
+		if a.Root == "" && a.Dir != "" && at(a.Dir) == at(path) {
+			return a, true
+		}
+	}
+	return AdHocSpace{}, false
+}
+
 // ErrNoSpace is a path in no worktree of any space.
 var ErrNoSpace = errors.New("in no space")
 
-// OpenPath switches to the session of the worktree at path, creating it if needed, as opts says. A path in
-// a repository that is no space yet adds it to this machine's spaces first, see AdHocSpace; one in no
-// repository says how to make an ad hoc space starting there.
+// OpenPath switches to the session of the worktree at path, creating it if needed, as opts says, or of the
+// ad hoc space starting there. A path in a repository that is no space yet adds it to this machine's
+// spaces first, see AdHocSpace; one in no repository says how to make an ad hoc space starting there.
 func OpenPath(cfg config.Config, path string, opts OpenOptions) error {
 	_, wt, err := FindWorktree(cfg, path)
 	if errors.Is(err, ErrNoSpace) {
+		if a, ok := adHocAt(path); ok {
+			return OpenAdHoc(cfg, AdHocWorktree("", a.Name, a.Dir))
+		}
 		root, rerr := NewSpaceRoot(cfg.Spaces, path)
 		if rerr != nil {
 			return fmt.Errorf("%w, and %w: kspaces new-space NAME --dir %s makes a space starting there", err, rerr, path)
