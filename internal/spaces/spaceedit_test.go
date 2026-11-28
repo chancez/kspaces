@@ -41,6 +41,8 @@ func TestSpaceEdits(t *testing.T) {
 		{SpaceEdit{Op: EditArrange, Keys: []string{"/src/kitty"}}, start, "/src/kitty: no such space"},
 		{SpaceEdit{Op: EditForget, Key: "notes"}, spacesFile{Spaces: []AdHocSpace{{Name: "scratch", Group: "home"}}, Groups: []string{"home"}}, ""},
 		{SpaceEdit{Op: EditForget, Key: "nope"}, start, "nope: no such space"},
+		{SpaceEdit{Op: EditImport, Keys: []string{"/src/gr", "/src/kitty"}, Groups: map[string]string{"/src/kitty": "work"}, Names: []string{"work", "play"}},
+			spacesFile{Spaces: []AdHocSpace{{Root: "/src/gr"}, {Root: "/src/kitty", Group: "work"}, {Name: "notes"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home", "work", "play"}}, ""},
 	} {
 		k := spacesFile{Spaces: append([]AdHocSpace(nil), start.Spaces...), Groups: append([]string(nil), start.Groups...)}
 		s0 := k
@@ -99,5 +101,43 @@ func TestEditOnRenamesGroupState(t *testing.T) {
 	want := []any{[]string{"job"}, map[string]bool{GroupKey("job"): true, "/src/gr": true}, map[string]bool{"job": true}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// Importing the config's spaces keeps them on this machine's server in their order and groups, so with
+// the config's list gone they are spaces as before, now the server's.
+func TestImportConfig(t *testing.T) {
+	cfgDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	UseHost(nil)
+	defer UseHost(nil)
+	path := filepath.Join(cfgDir, "kspaces", "kspaces.toml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(text string) {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("groups = [\"work\", \"home\"]\nspaces = [\"/src/gr\", { path = \"/src/kitty\", group = \"work\" }]\n")
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := ImportConfig(cfg); n != 2 || err != nil {
+		t.Fatalf("imported %d, %v", n, err)
+	}
+	write("")
+	if cfg, err = config.Load(); err != nil {
+		t.Fatal(err)
+	}
+	hd, _ := ThisHost().Load(false)
+	got := []any{cfg.Spaces, cfg.Kept, hd.AdHoc, hd.Groups}
+	want := []any{[]string{"/src/gr", "/src/kitty"}, []string{"/src/gr", "/src/kitty"},
+		[]AdHocSpace{{Root: "/src/gr"}, {Root: "/src/kitty", Group: "work"}}, []string{"work", "home"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

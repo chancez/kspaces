@@ -181,6 +181,10 @@ func RemoveSpace(cfg config.Config, ref string, fate Fate) error {
 		errs = append(errs, ThisHost().EditSpaces(SpaceEdit{Op: EditForget, Key: r.Root}))
 	case r.Root != "":
 		errs = append(errs, config.SaveRemoveSpace(r.Root))
+		// And the place this machine's server holds for it, or the repository it keeps of it, imported.
+		if err := ThisHost().EditSpaces(SpaceEdit{Op: EditForget, Key: r.Root}); err != nil && !strings.Contains(err.Error(), ErrNoSuchSpace.Error()) {
+			errs = append(errs, err)
+		}
 	}
 	if r.Caps[CapRemoveSpace] && (r.Root == "" || fate == FateEnd) && !r.AdHoc {
 		if err := RemoveProviderSpace(cfg.Provider, name); err != nil && r.Root == "" {

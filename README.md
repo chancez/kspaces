@@ -283,6 +283,8 @@ kspaces add [PATH]       add the repository at PATH to this machine's spaces, in
   --yes, --group NAME    asking, --group in a group
 kspaces rename-space [HOST:]NAME [NEW]  rename an ad hoc space, with its sessions and layout, once
                          closed here; without NEW, in a form
+kspaces import           have this machine's kspaces server keep the config's spaces and groups, so the
+                         config need no longer list them
 kspaces group new|rename|remove  make, rename or remove a group, with --host another host's; without the
                          name, in a form
 kspaces kitty install    install the files kitty needs; kspaces kitty check says if they are current

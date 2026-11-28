@@ -17,6 +17,9 @@ import (
 //   - EditRename renames the space Key to Name.
 //   - EditForget forgets the space Key, a repository the host keeps or a configured space's place, its
 //     sessions and the repository left as they are.
+//   - EditImport keeps the configured spaces Keys, in that order, as repositories of the host's own, each
+//     in its group in Groups, or where the host has a place for it already, there; with the groups Names,
+//     the config's order of them, after the host's: so the config need no longer list them.
 //   - EditArrange puts the spaces Keys in that order, each in its group in Groups, as a drag leaves them,
 //     before those it does not name; the configured spaces among them, Configs, are placed here.
 type SpaceEdit struct {
@@ -29,6 +32,7 @@ type SpaceEdit struct {
 	Keys    []string          `json:"keys,omitempty"`
 	Configs []string          `json:"configs,omitempty"`
 	Groups  map[string]string `json:"groups,omitempty"`
+	Names   []string          `json:"names,omitempty"`
 }
 
 // The SpaceEdit ops.
@@ -40,6 +44,7 @@ const (
 	EditRename      = "rename"
 	EditArrange     = "arrange"
 	EditForget      = "forget"
+	EditImport      = "import"
 )
 
 // ErrNoSuchSpace is an edit of a space the host does not keep.
@@ -126,6 +131,21 @@ func (e SpaceEdit) apply(k *spacesFile, configured map[string][]string) error {
 			return fmt.Errorf("%s: %w", e.Name, ErrSpaceExists)
 		}
 		k.Spaces[i].Name = e.Name
+	case EditImport:
+		// The ones with no place yet are listed first, as before, in the config's order.
+		var first []AdHocSpace
+		for _, root := range e.Keys {
+			if i := find(root); i >= 0 {
+				k.Spaces[i].Config = false
+				continue
+			}
+			first = append(first, AdHocSpace{Root: root, Group: e.Groups[root]})
+			addGroup(e.Groups[root])
+		}
+		k.Spaces = append(first, k.Spaces...)
+		for _, g := range e.Names {
+			addGroup(g)
+		}
 	case EditForget:
 		i := find(e.Key)
 		if i < 0 {

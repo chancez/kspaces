@@ -2,8 +2,11 @@
 
 ## Spaces and sessions
 
-A space is a repository root listed in the config. Its worktrees come from `git worktree list`, so new ones
-show up on their own. Each worktree is a kitty session: the main worktree's is named after the space
+A space is a repository root, kept by this machine's kspaces server, as Add repository or `kspaces add`
+leaves it, or listed in the config; or an ad hoc space, a name with no repository, which the server keeps
+too. The server keeps the order of every space and its group, see [Order](sidebar.md#order). `kspaces
+import` has it keep the config's spaces and groups, so the config need no longer list them. Its worktrees
+come from `git worktree list`, so new ones show up on their own. Each worktree is a kitty session: the main worktree's is named after the space
 (`gr`), a linked worktree's `SPACE@DIR` (`gr@dev`).
 
 An entry of `spaces` is the root's path, or an inline table of its `path` and any of the keys a
