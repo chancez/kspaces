@@ -557,3 +557,55 @@ func TestServerAnswersBeforeHangup(t *testing.T) {
 		t.Errorf("answer %+v, want id 1 and %s", got, want)
 	}
 }
+
+// A connection that goes after an edit was sent is not asked the edit again, as the server may have done
+// it; a load is asked again on a new one.
+func TestClientRetriesReadsAlone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ln := newPipes()
+		defer ln.Close()
+		asked := map[string]int{}
+		var mu sync.Mutex
+		go func() {
+			for {
+				conn, err := ln.Accept()
+				if err != nil {
+					return
+				}
+				go func() {
+					defer conn.Close()
+					dec, enc := json.NewDecoder(conn), json.NewEncoder(conn)
+					for {
+						var msg message
+						if err := dec.Decode(&msg); err != nil {
+							return
+						}
+						mu.Lock()
+						asked[msg.Method]++
+						n := asked[msg.Method]
+						mu.Unlock()
+						switch {
+						case msg.Method == methodHello:
+							res, _ := json.Marshal(Hello{Protocol: Protocol, Version: "v1"})
+							enc.Encode(message{ID: msg.ID, Result: res})
+						case n == 1:
+							// Gone before answering the first of each.
+							return
+						default:
+							res, _ := json.Marshal(spaces.HostData{})
+							enc.Encode(message{ID: msg.ID, Result: res})
+						}
+					}
+				}()
+			}
+		}()
+		c := NewClient(ln.dial, "v1")
+		_, loadErr := c.Load(true)
+		editErr := c.EditSpaces(spaces.SpaceEdit{Op: spaces.EditNewGroup, Group: "work"})
+		mu.Lock()
+		defer mu.Unlock()
+		if loadErr != nil || editErr == nil || asked[methodLoad] != 2 || asked[methodEditSpaces] != 1 {
+			t.Errorf("load %v, edit %v, asked %v: want the load asked again, the edit once", loadErr, editErr, asked)
+		}
+	})
+}

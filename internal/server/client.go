@@ -191,7 +191,9 @@ func (c *Client) publish(hd spaces.HostData) {
 	}
 }
 
-// call asks the server for method, once again on a new connection when the one there was is gone.
+// call asks the server for method, once again on a new connection when the one there was is gone: always
+// for a method that only reads, as asking twice is asking once, and for one that changes what the server
+// keeps only when the request was never sent, as the server may have done it before the connection went.
 func (c *Client) call(method string, params, result any) error {
 	for try := 0; ; try++ {
 		cn, err := c.connected()
@@ -199,12 +201,18 @@ func (c *Client) call(method string, params, result any) error {
 			return err
 		}
 		err = cn.call(method, params, result)
-		if !errors.Is(err, errGone) || try > 0 {
+		if !errors.Is(err, errGone) || try > 0 || !reads[method] && !errors.Is(err, errUnsent) {
 			return err
 		}
 		c.drop(cn)
 	}
 }
+
+// reads are the methods that change nothing the server keeps, which a call can ask again.
+var reads = map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true}
+
+// errUnsent is a request the server never had, as on a connection already gone.
+var errUnsent = errors.New("the request was not sent")
 
 // drop forgets cn, so the next call connects again.
 func (c *Client) drop(cn *clientConn) {
@@ -326,7 +334,7 @@ func (cn *clientConn) call(method string, params, result any) error {
 	cn.mu.Lock()
 	if cn.err != nil {
 		cn.mu.Unlock()
-		return cn.err
+		return fmt.Errorf("%w: %w", errUnsent, cn.err)
 	}
 	cn.next++
 	id := cn.next
