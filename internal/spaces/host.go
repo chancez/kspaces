@@ -2,6 +2,7 @@ package spaces
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,8 +51,9 @@ type Host interface {
 	// SaveLayout saves l as the layout of the copy key names, if it is still at revision, and is its new
 	// revision; ErrLayoutConflict when it is not.
 	SaveLayout(key string, revision int64, l SharedLayout) (int64, error)
-	// NewSpace keeps a, an ad hoc space or a repository, on the host, last, see AdHocSpace.
-	NewSpace(a AdHocSpace) error
+	// NewSpace keeps a, an ad hoc space or a repository, on the host, last, see AdHocSpace, and is what it
+	// kept: a directory in a repository there is that repository's space.
+	NewSpace(a AdHocSpace) (AdHocSpace, error)
 	// RemoveSpace removes the host's ad hoc space name, ending the provider's sessions in it there.
 	RemoveSpace(name string) error
 	// EditSpaces changes the spaces and groups the host keeps, see SpaceEdit.
@@ -215,40 +217,57 @@ func (h *LocalHost) SaveLayout(key string, revision int64, l SharedLayout) (int6
 // may be, and loads, so it shows at once. Both are checked here, on the host they are of: the directory an
 // ad hoc space starts in must be one, ~/ for this host's home, and a root is the top of the repository a
 // path is in, as git reports it.
-func (h *LocalHost) NewSpace(a AdHocSpace) error {
+func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
 	cfg, err := config.Load()
 	if err != nil {
-		return err
+		return AdHocSpace{}, err
 	}
 	if a.Group != "" {
 		if err := CheckGroupName(a.Group); err != nil {
-			return err
+			return AdHocSpace{}, err
 		}
 	}
 	a.Config = false
+	// A directory to start in that is in a repository makes that repository's space, as one would mean
+	// it; any other, an ad hoc space starting there, named after it but for a name given.
+	if a.Root == "" && a.Dir != "" {
+		dir, err := AdHocDir(a.Dir)
+		if err != nil {
+			return AdHocSpace{}, err
+		}
+		if top, err := repoRoot(dir); err == nil {
+			if slices.Contains(cfg.Spaces, top) {
+				// A space already, which the caller opens.
+				return AdHocSpace{Root: top, Group: a.Group}, nil
+			}
+			a.Root = top
+		} else {
+			a.Dir, a.Name = dir, cmp.Or(a.Name, filepath.Base(dir))
+		}
+	}
 	if a.Root != "" {
 		root, err := NewSpaceRoot(cfg.Spaces, a.Root)
 		if err != nil {
-			return err
+			return AdHocSpace{}, err
 		}
 		name := filepath.Base(root)
 		if slices.ContainsFunc(h.adHoc.list(), func(o AdHocSpace) bool { return o.Name == name && o.Root == "" }) {
-			return fmt.Errorf("%s: %w, an ad hoc one", name, ErrSpaceExists)
+			return AdHocSpace{}, fmt.Errorf("%s: %w, an ad hoc one", name, ErrSpaceExists)
 		}
 		a.Root, a.Name, a.Dir = root, "", ""
 	} else {
 		if err := CheckAdHocName(cfg, a.Name); err != nil {
-			return err
+			return AdHocSpace{}, err
 		}
 		if a.Dir, err = AdHocDir(a.Dir); err != nil {
-			return err
+			return AdHocSpace{}, err
 		}
 	}
 	if err := h.adHoc.add(a); err != nil {
-		return err
+		return AdHocSpace{}, err
 	}
 	h.Load(true)
-	return nil
+	return a, nil
 }
 
 // RemoveSpace ends the provider's sessions in the ad hoc space name here, has the provider remove its

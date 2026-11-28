@@ -186,7 +186,7 @@ func TestOpenPathAdHoc(t *testing.T) {
 	UseHost(nil)
 	defer UseHost(nil)
 	notes := t.TempDir()
-	if err := ThisHost().NewSpace(AdHocSpace{Name: "notes", Dir: notes}); err != nil {
+	if _, err := ThisHost().NewSpace(AdHocSpace{Name: "notes", Dir: notes}); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+":/usr/bin:/bin")

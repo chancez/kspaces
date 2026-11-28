@@ -32,7 +32,7 @@ func renameEnv(t *testing.T, out map[string]string) (dir string, calls func() []
 	dir, calls = fakeProvider(t, out, nil)
 	UseHost(nil)
 	t.Cleanup(func() { UseHost(nil) })
-	if err := ThisHost().NewSpace(AdHocSpace{Name: "scratch", Group: "home"}); err != nil {
+	if _, err := ThisHost().NewSpace(AdHocSpace{Name: "scratch", Group: "home"}); err != nil {
 		t.Fatal(err)
 	}
 	return dir, calls, sessions
@@ -93,7 +93,7 @@ func TestRenameSpace(t *testing.T) {
 // name taken or none.
 func TestRenameSpaceRefused(t *testing.T) {
 	dir, _, _ := renameEnv(t, map[string]string{"capabilities": `{"capabilities": []}`})
-	if err := ThisHost().NewSpace(AdHocSpace{Name: "notes"}); err != nil {
+	if _, err := ThisHost().NewSpace(AdHocSpace{Name: "notes"}); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := config.Load()

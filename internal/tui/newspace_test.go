@@ -16,8 +16,8 @@ import (
 )
 
 // The new space form refuses a name that is none and, on this machine, a directory that is none, before
-// anything is made; it makes the space, in the directory given, absolute, or the home directory, and opens
-// it.
+// anything is made; a directory in a repository adds the repository, and any other makes a space starting
+// there, named as typed or after it; it opens what it made.
 func TestNewSpaceForm(t *testing.T) {
 	home, _ := addSpaceEnv(t)
 	cfg := config.Config{}
@@ -26,7 +26,7 @@ func TestNewSpaceForm(t *testing.T) {
 	screen := func(name, dir, says, buttons string) []string {
 		return []string{"", "  New space on " + hostName(""), "", "  name       " + name, "  directory  " + dir, "", "  " + says, "", "   " + buttons, ""}
 	}
-	if got, want := formScreen(f), screen("the space's name", "the home directory", "Name the space, and where its windows start", "Make    Cancel esc   tab next field"); !reflect.DeepEqual(got, want) {
+	if got, want := formScreen(f), screen("the space's name", "the home directory", "Name the space, or a directory: one in a repository adds the repository", "Make    Cancel esc   tab next field"); !reflect.DeepEqual(got, want) {
 		t.Errorf("empty:\n%q\nwant\n%q", got, want)
 	}
 	type step struct {
@@ -46,6 +46,18 @@ func TestNewSpaceForm(t *testing.T) {
 		}
 	}
 
+	// A directory alone: in a repository, the repository's space, else one named after it.
+	for dir, says := range map[string]string{
+		"~/repo/sub": "Adds the repository ~/repo as the space repo, and opens it",
+		"~/plain":    "Makes plain on " + hostName("") + ", starting in ~/plain, and opens it",
+	} {
+		f = newNewSpaceForm(cfg, "", dir)
+		f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
+		if got, want := formScreen(f), screen("the space's name", dir, says, "Make enter    Cancel esc   tab next field"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q alone:\n%q\nwant\n%q", dir, got, want)
+		}
+	}
+
 	type made struct {
 		name, dir string
 		opened    spaces.Worktree
@@ -62,8 +74,11 @@ func TestNewSpaceForm(t *testing.T) {
 	} {
 		var got made
 		f = newNewSpaceForm(cfg, c.host, c.dir)
-		f.newSpace = func(a spaces.AdHocSpace) error { got.name, got.dir = a.Name, a.Dir; return nil }
-		f.open = func(wt spaces.Worktree) error { got.opened = wt; return nil }
+		f.newSpace = func(a spaces.AdHocSpace) (spaces.AdHocSpace, error) { got.name, got.dir = a.Name, a.Dir; return a, nil }
+		f.open = func(made spaces.AdHocSpace, _ string) error {
+			got.opened = spaces.AdHocWorktree(c.host, made.Name, made.Dir)
+			return nil
+		}
 		f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
 		typeInto(f, "scratch")
 		if says := formScreen(f)[6]; says != "  "+c.says {
@@ -102,8 +117,8 @@ func TestNewSpaceFormOtherHostsNames(t *testing.T) {
 func TestNewSpaceFormOpensAgain(t *testing.T) {
 	made, opens := 0, 0
 	f := newNewSpaceForm(config.Config{}, "white", "")
-	f.newSpace = func(spaces.AdHocSpace) error { made++; return nil }
-	f.open = func(spaces.Worktree) error {
+	f.newSpace = func(a spaces.AdHocSpace) (spaces.AdHocSpace, error) { made++; return a, nil }
+	f.open = func(spaces.AdHocSpace, string) error {
 		opens++
 		if opens == 1 {
 			return errors.New("kitty went away")

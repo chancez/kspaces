@@ -64,7 +64,8 @@ func newAddSpaceForm(roots, groups []string, path, group string) *addSpaceForm {
 
 // saveSpace adds the repository at root to this machine's spaces, in group.
 func saveSpace(root, group string) error {
-	return spaces.ThisHost().NewSpace(spaces.AdHocSpace{Root: root, Group: group})
+	_, err := spaces.ThisHost().NewSpace(spaces.AdHocSpace{Root: root, Group: group})
+	return err
 }
 
 type addedMsg struct{ err error }
@@ -311,7 +312,8 @@ func addOn(cfg config.Config, host, path, group string) error {
 		return err
 	}
 	defer hangUp()
-	return h.NewSpace(spaces.AdHocSpace{Root: path, Group: group})
+	_, err = h.NewSpace(spaces.AdHocSpace{Root: path, Group: group})
+	return err
 }
 
 // loadForAdd is the config, empty when there is none yet, as adding a space creates it.

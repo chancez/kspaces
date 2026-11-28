@@ -12,12 +12,14 @@ func (a *app) newSpaceCommand() *cobra.Command {
 	var dir, group string
 	var stay bool
 	cmd := &cobra.Command{
-		Use:   "new-space [[HOST:]NAME]",
-		Short: "Make an ad hoc space, on this machine or another host's, and switch to it",
-		Long: `Make an ad hoc space: a name and a directory to start in, with no repository or config behind it,
-kept by its host's kspaces server. HOST: makes it on one of [hosts]. Its one kitty session is named after
-it, HOST:NAME for another host's, and the provider's sessions in it are filed under its name. Without a
-NAME, or with HOST: alone, it opens a form that asks for them.`,
+		Use:   "new-space [[HOST:]NAME] [--dir DIR]",
+		Short: "Make a space, of a repository or ad hoc, on this machine or another host's, and switch to it",
+		Long: `Make a space, kept by its host's kspaces server, and switch to it. HOST: makes it on one of [hosts].
+With --dir in a repository there, it is that repository's space, named after it, with its worktrees;
+otherwise an ad hoc space, with no repository behind it, starting in --dir, the home directory by default,
+named NAME, else after --dir. An ad hoc space's one kitty session is named after it, HOST:NAME for another
+host's, and the provider's sessions in it are filed under its name. Without NAME or --dir it opens a form
+that asks for them.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := config.Load()
@@ -28,7 +30,7 @@ NAME, or with HOST: alone, it opens a form that asks for them.`,
 			if len(args) > 0 {
 				host, name = spaces.SplitCopy(args[0])
 			}
-			if name == "" {
+			if name == "" && dir == "" {
 				return tui.RunNewSpace(cmd.Context(), cfg, host, dir, group)
 			}
 			h, hangUp := spaces.ThisHost(), func() {}
@@ -40,18 +42,16 @@ NAME, or with HOST: alone, it opens a form that asks for them.`,
 				return err
 			}
 			defer hangUp()
-			if err := h.NewSpace(spaces.AdHocSpace{Name: name, Dir: dir, Group: group}); err != nil {
+			made, err := h.NewSpace(spaces.AdHocSpace{Name: name, Dir: dir, Group: group})
+			if err != nil {
 				return err
 			}
 			if stay {
 				return nil
 			}
-			wt := spaces.AdHocWorktree(host, name, dir)
-			if host != "" {
-				// Its directory as the host's server resolved it.
-				if wt, err = spaces.FindCopy(cfg, host, name); err != nil {
-					return err
-				}
+			wt, err := spaces.MadeWorktree(cfg, host, made, dir)
+			if err != nil {
+				return err
 			}
 			return spaces.OpenAdHoc(cfg, wt)
 		},

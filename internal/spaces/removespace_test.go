@@ -115,7 +115,7 @@ func TestRemoveKeptSpace(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte("spaces = [\"/src/kitty\"]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := ThisHost().NewSpace(AdHocSpace{Root: r.Dir, Group: "work"}); err != nil {
+	if _, err := ThisHost().NewSpace(AdHocSpace{Root: r.Dir, Group: "work"}); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()

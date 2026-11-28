@@ -233,7 +233,8 @@ func TestNewSpaceChecked(t *testing.T) {
 		{Root: r.Dir},
 		{Root: "relative/thing"},
 	} {
-		got = append(got, fmt.Sprint(h.NewSpace(a)))
+		_, err := h.NewSpace(a)
+		got = append(got, fmt.Sprint(err))
 	}
 	got = append(got, fmt.Sprint(h.adHoc.list()))
 	want := []string{
@@ -246,5 +247,54 @@ func TestNewSpaceChecked(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// A space made for a directory in a repository is that repository's, a space already when it is one; for
+// any other directory it is an ad hoc space starting there, named after it but for a name given.
+func TestNewSpaceDetectsRepository(t *testing.T) {
+	home, cfgDir := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"notes", "mail"} {
+		if err := os.MkdirAll(filepath.Join(home, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := gittest.New(t)
+	r.Commit("first")
+	if err := os.MkdirAll(filepath.Join(r.Dir, "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	UseHost(nil)
+	defer UseHost(nil)
+	var got []AdHocSpace
+	for _, a := range []AdHocSpace{
+		{Dir: filepath.Join(r.Dir, "sub"), Group: "work"},
+		{Dir: r.Dir},
+		{Dir: "~/notes"},
+		{Name: "inbox", Dir: "~/mail"},
+	} {
+		made, err := ThisHost().NewSpace(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, made)
+	}
+	want := []AdHocSpace{
+		{Root: r.Dir, Group: "work"},
+		{Root: r.Dir},
+		{Name: "notes", Dir: filepath.Join(home, "notes")},
+		{Name: "inbox", Dir: filepath.Join(home, "mail")},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("made %+v\nwant %+v", got, want)
 	}
 }

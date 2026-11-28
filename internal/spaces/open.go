@@ -274,7 +274,7 @@ func OpenPath(cfg config.Config, path string, opts OpenOptions) error {
 		if rerr != nil {
 			return fmt.Errorf("%w, and %w: kspaces new-space NAME --dir %s makes a space starting there", err, rerr, path)
 		}
-		if err := ThisHost().NewSpace(AdHocSpace{Root: root}); err != nil {
+		if _, err := ThisHost().NewSpace(AdHocSpace{Root: root}); err != nil {
 			return err
 		}
 		cfg.Spaces = append(cfg.Spaces, root)

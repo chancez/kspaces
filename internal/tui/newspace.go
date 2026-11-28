@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"charm.land/bubbles/v2/textinput"
@@ -15,9 +16,10 @@ import (
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
-// newSpaceForm makes an ad hoc space on host, empty for this machine, see spaces.AdHocSpace: a name, and
-// the directory its windows start in, the host's home directory when none is given. It then opens the
-// space. It is meant for a kitty popup, like the new worktree form.
+// newSpaceForm makes a space on host, empty for this machine, see spaces.AdHocSpace: from a directory in a
+// repository, that repository's space, and from any other, or none, an ad hoc space starting there, the
+// host's home directory for none, named as typed or after the directory. It then opens the space. It is
+// meant for a kitty popup, like the new worktree form.
 type newSpaceForm struct {
 	th   *look.Theme
 	cfg  config.Config
@@ -35,9 +37,10 @@ type newSpaceForm struct {
 	group string
 	// made is the space made, its host's but not yet opened, so trying again only opens it.
 	made *spaces.AdHocSpace
-	// newSpace makes it on the host, and open opens it, the host's and kitty's but in tests.
-	newSpace func(a spaces.AdHocSpace) error
-	open     func(wt spaces.Worktree) error
+	// newSpace makes it on the host, and is what it made, and open opens what it made for the directory
+	// typed, the host's and kitty's but in tests.
+	newSpace func(a spaces.AdHocSpace) (spaces.AdHocSpace, error)
+	open     func(made spaces.AdHocSpace, dir string) error
 }
 
 // spaceMadeMsg is what making the space and opening it came to: made when the host made it.
@@ -67,14 +70,42 @@ func (f *newSpaceForm) prevField() tea.Cmd { return moveFocus(f.fields(), &f.foc
 // machine, a configured space's, or a directory that is none. Another host's spaces and directories are
 // the host's to check, as this machine's config is not its.
 func (f *newSpaceForm) problem() error {
-	if err := spaces.CheckAdHocName(f.configOf(), strings.TrimSpace(f.name.Value())); err != nil {
-		return err
+	name, dir := strings.TrimSpace(f.name.Value()), strings.TrimSpace(f.dir.Value())
+	if name == "" && dir == "" {
+		return nil
 	}
 	if f.host == "" {
-		_, err := spaces.AdHocDir(f.dir.Value())
-		return err
+		if _, err := spaces.AdHocDir(dir); err != nil {
+			return err
+		}
+		if _, repo := f.repo(); repo {
+			// The repository's space, named after it.
+			return nil
+		}
+		if name == "" {
+			name = filepath.Base(f.adHocDir())
+		}
+	}
+	if name != "" {
+		return spaces.CheckAdHocName(f.configOf(), name)
 	}
 	return nil
+}
+
+// repo is the repository the directory typed is in, on this machine, ok false for none or another host's,
+// which that host finds.
+func (f *newSpaceForm) repo() (string, bool) {
+	dir := strings.TrimSpace(f.dir.Value())
+	if f.host != "" || dir == "" {
+		return "", false
+	}
+	return spaces.RepoOf(dir)
+}
+
+// adHocDir is the directory typed as this machine's, absolute.
+func (f *newSpaceForm) adHocDir() string {
+	dir, _ := spaces.AdHocDir(f.dir.Value())
+	return dir
 }
 
 // configOf is the config the space's name is checked against: this machine's for its own, none for
@@ -88,7 +119,7 @@ func (f *newSpaceForm) configOf() config.Config {
 
 // ready says whether there is a space to make.
 func (f *newSpaceForm) ready() bool {
-	return strings.TrimSpace(f.name.Value()) != "" && f.problem() == nil
+	return (strings.TrimSpace(f.name.Value()) != "" || strings.TrimSpace(f.dir.Value()) != "") && f.problem() == nil
 }
 
 // create has the host make the space, then opens it.
@@ -102,13 +133,13 @@ func (f *newSpaceForm) create() tea.Cmd {
 	made := f.made
 	return func() tea.Msg {
 		if made == nil {
-			a := spaces.AdHocSpace{Name: name, Dir: dir, Group: group}
-			if err := newSpace(a); err != nil {
+			a, err := newSpace(spaces.AdHocSpace{Name: name, Dir: dir, Group: group})
+			if err != nil {
 				return spaceMadeMsg{err: err}
 			}
 			made = &a
 		}
-		return spaceMadeMsg{made: made, err: open(spaces.AdHocWorktree(host, made.Name, made.Dir))}
+		return spaceMadeMsg{made: made, err: open(*made, dir)}
 	}
 }
 
@@ -168,18 +199,28 @@ func (f *newSpaceForm) render() string {
 	lines = append(lines, fieldLines(th, "name", &f.name, width)...)
 	lines = append(lines, fieldLines(th, "directory", &f.dir, width)...)
 	lines = append(lines, "")
+	name, typed := strings.TrimSpace(f.name.Value()), strings.TrimSpace(f.dir.Value())
+	in := ""
+	if f.group != "" {
+		in = ", in " + f.group
+	}
+	repo, isRepo := f.repo()
 	switch {
-	case strings.TrimSpace(f.name.Value()) == "":
-		lines = append(lines, line(th.Cut(width, look.Muted("Name the space, and where its windows start"))...), "")
+	case name == "" && typed == "":
+		lines = append(lines, line(th.Cut(width, look.Muted("Name the space, or a directory: one in a repository adds the repository"))...), "")
 	case f.problem() != nil:
 		lines = append(lines, line(th.Cut(width, look.Error(f.problem().Error()))...), "")
+	case isRepo:
+		says := "Adds the repository " + config.Tilde(repo) + " as the space " + filepath.Base(repo) + in + ", and opens it"
+		lines = append(lines, line(th.Cut(width, look.Muted(says))...), "")
+	case f.host != "" && name == "":
+		says := "Adds the repository " + typed + " is in on " + host + in + ", else makes a space starting there, and opens it"
+		lines = append(lines, line(th.Cut(width, look.Muted(says))...), "")
 	default:
-		dir := cmp.Or(strings.TrimSpace(f.dir.Value()), "the home directory")
-		in := ""
-		if f.group != "" {
-			in = ", in " + f.group
+		if name == "" {
+			name = filepath.Base(f.adHocDir())
 		}
-		lines = append(lines, line(th.Cut(width, look.Muted("Makes "+strings.TrimSpace(f.name.Value())+" on "+host+in+", starting in "+dir+", and opens it"))...), "")
+		lines = append(lines, line(th.Cut(width, look.Muted("Makes "+name+" on "+host+in+", starting in "+cmp.Or(typed, "the home directory")+", and opens it"))...), "")
 	}
 	switch {
 	case f.busy:
@@ -211,18 +252,14 @@ func RunNewSpace(ctx context.Context, cfg config.Config, host, dir, group string
 	defer hangUp()
 	f := newNewSpaceForm(cfg, host, dir)
 	f.group, f.newSpace = group, h.NewSpace
-	f.open = func(wt spaces.Worktree) error {
-		// Another host's directory as its server resolved it.
-		if wt.Host != "" {
-			_, name := spaces.SplitCopy(wt.Session)
-			found, err := spaces.FindCopy(cfg, wt.Host, name)
-			if err != nil {
-				return err
-			}
-			wt = found
+	f.open = func(made spaces.AdHocSpace, dir string) error {
+		wt, err := spaces.MadeWorktree(cfg, host, made, dir)
+		if err != nil {
+			return err
 		}
 		return spaces.OpenFromOverlay(cfg, wt, spaces.OpenOptions{})
 	}
+
 	if err := runPopup(ctx, f); err != nil {
 		return fmt.Errorf("running the new space form: %w", err)
 	}

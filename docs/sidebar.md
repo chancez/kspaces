@@ -189,11 +189,14 @@ An **ad hoc space** is one made as it is needed, with a name and a directory to 
 or config behind it: `scratch`, `incident-123`. Its host's kspaces server keeps it, so every machine
 sees it, and it is listed among its host's spaces, its tab starting in its directory. The
 provider's sessions in it are filed in its space of the same name, so a topic space the provider already
-has is one under another name. **New space**, `a`, makes one on the host under the cursor, as does the
-plus at the right end of the SPACES title on this machine: a form asks for a name and, optionally, the
-directory its windows start in, the host's home directory by default, then opens it. A space is not tied
-to a directory: its tabs and panes can be anywhere. `kspaces new-space [HOST:]NAME [--dir DIR]` makes one
-from a shell and switches to it; without a NAME, or with `HOST:` alone, it opens the form. `D` on one confirms removing it, which ends the sessions in it, on its host for
+has is one under another name. **New space**, `a`, makes a space on the host under the cursor, as does the
+plus at the right end of the SPACES title on this machine: a form asks for a name, a directory, or both,
+and the host decides what it is. A directory in a repository there adds the repository, as Add repository
+does, named after it; any other directory makes an ad hoc space starting there, named as typed or after
+the directory; a name alone, one starting in the host's home directory. It then opens the space. An ad hoc
+space is not tied to a directory: its tabs and panes can be anywhere. `kspaces new-space [HOST:]NAME
+[--dir DIR]`, or `--dir DIR` alone, does the same from a shell and switches to it; without either it
+opens the form. `D` on one confirms removing it, which ends the sessions in it, on its host for
 another host's, and has the provider remove its space.
 
 **Rename space**, in an ad hoc space's menu, asks for the new name in a form: its host renames it, in its

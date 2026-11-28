@@ -287,6 +287,44 @@ func AskNewSpace(cfg config.Config, st kitty.State, host, group string) error {
 	return launchForm(cfg, st, formPanel, args...)
 }
 
+// MadeWorktree is the worktree to open of made, a space host, "" for this machine, just kept for a
+// directory, dir: for a repository the worktree holding dir, else its main one, for an ad hoc space its
+// one session, starting in its directory. Another host's as its server has it now.
+func MadeWorktree(cfg config.Config, host string, made AdHocSpace, dir string) (Worktree, error) {
+	if host != "" {
+		name := made.Name
+		if made.Root != "" {
+			name = filepath.Base(made.Root)
+		}
+		return FindCopy(cfg, host, name)
+	}
+	if made.Root == "" {
+		return AdHocWorktree("", made.Name, made.Dir), nil
+	}
+	// The config again, which has the repository now, see config.KeptRoots.
+	fresh, err := config.Load()
+	if err != nil {
+		return Worktree{}, err
+	}
+	if dir != "" {
+		if _, wt, err := FindWorktree(fresh, expandHome(dir)); err == nil {
+			return wt, nil
+		}
+	}
+	_, wt, err := FindWorktree(fresh, made.Root)
+	return wt, err
+}
+
+// RepoOf is the main worktree of the repository dir, as typed, is in, ok false for none.
+func RepoOf(dir string) (string, bool) {
+	abs, err := filepath.Abs(expandHome(strings.TrimSpace(dir)))
+	if err != nil {
+		return "", false
+	}
+	top, err := repoRoot(abs)
+	return top, err == nil
+}
+
 // AdHocWorktree is the one worktree of host's ad hoc space name, starting in dir, as OpenWorktree opens it.
 func AdHocWorktree(host, name, dir string) Worktree {
 	return Worktree{Session: copyOf(host, name), Host: host, Path: dir}
