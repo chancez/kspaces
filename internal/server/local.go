@@ -3,6 +3,7 @@ package server
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -37,7 +38,9 @@ func SocketPath() (string, error) {
 }
 
 // Listen listens on the socket at path, once it holds the lock beside it, so one server listens there at a
-// time. ErrRunning when another holds it. unlock releases the lock, after the listener is closed.
+// time, and the state directory's, so one server keeps a state directory's spaces and layouts at a time,
+// see Holder. ErrRunning when another holds the socket's, an OtherServer the state directory's. unlock
+// releases both, after the listener is closed.
 func Listen(path string) (ln net.Listener, unlock func(), err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, nil, err
@@ -53,14 +56,104 @@ func Listen(path string) (ln net.Listener, unlock func(), err error) {
 		}
 		return nil, nil, err
 	}
-	// A socket left by a server that did not get to remove it.
-	os.Remove(path)
-	ln, err = net.Listen("unix", path)
+	held, err := holdState(path)
 	if err != nil {
 		lock.Close()
 		return nil, nil, err
 	}
-	return ln, func() { lock.Close() }, nil
+	// A socket left by a server that did not get to remove it.
+	os.Remove(path)
+	ln, err = net.Listen("unix", path)
+	if err != nil {
+		held.Close()
+		lock.Close()
+		return nil, nil, err
+	}
+	return ln, func() { held.Close(); lock.Close() }, nil
+}
+
+// Holder is the server that holds a state directory: the socket it listens at, and the environment it
+// was started in, which decide the socket, see SocketPath.
+type Holder struct {
+	Socket string `json:"socket"`
+	Env    string `json:"env,omitempty"`
+	Config string `json:"config,omitempty"`
+	PID    int    `json:"pid"`
+}
+
+// OtherServer is a state directory another server holds, listening at another socket than this kspaces
+// would: started in another environment, so the two would each keep the directory's spaces as their own.
+type OtherServer struct{ Holder Holder }
+
+func (e *OtherServer) Error() string {
+	return fmt.Sprintf("a kspaces server already keeps this state directory, pid %d at %s, started with KSPACES_ENV=%q and config %s: "+
+		"run kspaces with the same, or stop that server", e.Holder.PID, e.Holder.Socket, e.Holder.Env, e.Holder.Config)
+}
+
+// stateLock is the state directory's lock, which the server holding it writes itself into.
+func stateLock() (string, error) {
+	dir, err := state.Dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "server.lock"), nil
+}
+
+// holdState takes the state directory's lock for the server listening at socket, and says so in it; an
+// OtherServer when another holds it.
+func holdState(socket string) (*os.File, error) {
+	path, err := stateLock()
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		f.Close()
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			h, _ := stateHolder()
+			return nil, &OtherServer{Holder: h}
+		}
+		return nil, err
+	}
+	cfg, _ := config.FilePath()
+	b, _ := json.Marshal(Holder{Socket: socket, Env: os.Getenv("KSPACES_ENV"), Config: cfg, PID: os.Getpid()})
+	if err := f.Truncate(0); err == nil {
+		f.WriteAt(b, 0)
+	}
+	return f, nil
+}
+
+// stateHolder is the server holding the state directory, ok false when none does.
+func stateHolder() (Holder, bool) {
+	path, err := stateLock()
+	if err != nil {
+		return Holder{}, false
+	}
+	f, err := os.OpenFile(path, os.O_RDWR, 0o600)
+	if err != nil {
+		return Holder{}, false
+	}
+	defer f.Close()
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil {
+		// Nobody holds it.
+		syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+		return Holder{}, false
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return Holder{}, false
+	}
+	var h Holder
+	if json.Unmarshal(b, &h) != nil {
+		return Holder{}, false
+	}
+	return h, true
 }
 
 // ErrRunning is another server listening.
@@ -84,6 +177,10 @@ func NewLocal(path, exe, version string) *Client {
 func DialLocal(path, exe string) (io.ReadWriteCloser, error) {
 	if conn, err := net.Dial("unix", path); err == nil {
 		return conn, nil
+	}
+	// Another server keeps the state directory, at another socket: a second would undo its edits.
+	if h, ok := stateHolder(); ok && h.Socket != path {
+		return nil, &OtherServer{Holder: h}
 	}
 	if err := start(exe); err != nil {
 		return nil, fmt.Errorf("starting the kspaces server: %w", err)

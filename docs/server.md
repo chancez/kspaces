@@ -44,6 +44,12 @@ A client that loses the server, as when it exits or crashes, keeps what it last 
 starting it if need be. A sidebar shows the last host data meanwhile, and its last line says the server is
 gone if it cannot get one back.
 
+**One per state directory.** A server holds its state directory's lock, `server.lock`, which says its
+socket, its `KSPACES_ENV`, its config and its pid, for as long as it runs: the spaces and layouts it keeps
+are the directory's. A second server for the directory, as one started where `KSPACES_ENV` differs, which
+names another socket, is refused, and a client that would start it says which server holds the directory,
+to run kspaces as it was started or stop it.
+
 **Versions.** The first message each way says the protocol's version and kspaces' own. A client of a newer
 protocol than its local server asks it to exit and starts its own, as after installing a new kspaces; a
 client of an older one fails, saying to restart kitty, so an old sidebar never replaces a newer server.

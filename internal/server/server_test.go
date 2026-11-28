@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"path/filepath"
 	"reflect"
 	"sync"
@@ -608,4 +609,34 @@ func TestClientRetriesReadsAlone(t *testing.T) {
 			t.Errorf("load %v, edit %v, asked %v: want the load asked again, the edit once", loadErr, editErr, asked)
 		}
 	})
+}
+
+// One server keeps a state directory at a time: a second at another socket, as started in another
+// environment, is refused saying which holds it, and a client that would reach it starts none; once the
+// first goes, another may.
+func TestOneServerPerState(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("KSPACES_ENV", "white")
+	dir := t.TempDir()
+	first, second := filepath.Join(dir, "a.sock"), filepath.Join(dir, "b.sock")
+	ln, unlock, err := Listen(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = Listen(second)
+	var other *OtherServer
+	if !errors.As(err, &other) || other.Holder.Socket != first || other.Holder.Env != "white" || other.Holder.PID != os.Getpid() {
+		t.Errorf("a second server: %v", err)
+	}
+	if _, err := DialLocal(second, "/nonexistent/kspaces"); !errors.As(err, &other) {
+		t.Errorf("a client of the second socket: %v, want the first server named", err)
+	}
+	ln.Close()
+	unlock()
+	ln, unlock, err = Listen(second)
+	if err != nil {
+		t.Fatalf("a server once the first went: %v", err)
+	}
+	ln.Close()
+	unlock()
 }
