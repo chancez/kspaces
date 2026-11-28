@@ -20,6 +20,10 @@ func RunRenameSpace(ctx context.Context, cfg config.Config, host, old string) er
 // rename it.
 func renameSpaceForm(cfg config.Config, host, old string, taken []string, rename func(string) error) *nameForm {
 	taken = slices.DeleteFunc(slices.Clone(taken), func(n string) bool { return n == old })
+	if host != "" {
+		// Another host's spaces are its to check, as this machine's config is not its.
+		cfg = config.Config{}
+	}
 	return newNameForm("Rename space "+old+" on "+hostName(host), "name", "Rename", old,
 		func(name string) error {
 			if err := spaces.CheckAdHocName(cfg, name); err != nil {

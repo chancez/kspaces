@@ -247,11 +247,9 @@ func (m *sidebar) rebuildRows(at cursorPos) {
 // listRows are the rows of others and spaces, all of them or the filters', with the detached sessions of
 // detached after their spaces' rows, those of the spaces in open under their head, while no filter
 // narrows the rows.
-func (m *sidebar) listRows(host string, others, list []spaces.Space, detached map[string]spaces.Detached, groups []string) []spaces.Row {
+func (m *sidebar) listRows(host string, others, list []spaces.Space, detached map[string]spaces.Detached) []spaces.Row {
 	order := m.rowOrder()
-	if host != "" {
-		order.Groups = groups
-	}
+	order.Groups = m.groupOrderOn(host)
 	var rows []spaces.Row
 	if m.filtering {
 		rows = filterRows(spaces.BuildRows(others, list, nil, m.hidden, order), m.filter.Value())
@@ -276,7 +274,7 @@ func (m *sidebar) computeRows() []spaces.Row {
 	if m.byHost() {
 		return m.hostRows()
 	}
-	return m.listRows("", m.others, m.listedOn(""), spaces.DetachedOn(m.detached, ""), nil)
+	return m.listRows("", m.others, m.listedOn(""), spaces.DetachedOn(m.detached, ""))
 }
 
 // rowKey names the entry a row is, the same across refreshes and filters: its session, for a space whose

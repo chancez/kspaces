@@ -20,6 +20,7 @@ import (
 //   - EditImport keeps the configured spaces Keys, in that order, as repositories of the host's own, each
 //     in its group in Groups, or where the host has a place for it already, there; with the groups Names,
 //     the config's order of them, after the host's: so the config need no longer list them.
+//   - EditOrderGroups puts the groups in the order Names, those it does not name after.
 //   - EditArrange puts the spaces Keys in that order, each in its group in Groups, as a drag leaves them,
 //     before those it does not name; the configured spaces among them, Configs, are placed here.
 type SpaceEdit struct {
@@ -45,6 +46,7 @@ const (
 	EditArrange     = "arrange"
 	EditForget      = "forget"
 	EditImport      = "import"
+	EditOrderGroups = "order-groups"
 )
 
 // ErrNoSuchSpace is an edit of a space the host does not keep.
@@ -146,6 +148,14 @@ func (e SpaceEdit) apply(k *spacesFile, configured map[string][]string) error {
 		for _, g := range e.Names {
 			addGroup(g)
 		}
+	case EditOrderGroups:
+		out := slices.Clone(e.Names)
+		for _, g := range k.Groups {
+			if !slices.Contains(out, g) {
+				out = append(out, g)
+			}
+		}
+		k.Groups = out
 	case EditForget:
 		i := find(e.Key)
 		if i < 0 {

@@ -1,11 +1,14 @@
 package tui
 
 import (
+	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/tui/interact"
 )
@@ -88,5 +91,79 @@ func TestGroupHeaderActions(t *testing.T) {
 	got := calls()
 	if last := got[len(got)-1]; !reflect.DeepEqual(last[len(last)-4:], []string{"group", "rename", "--", "work"}) {
 		t.Errorf("Rename group launched %q", last)
+	}
+}
+
+// J on a group's header moves the group down among the groups, and dragging the header onto another's puts
+// it there; the host's server keeps the order, the rows showing it at once.
+func TestMoveGroups(t *testing.T) {
+	e := newGroupsEnv(t)
+	newConfig(t, groupsConfig)
+	e.m.Update(tea.FocusMsg{})
+	headers := func() []string {
+		var out []string
+		for _, r := range e.m.rows {
+			if r.Group != nil {
+				out = append(out, r.Group.Name)
+			}
+		}
+		return out
+	}
+	kept := func() []string {
+		hd, err := spaces.ThisHost().Load(false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hd.Groups
+	}
+	e.m.cursor = e.headerRow("work")
+	if cmd := e.press("J"); cmd == nil {
+		t.Fatal("J on work's header ran nothing")
+	}
+	got := []any{headers(), kept(), e.m.rows[e.m.cursor].Group.Name}
+	if want := []any{[]string{"personal", "work"}, []string{"personal", "work"}, "work"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("after J on work: %q, want %q", got, want)
+	}
+	if cmd := e.press("J"); cmd != nil {
+		t.Error("J on the last group ran something")
+	}
+	e.m.render()
+	_, y := e.zone(fmt.Sprintf(entryZone, e.headerRow("personal")))
+	_, from := e.zone(fmt.Sprintf(entryZone, e.headerRow("work")))
+	x, _ := e.zone(fmt.Sprintf(entryZone, e.headerRow("work")))
+	e.m.Update(tea.MouseClickMsg{X: x + 4, Y: from, Button: tea.MouseLeft})
+	e.m.Update(tea.MouseMotionMsg{X: x + 4, Y: y, Button: tea.MouseLeft})
+	e.letGo(y)
+	if got, want := []any{headers(), kept()}, []any{[]string{"work", "personal"}, []string{"work", "personal"}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("after dragging work onto personal: %q, want %q", got, want)
+	}
+}
+
+// K on another host's group's header has that host's server keep the order, in the background.
+func TestMoveRemoteGroups(t *testing.T) {
+	e := newSidebarEnv(t)
+	var edits []spaces.SpaceEdit
+	was := editOn
+	editOn = func(_ config.Config, host string, ed spaces.SpaceEdit) error {
+		edits = append(edits, ed)
+		return nil
+	}
+	t.Cleanup(func() { editOn = was })
+	snap := remoteFixture()
+	rv := snap.Remotes["white"]
+	rv.Groups = []string{"lab", "media"}
+	rv.Spaces = append(rv.Spaces, spaces.Space{Name: "jellyfin", Group: "media", Worktrees: []spaces.Worktree{{Session: "white:jellyfin", Host: "white"}}})
+	snap.Remotes["white"] = rv
+	e.m.Update(snap)
+	e.m.Update(tea.FocusMsg{})
+	e.m.cursor = slices.IndexFunc(e.m.rows, func(r spaces.Row) bool { return r.Group != nil && r.Group.Name == "media" && r.Host == "white" })
+	cmd := e.press("K")
+	if cmd == nil {
+		t.Fatal("K on white's media ran nothing")
+	}
+	cmd()
+	want := []spaces.SpaceEdit{{Op: spaces.EditOrderGroups, Names: []string{"media", "lab"}}}
+	if !reflect.DeepEqual(edits, want) {
+		t.Errorf("edits %+v, want %+v", edits, want)
 	}
 }

@@ -58,9 +58,10 @@ func (f *newSpaceForm) nextField() tea.Cmd { return moveFocus(f.fields(), &f.foc
 func (f *newSpaceForm) prevField() tea.Cmd { return moveFocus(f.fields(), &f.focus, -1) }
 
 // problem is why the space cannot be made as typed, nil when it can: a name that is none, or, on this
-// machine, a directory that is none. Another host's directory is the host's to check.
+// machine, a configured space's, or a directory that is none. Another host's spaces and directories are
+// the host's to check, as this machine's config is not its.
 func (f *newSpaceForm) problem() error {
-	if err := spaces.CheckAdHocName(f.cfg, strings.TrimSpace(f.name.Value())); err != nil {
+	if err := spaces.CheckAdHocName(f.configOf(), strings.TrimSpace(f.name.Value())); err != nil {
 		return err
 	}
 	if f.host == "" {
@@ -68,6 +69,15 @@ func (f *newSpaceForm) problem() error {
 		return err
 	}
 	return nil
+}
+
+// configOf is the config the space's name is checked against: this machine's for its own, none for
+// another host's.
+func (f *newSpaceForm) configOf() config.Config {
+	if f.host != "" {
+		return config.Config{}
+	}
+	return f.cfg
 }
 
 // ready says whether there is a space to make.

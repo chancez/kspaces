@@ -331,8 +331,18 @@ func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 	return func() tea.Msg { return p.Poll().View(self) }
 }
 
-// moveRow moves the cursor's row by delta among its own, as dragging it does: K and J.
+// moveRow moves the cursor's row by delta among its own, as dragging it does: K and J. A group's header
+// moves the group among its host's.
 func (m *sidebar) moveRow(delta int) tea.Cmd {
+	if !m.narrowed() && m.cursor >= 0 && m.cursor < len(m.rows) && m.rows[m.cursor].Group != nil {
+		r := m.rows[m.cursor]
+		names := m.groupNamesOn(r.Host)
+		from := slices.Index(names, r.Group.Name)
+		if from < 0 || from+delta < 0 || from+delta >= len(names) {
+			return nil
+		}
+		return m.keepGroups(r.Host, moved(names, from, from+delta))
+	}
 	if m.narrowed() || m.cursor < 0 || m.cursor >= len(m.rows) || !movable(m.rows[m.cursor]) {
 		return nil
 	}
@@ -357,6 +367,55 @@ func (m *sidebar) keepOrder() {
 	default:
 		m.held = nil
 	}
+}
+
+// groupOrderOn is the order of host's groups, "" for this machine's, as a header being dragged leaves it.
+func (m *sidebar) groupOrderOn(host string) []string {
+	if m.press != nil && m.press.groups != nil && m.press.groups.host == host {
+		return m.press.groups.names
+	}
+	if host == "" {
+		return m.order.Groups
+	}
+	return m.remotes[host].Groups
+}
+
+// groupNamesOn are host's groups as the rows list them, empty ones too.
+func (m *sidebar) groupNamesOn(host string) []string {
+	return spaces.Order{Groups: m.groupOrderOn(host)}.GroupNames(m.spacesOn(host))
+}
+
+// keepGroups makes names the order of host's groups, on its server, in the background for another
+// host's, as for its spaces, see keep. The rows show it at once, the cursor on the group it was on.
+func (m *sidebar) keepGroups(host string, names []string) tea.Cmd {
+	e := spaces.SpaceEdit{Op: spaces.EditOrderGroups, Names: names}
+	var cmd tea.Cmd
+	if host == "" {
+		if err := m.editSpaces(e); err != nil {
+			m.failed = err
+			m.setRows()
+			return nil
+		}
+		m.order.Groups = names
+		p, self := m.poller, m.self
+		cmd = func() tea.Msg { return p.Poll().View(self) }
+	} else {
+		rv := m.remotes[host]
+		rv.Groups = names
+		remotes := maps.Clone(m.remotes)
+		remotes[host] = rv
+		m.remotes = remotes
+		cfg, p, self := m.cfg, m.poller, m.self
+		cmd = func() tea.Msg {
+			if err := editOn(cfg, host, e); err != nil {
+				return failedMsg{err}
+			}
+			return p.Poll().View(self)
+		}
+	}
+	m.setRows()
+	m.scrollToCursor()
+	return cmd
 }
 
 // editOn is spaces.EditOn, which tests watch.

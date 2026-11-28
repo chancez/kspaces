@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -75,5 +76,21 @@ func TestNewSpaceForm(t *testing.T) {
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("on %q in %q made %+v, want %+v", c.host, c.dir, got, c.want)
 		}
+	}
+}
+
+// Another host's space may have a name this machine's configured space has: only the host checks it
+// against its own.
+func TestNewSpaceFormOtherHostsNames(t *testing.T) {
+	cfg := config.Config{Spaces: []string{"/home/me/.dotfiles"}}
+	var got []string
+	for _, host := range []string{"", "white"} {
+		f := newNewSpaceForm(cfg, host, "")
+		f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
+		typeInto(f, ".dotfiles")
+		got = append(got, fmt.Sprint(f.problem()))
+	}
+	if want := []string{".dotfiles is a configured space", "<nil>"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

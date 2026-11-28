@@ -26,7 +26,7 @@ func (m *sidebar) hostRows() []spaces.Row {
 		if v.Host != "" {
 			v.Spaces = m.listedOn(v.Host)
 		}
-		rows := m.listRows(v.Host, v.Others, v.Spaces, v.Detached, v.Groups)
+		rows := m.listRows(v.Host, v.Others, v.Spaces, v.Detached)
 		if len(rows) == 0 && m.narrowed() {
 			continue
 		}

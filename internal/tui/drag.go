@@ -20,13 +20,64 @@ type press struct {
 	key string
 	// drag is the order the rows will be left in, nil until the mouse moves off the row.
 	drag *arrangement
+	// groups is the order of the groups a group's header dragged leaves, nil until it moves off its row.
+	groups *groupOrder
 	// In the select mode the press paints rather than drags, see paint; nil when it does not.
 	paint *paint
 }
 
+// groupOrder is an order of host's groups, empty for this machine's.
+type groupOrder struct {
+	host  string
+	names []string
+}
+
 // dragging reports whether r is the row being dragged.
 func (m *sidebar) dragging(r spaces.Row) bool {
-	return m.press != nil && m.press.drag != nil && rowKey(r) == m.press.key
+	return m.press != nil && (m.press.drag != nil || m.press.groups != nil) && rowKey(r) == m.press.key
+}
+
+// dragGroupTo moves the group whose header was pressed on to where the mouse is, on row i: before the
+// group of the header or the space it is on, first on a space in no group or above the list, last below
+// it. The rows show the order as it goes.
+func (m *sidebar) dragGroupTo(i int) {
+	p := m.press
+	host := p.row.Host
+	if p.groups == nil {
+		if i >= 0 && i < len(m.rows) && rowKey(m.rows[i]) == p.key {
+			return
+		}
+		p.groups = &groupOrder{host: host, names: m.groupNamesOn(host)}
+		m.unhover()
+	}
+	names := p.groups.names
+	from := slices.Index(names, p.row.Group.Name)
+	to := 0
+	switch {
+	case from < 0:
+		return
+	case i >= len(m.rows):
+		to = len(names) - 1
+	case i >= 0:
+		r := m.rows[i]
+		if r.Host != host {
+			return
+		}
+		g := ""
+		if r.Group != nil {
+			g = r.Group.Name
+		} else if r.Space != nil {
+			g = r.Space.Group
+		}
+		if j := slices.Index(names, g); j >= 0 {
+			to = j
+		}
+	}
+	if to == from {
+		return
+	}
+	p.groups.names = moved(names, from, to)
+	m.setRows()
 }
 
 // rowAtY is the index of the spaces row drawn at screen row y: -1 above the list, len(m.rows) below it.
@@ -46,6 +97,10 @@ func (m *sidebar) dragTo(y int) {
 	p := m.press
 	if p != nil && p.paint != nil {
 		m.paintTo(y)
+		return
+	}
+	if p != nil && p.row.Group != nil && !m.selecting && !m.narrowed() {
+		m.dragGroupTo(m.rowAtY(y))
 		return
 	}
 	if p == nil || m.selecting || m.narrowed() || !movable(p.row) {
@@ -204,6 +259,8 @@ func (m *sidebar) release(x, y int) tea.Cmd {
 		return nil
 	case p.drag != nil:
 		return m.keep(*p.drag, p.row)
+	case p.groups != nil:
+		return m.keepGroups(p.groups.host, p.groups.names)
 	}
 	i, ok := m.clickedEntry(x, y)
 	m.unhover()
