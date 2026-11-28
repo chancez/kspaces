@@ -120,6 +120,7 @@ func (h *fakeHost) LoadLayouts([]CopyLayout) ([]CopyLayout, error)        { retu
 func (h *fakeHost) SaveLayout(string, int64, SharedLayout) (int64, error) { return 0, nil }
 func (h *fakeHost) NewSpace(string, string) error                         { return nil }
 func (h *fakeHost) RemoveSpace(string) error                              { return nil }
+func (h *fakeHost) EditSpaces(SpaceEdit) error                            { return nil }
 func (h *fakeHost) Refresh() error                                        { return nil }
 func (h *fakeHost) Subscribe(func(HostData)) (stop func())                { return func() {} }
 

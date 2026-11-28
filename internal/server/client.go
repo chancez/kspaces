@@ -103,6 +103,11 @@ func (c *Client) NewSpace(name, dir string) error {
 	return c.call(methodNewSpace, spaceParams{Name: name, Dir: dir}, nil)
 }
 
+// EditSpaces has the server's host change the spaces and groups it keeps, see spaces.SpaceEdit.
+func (c *Client) EditSpaces(e spaces.SpaceEdit) error {
+	return c.call(methodEditSpaces, e, nil)
+}
+
 // RemoveSpace has the server's host remove its ad hoc space name.
 func (c *Client) RemoveSpace(name string) error {
 	return c.call(methodRemoveSpace, spaceParams{Name: name}, nil)

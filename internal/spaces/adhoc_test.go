@@ -25,8 +25,8 @@ func TestCheckAdHocName(t *testing.T) {
 	}
 }
 
-// A host keeps its ad hoc spaces in a file, by name, so a server started again has them; a second of one
-// name is refused, and one removed is gone. Each load carries them.
+// A host keeps its ad hoc spaces in a file, in the order they were made, so a server started again has
+// them; a second of one name is refused, and one removed is gone. Each load carries them.
 func TestAdHocSpaces(t *testing.T) {
 	cfgDir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfgDir)
@@ -50,7 +50,7 @@ func TestAdHocSpaces(t *testing.T) {
 	again := NewLocalHost("", dir)
 	again.load = h.load
 	hd, _ := again.Load(true)
-	if want := []AdHocSpace{{Name: "incident", Dir: "/tmp/incident"}, {Name: "scratch"}}; !reflect.DeepEqual(hd.AdHoc, want) {
+	if want := []AdHocSpace{{Name: "scratch"}, {Name: "incident", Dir: "/tmp/incident"}}; !reflect.DeepEqual(hd.AdHoc, want) {
 		t.Errorf("kept %+v, want %+v", hd.AdHoc, want)
 	}
 	if err := again.RemoveSpace("scratch"); err != nil {

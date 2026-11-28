@@ -1,0 +1,63 @@
+package spaces
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+// Each edit changes the spaces and groups a host keeps as it says, or refuses with nothing changed: a
+// space placed in a group goes before the one named, else last, a configured one held here by its root; a
+// group renamed takes its spaces along, the configured ones the config puts in it too; one with spaces
+// is not removed; a space renamed keeps its place.
+func TestSpaceEdits(t *testing.T) {
+	configured := map[string][]string{"work": {"/src/gr"}}
+	start := spacesFile{Spaces: []AdHocSpace{{Name: "notes"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home"}}
+	type step struct {
+		edit SpaceEdit
+		want spacesFile
+		err  string
+	}
+	for _, s := range []step{
+		{SpaceEdit{Op: EditPlace, Key: "scratch", Before: "notes"}, spacesFile{Spaces: []AdHocSpace{{Name: "scratch"}, {Name: "notes"}}, Groups: []string{"home"}}, ""},
+		{SpaceEdit{Op: EditPlace, Key: "notes", Group: "new"}, spacesFile{Spaces: []AdHocSpace{{Name: "scratch", Group: "home"}, {Name: "notes", Group: "new"}}, Groups: []string{"home", "new"}}, ""},
+		{SpaceEdit{Op: EditPlace, Key: "/src/gr", Config: true, Group: "home", Before: "scratch"}, spacesFile{Spaces: []AdHocSpace{{Name: "notes"}, {Root: "/src/gr", Config: true, Group: "home"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home"}}, ""},
+		{SpaceEdit{Op: EditPlace, Key: "nope"}, start, "nope: no such space"},
+		{SpaceEdit{Op: EditNewGroup, Group: "play"}, spacesFile{Spaces: start.Spaces, Groups: []string{"home", "play"}}, ""},
+		{SpaceEdit{Op: EditNewGroup, Group: "work"}, start, "there is a group work"},
+		{SpaceEdit{Op: EditNewGroup, Group: " "}, start, `" ": a group's name is one line, up to 64 characters`},
+		{SpaceEdit{Op: EditRenameGroup, Group: "home", Name: "house"}, spacesFile{Spaces: []AdHocSpace{{Name: "notes"}, {Name: "scratch", Group: "house"}}, Groups: []string{"house"}}, ""},
+		{SpaceEdit{Op: EditRenameGroup, Group: "work", Name: "job"}, spacesFile{Spaces: []AdHocSpace{{Name: "notes"}, {Name: "scratch", Group: "home"}, {Root: "/src/gr", Config: true, Group: "job"}}, Groups: []string{"home", "job"}}, ""},
+		{SpaceEdit{Op: EditRenameGroup, Group: "home", Name: "work"}, start, "there is a group work"},
+		{SpaceEdit{Op: EditRemoveGroup, Group: "home"}, start, "the group home holds spaces: move them out first"},
+		{SpaceEdit{Op: EditRemoveGroup, Group: "work"}, start, "the group work holds spaces: move them out first"},
+		{SpaceEdit{Op: EditRename, Key: "notes", Name: "journal"}, spacesFile{Spaces: []AdHocSpace{{Name: "journal"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home"}}, ""},
+		{SpaceEdit{Op: EditRename, Key: "notes", Name: "scratch"}, start, "scratch: there is a space of that name"},
+	} {
+		k := spacesFile{Spaces: append([]AdHocSpace(nil), start.Spaces...), Groups: append([]string(nil), start.Groups...)}
+		s0 := k
+		err := s.edit.apply(&k, configured)
+		got := ""
+		if err != nil {
+			got = err.Error()
+			k = s0
+		}
+		if got != s.err || !reflect.DeepEqual(k, s.want) {
+			t.Errorf("%+v: %+v, %q\nwant %+v, %q", s.edit, k, got, s.want, s.err)
+		}
+	}
+}
+
+// A spaces file from before groups, the spaces alone, is read as the spaces, in no group.
+func TestSpacesFileBeforeGroups(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "spaces.json")
+	if err := os.WriteFile(path, []byte(`[{"name":"scratch","dir":"/tmp/s"},{"name":"notes"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := &adHocStore{path: path}
+	got := []any{s.list(), s.groups()}
+	if want := []any{[]AdHocSpace{{Name: "scratch", Dir: "/tmp/s"}, {Name: "notes"}}, []string(nil)}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}

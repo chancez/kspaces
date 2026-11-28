@@ -39,6 +39,7 @@ const (
 	// The host's ad hoc spaces, see spaces.AdHocSpace.
 	methodNewSpace    = "new-space"
 	methodRemoveSpace = "remove-space"
+	methodEditSpaces  = "edit-spaces"
 	// methodUpdate is the push of the host data to a client that subscribed.
 	methodUpdate = "update"
 )

@@ -1,0 +1,124 @@
+package spaces
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+)
+
+// SpaceEdit is a change to the spaces and groups a host keeps, see Host.EditSpaces, as Op says:
+//
+//   - EditPlace puts the space Key, see AdHocSpace.Key, in Group, before the space Before, or last when
+//     Before is empty or not kept; with Config, Key is a configured space's root, placed here the first
+//     time.
+//   - EditNewGroup makes the group Group, last, with no spaces yet.
+//   - EditRenameGroup renames Group to Name, its spaces with it.
+//   - EditRemoveGroup forgets Group, which must hold no space.
+//   - EditRename renames the space Key to Name.
+type SpaceEdit struct {
+	Op     string `json:"op"`
+	Key    string `json:"key,omitempty"`
+	Config bool   `json:"config,omitempty"`
+	Group  string `json:"group,omitempty"`
+	Before string `json:"before,omitempty"`
+	Name   string `json:"name,omitempty"`
+}
+
+// The SpaceEdit ops.
+const (
+	EditPlace       = "place"
+	EditNewGroup    = "new-group"
+	EditRenameGroup = "rename-group"
+	EditRemoveGroup = "remove-group"
+	EditRename      = "rename"
+)
+
+// ErrNoSuchSpace is an edit of a space the host does not keep.
+var ErrNoSuchSpace = errors.New("no such space")
+
+// apply does e to k. configured are the roots of the configured spaces in each group, as the config puts
+// them: renaming a group places each here, so it goes with the group, and a group one is in is not empty.
+func (e SpaceEdit) apply(k *spacesFile, configured map[string][]string) error {
+	find := func(key string) int {
+		return slices.IndexFunc(k.Spaces, func(a AdHocSpace) bool { return a.Key() == key })
+	}
+	addGroup := func(g string) {
+		if g != "" && !slices.Contains(k.Groups, g) {
+			k.Groups = append(k.Groups, g)
+		}
+	}
+	switch e.Op {
+	case EditPlace:
+		i := find(e.Key)
+		var a AdHocSpace
+		switch {
+		case i >= 0:
+			a = k.Spaces[i]
+			k.Spaces = slices.Delete(k.Spaces, i, i+1)
+		case e.Config:
+			a = AdHocSpace{Root: e.Key, Config: true}
+		default:
+			return fmt.Errorf("%s: %w", e.Key, ErrNoSuchSpace)
+		}
+		a.Group = e.Group
+		at := len(k.Spaces)
+		if j := find(e.Before); e.Before != "" && j >= 0 {
+			at = j
+		}
+		k.Spaces = slices.Insert(k.Spaces, at, a)
+		addGroup(e.Group)
+	case EditNewGroup:
+		if err := CheckGroupName(e.Group); err != nil {
+			return err
+		}
+		if slices.Contains(k.Groups, e.Group) || len(configured[e.Group]) > 0 {
+			return fmt.Errorf("there is a group %s", e.Group)
+		}
+		k.Groups = append(k.Groups, e.Group)
+	case EditRenameGroup:
+		if err := CheckGroupName(e.Name); err != nil {
+			return err
+		}
+		if e.Name != e.Group && (slices.Contains(k.Groups, e.Name) || len(configured[e.Name]) > 0) {
+			return fmt.Errorf("there is a group %s", e.Name)
+		}
+		for _, root := range configured[e.Group] {
+			if find(root) < 0 {
+				k.Spaces = append(k.Spaces, AdHocSpace{Root: root, Config: true, Group: e.Group})
+			}
+		}
+		for i := range k.Spaces {
+			if k.Spaces[i].Group == e.Group {
+				k.Spaces[i].Group = e.Name
+			}
+		}
+		if i := slices.Index(k.Groups, e.Group); i >= 0 {
+			k.Groups[i] = e.Name
+		} else {
+			addGroup(e.Name)
+		}
+	case EditRemoveGroup:
+		held := slices.ContainsFunc(k.Spaces, func(a AdHocSpace) bool { return a.Group == e.Group })
+		for _, root := range configured[e.Group] {
+			if i := find(root); i < 0 || k.Spaces[i].Group == e.Group {
+				held = true
+			}
+		}
+		if held {
+			return fmt.Errorf("the group %s holds spaces: move them out first", e.Group)
+		}
+		k.Groups = slices.DeleteFunc(k.Groups, func(g string) bool { return g == e.Group })
+	case EditRename:
+		i := find(e.Key)
+		if i < 0 || k.Spaces[i].Config {
+			return fmt.Errorf("%s: %w", e.Key, ErrNoSuchSpace)
+		}
+		if slices.ContainsFunc(k.Spaces, func(a AdHocSpace) bool { return a.Name == e.Name && !a.Config }) {
+			return fmt.Errorf("%s: %w", e.Name, ErrSpaceExists)
+		}
+		k.Spaces[i].Name = e.Name
+	default:
+		return fmt.Errorf("no edit %q", e.Op)
+	}
+	return nil
+}

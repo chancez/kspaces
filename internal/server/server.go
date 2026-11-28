@@ -285,6 +285,12 @@ func (c *serverConn) answer(msg message) (any, error) {
 			return struct{}{}, h.NewSpace(p.Name, p.Dir)
 		}
 		return struct{}{}, h.RemoveSpace(p.Name)
+	case methodEditSpaces:
+		var e spaces.SpaceEdit
+		if err := json.Unmarshal(msg.Params, &e); err != nil {
+			return nil, err
+		}
+		return struct{}{}, h.EditSpaces(e)
 	}
 	return nil, fmt.Errorf("no method %q", msg.Method)
 }

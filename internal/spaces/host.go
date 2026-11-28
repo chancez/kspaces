@@ -24,8 +24,9 @@ type HostData struct {
 	Spaces  []sharedSpace             `json:"spaces,omitempty"`
 	Pending []Pending                 `json:"pending,omitempty"`
 	Git     map[string]gitstate.State `json:"git,omitempty"`
-	// AdHoc are the host's ad hoc spaces, see AdHocSpace.
-	AdHoc []AdHocSpace `json:"ad_hoc,omitempty"`
+	// AdHoc are the spaces the host keeps, in order, see AdHocSpace, and Groups its groups, in order.
+	AdHoc  []AdHocSpace `json:"ad_hoc,omitempty"`
+	Groups []string     `json:"groups,omitempty"`
 }
 
 // Host is where this host's data comes from: its server, or LocalHost in the server itself.
@@ -51,6 +52,8 @@ type Host interface {
 	NewSpace(name, dir string) error
 	// RemoveSpace removes the host's ad hoc space name, ending the provider's sessions in it there.
 	RemoveSpace(name string) error
+	// EditSpaces changes the spaces and groups the host keeps, see SpaceEdit.
+	EditSpaces(e SpaceEdit) error
 }
 
 var (
@@ -147,7 +150,7 @@ func (h *LocalHost) Load(fresh bool) (HostData, error) {
 	}
 	start := time.Now()
 	hd := h.load()
-	hd.AdHoc = h.adHoc.list()
+	hd.AdHoc, hd.Groups = h.adHoc.list(), h.adHoc.groups()
 	if w := h.watcher(); w != nil {
 		hd.Git = w.Update(hostTargets(hd))
 		h.write(hd.Git)
@@ -228,6 +231,26 @@ func (h *LocalHost) RemoveSpace(name string) error {
 	if _, ferr := h.adHoc.remove(name); ferr != nil {
 		err = errors.Join(err, ferr)
 	}
+	h.Load(true)
+	return err
+}
+
+// EditSpaces does e to the spaces and groups kept here, with the config's groups, and loads.
+func (h *LocalHost) EditSpaces(e SpaceEdit) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if e.Op == EditRename {
+		return errors.New("renaming a space is not supported yet")
+	}
+	configured := map[string][]string{}
+	for _, root := range cfg.Spaces {
+		if g := cfg.Space[filepath.Base(root)].Group; g != "" {
+			configured[g] = append(configured[g], root)
+		}
+	}
+	err = h.adHoc.edit(func(k *spacesFile) error { return e.apply(k, configured) })
 	h.Load(true)
 	return err
 }

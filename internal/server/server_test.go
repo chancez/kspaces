@@ -105,6 +105,13 @@ func (h *fakeHost) RemoveSpace(name string) error {
 	return nil
 }
 
+func (h *fakeHost) EditSpaces(e spaces.SpaceEdit) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.asked = append(h.asked, "edit-spaces "+e.Op+" "+e.Key+" "+e.Group)
+	return nil
+}
+
 func (h *fakeHost) Refresh() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -460,7 +467,8 @@ panes = [{ run = ["claude"] }, { split = "right", cwd = "{worktree}/docs" }]
 	}
 }
 
-// A client has the server's host create and remove worktrees, and hears why it could not.
+// A client has the server's host create and remove worktrees and its spaces, and change its spaces'
+// groups, and hears why it could not.
 func TestClientWorktrees(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := &fakeHost{data: grData}
@@ -484,8 +492,11 @@ func TestClientWorktrees(t *testing.T) {
 		if err := c.RemoveSpace("scratch"); err != nil {
 			t.Fatal(err)
 		}
+		if err := c.EditSpaces(spaces.SpaceEdit{Op: spaces.EditPlace, Key: "notes", Group: "work"}); err != nil {
+			t.Fatal(err)
+		}
 		want := []string{"new /src/gr dev main", "new /src/gr taken ", "remove /src/gr/.worktrees/dev {Force:true DeleteBranch:true ForceBranch:false}",
-			"new-space scratch /tmp/x", "remove-space scratch"}
+			"new-space scratch /tmp/x", "remove-space scratch", "edit-spaces place notes work"}
 		if !reflect.DeepEqual(h.asked, want) {
 			t.Errorf("asked %q, want %q", h.asked, want)
 		}

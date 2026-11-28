@@ -1,6 +1,7 @@
 package spaces
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,12 +22,20 @@ import (
 // provider's sessions in it are filed in its space of the same name, as kspaces_space says; a space the
 // provider has that no configured or ad hoc space is named after is listed as an ad hoc space too.
 
-// AdHocSpace is an ad hoc space: its name, and the directory its windows start in, empty for the home
-// directory.
+// AdHocSpace is a space its host's server keeps, in the order the sidebar lists them: an ad hoc space,
+// its name and the directory its windows start in, empty for the home directory; or a repository, by its
+// root, as a configured space is; and the group it is in, empty for none. One with Config holds only a
+// configured space's place, by its root: where it is listed and its group, which the config's gives way to.
 type AdHocSpace struct {
-	Name string `json:"name"`
-	Dir  string `json:"dir,omitempty"`
+	Name   string `json:"name,omitempty"`
+	Root   string `json:"root,omitempty"`
+	Dir    string `json:"dir,omitempty"`
+	Group  string `json:"group,omitempty"`
+	Config bool   `json:"config,omitempty"`
 }
+
+// Key names a, as SpaceEdit does: a configured space's or a repository's root, else its name.
+func (a AdHocSpace) Key() string { return cmp.Or(a.Root, a.Name) }
 
 // adHocName is what an ad hoc space can be called: as cm takes a space's name, letters, digits, `.`, `_`
 // and `-`, not `.` or `..`, so its sessions can be filed under it.
@@ -49,12 +58,27 @@ func CheckAdHocName(cfg config.Config, name string) error {
 	return nil
 }
 
-// adHocStore is the ad hoc spaces a host keeps, in a file, "" for none, as in tests.
+// CheckGroupName says what is wrong with name as a group's: empty, or more than a line.
+func CheckGroupName(name string) error {
+	if strings.TrimSpace(name) == "" || strings.ContainsAny(name, "\n\r\t") || len(name) > 64 {
+		return fmt.Errorf("%q: a group's name is one line, up to 64 characters", name)
+	}
+	return nil
+}
+
+// spacesFile is what a host's spaces file holds: its spaces, in order, and its groups, in order. A file
+// from before groups is the spaces alone.
+type spacesFile struct {
+	Spaces []AdHocSpace `json:"spaces"`
+	Groups []string     `json:"groups,omitempty"`
+}
+
+// adHocStore is the spaces and groups a host keeps, in a file, "" for none, as in tests.
 type adHocStore struct {
-	mu     sync.Mutex
-	path   string
-	spaces []AdHocSpace
-	read   bool
+	mu   sync.Mutex
+	path string
+	kept spacesFile
+	read bool
 }
 
 func (s *adHocStore) load() {
@@ -65,61 +89,86 @@ func (s *adHocStore) load() {
 	if s.path == "" {
 		return
 	}
-	if b, err := os.ReadFile(s.path); err == nil {
-		_ = json.Unmarshal(b, &s.spaces)
+	b, err := os.ReadFile(s.path)
+	if err != nil {
+		return
+	}
+	if json.Unmarshal(b, &s.kept) != nil {
+		s.kept = spacesFile{}
+		_ = json.Unmarshal(b, &s.kept.Spaces)
 	}
 }
 
-// list is the ad hoc spaces, by name.
+// list is the spaces kept, in order.
 func (s *adHocStore) list() []AdHocSpace {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.load()
-	return slices.Clone(s.spaces)
+	return slices.Clone(s.kept.Spaces)
+}
+
+// groups is the groups kept, in order.
+func (s *adHocStore) groups() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.load()
+	return slices.Clone(s.kept.Groups)
 }
 
 // ErrSpaceExists is an ad hoc space made again.
 var ErrSpaceExists = errors.New("there is a space of that name")
 
-// add keeps a, refusing one of a name already kept.
+// add keeps a, last, refusing one of a key already kept but as a configured space's place.
 func (s *adHocStore) add(a AdHocSpace) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.load()
-	if slices.ContainsFunc(s.spaces, func(o AdHocSpace) bool { return o.Name == a.Name }) {
-		return fmt.Errorf("%s: %w", a.Name, ErrSpaceExists)
-	}
-	spaces := append(slices.Clone(s.spaces), a)
-	slices.SortFunc(spaces, func(x, y AdHocSpace) int { return strings.Compare(x.Name, y.Name) })
-	if err := s.write(spaces); err != nil {
-		return err
-	}
-	s.spaces = spaces
-	return nil
+	return s.edit(func(k *spacesFile) error {
+		if i := slices.IndexFunc(k.Spaces, func(o AdHocSpace) bool { return o.Key() == a.Key() || a.Name != "" && o.Name == a.Name }); i >= 0 {
+			if !k.Spaces[i].Config {
+				return fmt.Errorf("%s: %w", cmp.Or(a.Name, a.Root), ErrSpaceExists)
+			}
+			k.Spaces = slices.Delete(k.Spaces, i, i+1)
+		}
+		k.Spaces = append(k.Spaces, a)
+		if a.Group != "" && !slices.Contains(k.Groups, a.Group) {
+			k.Groups = append(k.Groups, a.Group)
+		}
+		return nil
+	})
 }
 
 // remove forgets the space name, and says whether it was kept.
 func (s *adHocStore) remove(name string) (bool, error) {
+	var had bool
+	err := s.edit(func(k *spacesFile) error {
+		n := len(k.Spaces)
+		k.Spaces = slices.DeleteFunc(k.Spaces, func(o AdHocSpace) bool { return !o.Config && o.Name == name })
+		had = len(k.Spaces) < n
+		return nil
+	})
+	return had, err
+}
+
+// edit has f change what is kept, and writes it, by a rename, unless f fails.
+func (s *adHocStore) edit(f func(k *spacesFile) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.load()
-	spaces := slices.DeleteFunc(slices.Clone(s.spaces), func(o AdHocSpace) bool { return o.Name == name })
-	if len(spaces) == len(s.spaces) {
-		return false, nil
+	k := spacesFile{Spaces: slices.Clone(s.kept.Spaces), Groups: slices.Clone(s.kept.Groups)}
+	if err := f(&k); err != nil {
+		return err
 	}
-	if err := s.write(spaces); err != nil {
-		return true, err
+	if err := s.write(k); err != nil {
+		return err
 	}
-	s.spaces = spaces
-	return true, nil
+	s.kept = k
+	return nil
 }
 
-// write replaces the file with spaces, by a rename.
-func (s *adHocStore) write(spaces []AdHocSpace) error {
+// write replaces the file with k, by a rename.
+func (s *adHocStore) write(k spacesFile) error {
 	if s.path == "" {
 		return nil
 	}
-	b, err := json.Marshal(spaces)
+	b, err := json.Marshal(k)
 	if err != nil {
 		return err
 	}
