@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -243,6 +244,18 @@ func (p *Poller) remoteHost(name string) Host {
 		return nil
 	}
 	return p.remotes.host(name)
+}
+
+// EditRemote has the host named name do e, after the edits asked of it before, through the poller's own
+// connection to it, and loads it afresh after, so the next poll has e: what it came to arrives on the
+// channel. A poller loading no other host refuses.
+func (p *Poller) EditRemote(name string, e SpaceEdit) <-chan error {
+	if p.remotes == nil {
+		done := make(chan error, 1)
+		done <- fmt.Errorf("%s: %w", name, ErrNoHost)
+		return done
+	}
+	return p.remotes.ask(name, e)
 }
 
 // Close stops loading the other hosts.

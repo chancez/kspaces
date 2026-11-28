@@ -384,12 +384,14 @@ func whiteSpacesFixture() spaces.Snapshot {
 func TestByHostMoveSpace(t *testing.T) {
 	e := newSidebarEnv(t)
 	var edits []string
-	was := editOn
-	editOn = func(_ config.Config, host string, ed spaces.SpaceEdit) error {
+	was := queueEdit
+	queueEdit = func(_ *spaces.Poller, host string, ed spaces.SpaceEdit) <-chan error {
 		edits = append(edits, fmt.Sprintf("%s %s %q %q", host, ed.Op, ed.Keys, ed.Configs))
-		return nil
+		done := make(chan error, 1)
+		done <- nil
+		return done
 	}
-	t.Cleanup(func() { editOn = was })
+	t.Cleanup(func() { queueEdit = was })
 	e.m.Update(whiteSpacesFixture())
 	e.m.Update(tea.FocusMsg{})
 	e.m.cursor = e.hostRow("white", "white:homelab")

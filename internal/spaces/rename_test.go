@@ -1,11 +1,16 @@
 package spaces
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/chancez/kspaces/internal/config"
 )
@@ -148,4 +153,50 @@ func TestRenameRemoteSpace(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
+}
+
+// slowHost is a Host whose edits take a while, recording them, and whose loads say how many edits it has.
+type slowHost struct {
+	fakeHost
+	mu    sync.Mutex
+	edits []string
+}
+
+func (h *slowHost) EditSpaces(e SpaceEdit) error {
+	time.Sleep(10 * time.Millisecond)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.edits = append(h.edits, e.Group)
+	return nil
+}
+
+func (h *slowHost) Load(bool) (HostData, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return HostData{Groups: slices.Clone(h.edits)}, nil
+}
+
+// Edits asked of another host are done in the order asked, however long each takes, and what is known of
+// the host has each once it is done.
+func TestRemoteEditsInOrder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		white := &slowHost{}
+		r := newRemotes(func(string, config.HostSettings) Host { return white })
+		r.update(map[string]config.HostSettings{"white": {}})
+		defer r.stopAll()
+		var done []<-chan error
+		for _, g := range []string{"a", "b", "c"} {
+			done = append(done, r.ask("white", SpaceEdit{Op: EditNewGroup, Group: g}))
+		}
+		for _, d := range done {
+			if err := <-d; err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := []any{white.edits, r.known()["white"].Data.Groups, fmt.Sprint(<-r.ask("nas", SpaceEdit{}))}
+		want := []any{[]string{"a", "b", "c"}, []string{"a", "b", "c"}, "nas: no such host in [hosts]"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	})
 }

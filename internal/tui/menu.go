@@ -319,6 +319,9 @@ func (m *sidebar) ask(open func(cfg config.Config, st kitty.State) error) tea.Cm
 
 // editCmd has host's server do e, see spaces.EditOn, and polls, so the rows show it.
 func (m *sidebar) editCmd(host string, e spaces.SpaceEdit) tea.Cmd {
+	if host != "" {
+		return m.remoteEdit(host, e)
+	}
 	cfg, self, p := m.cfg, m.self, m.poller
 	return func() tea.Msg {
 		if err := editOn(cfg, host, e); err != nil {

@@ -3,6 +3,7 @@ package spaces
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"reflect"
@@ -67,6 +68,14 @@ type remote struct {
 	host     Host
 	stop     chan struct{}
 	known    RemoteHost
+	// edits are the edits asked of it, done one at a time in the order asked, see remotes.edit.
+	edits chan remoteEdit
+}
+
+// remoteEdit is an edit asked of another host, and where what it came to goes.
+type remoteEdit struct {
+	edit SpaceEdit
+	done chan error
 }
 
 func newRemotes(dial func(name string, h config.HostSettings) Host) *remotes {
@@ -86,9 +95,10 @@ func (r *remotes) update(hosts map[string]config.HostSettings) map[string]Remote
 		if _, ok := r.hosts[name]; ok {
 			continue
 		}
-		h := &remote{settings: s, host: r.dial(name, s), stop: make(chan struct{})}
+		h := &remote{settings: s, host: r.dial(name, s), stop: make(chan struct{}), edits: make(chan remoteEdit, 64)}
 		r.hosts[name] = h
 		go r.load(name, h)
+		go r.edit(name, h)
 	}
 	return r.knownLocked()
 }
@@ -172,6 +182,50 @@ func (r *remotes) load(name string, h *remote) {
 		case <-h.stop:
 			return
 		case <-time.After(wait):
+		}
+	}
+}
+
+// ask has the host named name do e, after every edit asked of it before, and loads it afresh after, so
+// what is known of it has e at once: what it came to arrives on the channel. A host not loading, as one
+// the config does not name, refuses.
+func (r *remotes) ask(name string, e SpaceEdit) <-chan error {
+	done := make(chan error, 1)
+	r.mu.Lock()
+	h, ok := r.hosts[name]
+	r.mu.Unlock()
+	if !ok {
+		done <- fmt.Errorf("%s: %w", name, ErrNoHost)
+		return done
+	}
+	select {
+	case h.edits <- remoteEdit{edit: e, done: done}:
+	default:
+		done <- fmt.Errorf("%s has too many edits waiting", name)
+	}
+	return done
+}
+
+// edit does the edits asked of h, one at a time, each followed by a load, until h stops.
+func (r *remotes) edit(name string, h *remote) {
+	for {
+		select {
+		case <-h.stop:
+			return
+		case e := <-h.edits:
+			err := h.host.EditSpaces(e.edit)
+			if hd, lerr := h.host.Load(true); lerr == nil {
+				r.mu.Lock()
+				changed := r.hosts[name] == h
+				if changed {
+					h.known = RemoteHost{Data: &hd}
+				}
+				r.mu.Unlock()
+				if changed && r.changed != nil {
+					r.changed()
+				}
+			}
+			e.done <- err
 		}
 	}
 }

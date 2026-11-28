@@ -270,13 +270,7 @@ func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 				return nil
 			}
 		} else {
-			cfg, host, p, self := m.cfg, a.host, m.poller, m.self
-			remote = func() tea.Msg {
-				if err := editOn(cfg, host, e); err != nil {
-					return failedMsg{err}
-				}
-				return p.Poll().View(self)
-			}
+			remote = m.remoteEdit(a.host, e)
 		}
 		byKey := map[string]spaces.Space{}
 		for _, s := range own {
@@ -405,20 +399,29 @@ func (m *sidebar) keepGroups(host string, names []string) tea.Cmd {
 		remotes := maps.Clone(m.remotes)
 		remotes[host] = rv
 		m.remotes = remotes
-		cfg, p, self := m.cfg, m.poller, m.self
-		cmd = func() tea.Msg {
-			if err := editOn(cfg, host, e); err != nil {
-				return failedMsg{err}
-			}
-			return p.Poll().View(self)
-		}
+		cmd = m.remoteEdit(host, e)
 	}
 	m.setRows()
 	m.scrollToCursor()
 	return cmd
 }
 
-// editOn is spaces.EditOn, which tests watch.
+// remoteEdit has another host do e, queued now, after what was asked of it before, so quick moves land in
+// order, and is what waits for it: the poll after, which has it, or why it failed.
+func (m *sidebar) remoteEdit(host string, e spaces.SpaceEdit) tea.Cmd {
+	done, p, self := queueEdit(m.poller, host, e), m.poller, m.self
+	return func() tea.Msg {
+		if err := <-done; err != nil {
+			return failedMsg{err}
+		}
+		return p.Poll().View(self)
+	}
+}
+
+// queueEdit is spaces.Poller.EditRemote, which tests watch.
+var queueEdit = func(p *spaces.Poller, host string, e spaces.SpaceEdit) <-chan error { return p.EditRemote(host, e) }
+
+// editOn is spaces.EditOn.
 var editOn = spaces.EditOn
 
 // editSpaces has this machine's server change the spaces and groups it keeps, see spaces.SpaceEdit.

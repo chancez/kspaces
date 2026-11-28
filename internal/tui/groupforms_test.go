@@ -8,7 +8,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/tui/interact"
 )
@@ -143,12 +142,14 @@ func TestMoveGroups(t *testing.T) {
 func TestMoveRemoteGroups(t *testing.T) {
 	e := newSidebarEnv(t)
 	var edits []spaces.SpaceEdit
-	was := editOn
-	editOn = func(_ config.Config, host string, ed spaces.SpaceEdit) error {
+	was := queueEdit
+	queueEdit = func(_ *spaces.Poller, host string, ed spaces.SpaceEdit) <-chan error {
 		edits = append(edits, ed)
-		return nil
+		done := make(chan error, 1)
+		done <- nil
+		return done
 	}
-	t.Cleanup(func() { editOn = was })
+	t.Cleanup(func() { queueEdit = was })
 	snap := remoteFixture()
 	rv := snap.Remotes["white"]
 	rv.Groups = []string{"lab", "media"}
