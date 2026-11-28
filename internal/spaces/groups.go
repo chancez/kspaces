@@ -24,14 +24,15 @@ func EditOn(cfg config.Config, host string, e SpaceEdit) error {
 		return err
 	}
 	if e.Op == EditRenameGroup {
+		// Folded on that host alone, and hidden, which this machine's groups alone are, here alone.
 		return state.Update(func(s *state.State) {
 			for i, k := range s.Sidebar.Folded {
-				if k == GroupKey(e.Group) {
-					s.Sidebar.Folded[i] = GroupKey(e.Name)
+				if k == FoldKey(host, GroupKey(e.Group)) {
+					s.Sidebar.Folded[i] = FoldKey(host, GroupKey(e.Name))
 				}
 			}
 			for i, g := range s.Sidebar.Hidden {
-				if g == e.Group {
+				if g == e.Group && host == "" {
 					s.Sidebar.Hidden[i] = e.Name
 				}
 			}

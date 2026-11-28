@@ -252,9 +252,9 @@ func (m *sidebar) listRows(host string, others, list []spaces.Space, detached ma
 	order.Groups = m.groupOrderOn(host)
 	var rows []spaces.Row
 	if m.filtering {
-		rows = filterRows(spaces.BuildRows(others, list, nil, m.hidden, order), m.filter.Value())
+		rows = filterRows(spaces.BuildRows(others, list, nil, m.hiddenOn(host), order), m.filter.Value())
 	} else {
-		rows = spaces.BuildRows(others, list, spaces.FoldedOn(m.folded, host), m.hidden, order)
+		rows = spaces.BuildRows(others, list, spaces.FoldedOn(m.folded, host), m.hiddenOn(host), order)
 	}
 	if m.attending {
 		rows = spaces.AttentionRows(rows, m.kitty.Statuses)
@@ -266,6 +266,14 @@ func (m *sidebar) listRows(host string, others, list []spaces.Space, detached ma
 		rows = spaces.AwakeRows(rows, m.suspended)
 	}
 	return spaces.WithSessions(rows, detached)
+}
+
+// hiddenOn are host's groups left out, this machine's alone, which the list's menu hides.
+func (m *sidebar) hiddenOn(host string) map[string]bool {
+	if host != "" {
+		return nil
+	}
+	return m.hidden
 }
 
 // computeRows are the rows as the list is now: by host, or this machine's, with its own sessions: a host

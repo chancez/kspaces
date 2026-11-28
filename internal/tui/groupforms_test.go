@@ -168,3 +168,33 @@ func TestMoveRemoteGroups(t *testing.T) {
 		t.Errorf("edits %+v, want %+v", edits, want)
 	}
 }
+
+// On the list by host each host's group folds alone, the cursor staying on the header folded, and Select
+// on a group's header ticks its spaces.
+func TestByHostGroupFolds(t *testing.T) {
+	e := newSidebarEnv(t)
+	snap := remoteFixture()
+	snap.Spaces[0].Group = "work"
+	rv := snap.Remotes["white"]
+	rv.Spaces[0].Group = "work"
+	snap.Remotes["white"] = rv
+	e.m.Update(snap)
+	e.m.Update(tea.FocusMsg{})
+	header := func(host string) int {
+		return slices.IndexFunc(e.m.rows, func(r spaces.Row) bool { return r.Group != nil && r.Group.Name == "work" && r.Host == host })
+	}
+	e.m.cursor = header("")
+	e.press("space")
+	folded := []bool{e.m.rows[header("")].Folded, e.m.rows[header("white")].Folded}
+	if !reflect.DeepEqual(folded, []bool{true, false}) || e.m.cursor != header("") {
+		t.Errorf("folded here, white: %v, cursor %d on %d; want only here's, the cursor on it", folded, e.m.cursor, header(""))
+	}
+	e.press("space")
+	tg, _ := e.m.entryTarget(header(""))
+	if cmd := runFirst(e.m, tg, actSelectGroup); cmd != nil {
+		cmd()
+	}
+	if len(e.m.selected()) == 0 {
+		t.Error("Select on work's header ticked nothing")
+	}
+}

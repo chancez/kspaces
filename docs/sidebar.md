@@ -131,7 +131,9 @@ for the new name in a form and takes the group's spaces along, and, for a group 
 makes the group on that host, with no spaces until some are dragged into it. `kspaces group new [NAME]`,
 `rename GROUP [NEW]` and `remove GROUP`, with `--host` for another host's, do the same from a shell,
 without a name in a form. Folded groups are kept with
-the folded spaces, in `$XDG_STATE_HOME/kspaces/state.json`, as `group:NAME`, which no space's root is. A
+the folded spaces, in `$XDG_STATE_HOME/kspaces/state.json`, as `group:NAME`, which no space's root is, and
+`HOST:group:NAME` for another host's: each host's groups fold on their own, as each host keeps its own.
+Hiding, from the list's menu, is of this machine's groups alone. A
 folded group's header stands for its spaces' sessions, as a folded space does for its worktrees: it is
 marked as the sidebar's own session's row while that session is in it, and the attention filter shows it
 when any of them is not

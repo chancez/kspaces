@@ -261,15 +261,15 @@ func (m *sidebar) toggleFold(host, root string) {
 
 // toggleGroupFold hides or shows the spaces of the group called name, in every sidebar, as toggleFold
 // does a space's worktrees.
-func (m *sidebar) toggleGroupFold(name string) {
-	key := spaces.GroupKey(name)
+func (m *sidebar) toggleGroupFold(host, name string) {
+	key := spaces.FoldKey(host, spaces.GroupKey(name))
 	m.folded[key] = !m.folded[key]
 	if err := spaces.SaveFolded(m.folded); err != nil {
 		m.failed = err
 	}
 	m.setRows()
 	for i, r := range m.rows {
-		if r.Group != nil && r.Group.Name == name {
+		if r.Group != nil && r.Group.Name == name && r.Host == host {
 			m.cursor = i
 		}
 	}

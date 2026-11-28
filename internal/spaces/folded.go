@@ -24,8 +24,8 @@ func FoldKey(host, root string) string {
 	return host + ":" + root
 }
 
-// FoldedOn is folded as host's spaces are looked up in it, by root, see FoldKey: the group keys as they
-// are, as a group folds under every host.
+// FoldedOn is folded as host's spaces and groups are looked up in it, by root or GroupKey, see FoldKey:
+// each host's its own, as each host keeps its own groups.
 func FoldedOn(folded map[string]bool, host string) map[string]bool {
 	if host == "" {
 		return folded
@@ -34,8 +34,6 @@ func FoldedOn(folded map[string]bool, host string) map[string]bool {
 	for key, on := range folded {
 		if root, ok := strings.CutPrefix(key, host+":"); ok {
 			out[root] = on
-		} else if strings.HasPrefix(key, "group:") {
-			out[key] = on
 		}
 	}
 	return out

@@ -239,20 +239,27 @@ var (
 	actFoldGroup = &interact.Action[*sidebar, groupSubject]{
 		Title:   "Fold group",
 		Section: "Group",
-		Applies: func(m *sidebar, s groupSubject) bool { return !m.filtering && !m.folded[spaces.GroupKey(s.name)] },
-		Run:     func(m *sidebar, s groupSubject) tea.Cmd { m.toggleGroupFold(s.name); return nil },
+		Applies: func(m *sidebar, s groupSubject) bool {
+			return !m.filtering && !m.folded[spaces.FoldKey(s.host, spaces.GroupKey(s.name))]
+		},
+		Run: func(m *sidebar, s groupSubject) tea.Cmd { m.toggleGroupFold(s.host, s.name); return nil },
 	}
 	actUnfoldGroup = &interact.Action[*sidebar, groupSubject]{
 		Title:   "Unfold group",
 		Section: "Group",
-		Applies: func(m *sidebar, s groupSubject) bool { return !m.filtering && m.folded[spaces.GroupKey(s.name)] },
-		Run:     func(m *sidebar, s groupSubject) tea.Cmd { m.toggleGroupFold(s.name); return nil },
+		Applies: func(m *sidebar, s groupSubject) bool {
+			return !m.filtering && m.folded[spaces.FoldKey(s.host, spaces.GroupKey(s.name))]
+		},
+		Run: func(m *sidebar, s groupSubject) tea.Cmd { m.toggleGroupFold(s.host, s.name); return nil },
 	}
 	actSelectGroup = &interact.Action[*sidebar, groupSubject]{
 		Title:   "Select",
 		Section: sectionSpace,
 		Applies: func(m *sidebar, _ groupSubject) bool { return !m.selecting },
-		Run:     func(m *sidebar, s groupSubject) tea.Cmd { m.tickRow(spaces.GroupKey(s.name)); return nil },
+		Run: func(m *sidebar, s groupSubject) tea.Cmd {
+			m.tickRow(rowKey(spaces.Row{Group: &spaces.Group{Name: s.name}, ByHost: m.byHost(), Host: s.host}))
+			return nil
+		},
 	}
 	actRenameGroup = &interact.Action[*sidebar, groupSubject]{
 		Title:   "Rename group",
