@@ -389,8 +389,9 @@ func TestClientProtocols(t *testing.T) {
 		other := newPipes()
 		defer other.Close()
 		go fakeServer(t, other, Protocol-1, &exited)
-		if _, err := NewClient(other.dial, "v2").Load(false); err == nil || exited != 1 {
-			t.Errorf("Load from an older server not replaced = %v, exited %d", err, exited)
+		want := fmt.Sprintf("the server's host runs an older kspaces, old, of protocol %d, where this one speaks %d: update it there", Protocol-1, Protocol)
+		if _, err := NewClient(other.dial, "v2").Load(false); err == nil || err.Error() != want || exited != 1 {
+			t.Errorf("Load from an older server not replaced = %v, exited %d, want %q", err, exited, want)
 		}
 		newer := newPipes()
 		defer newer.Close()
@@ -552,7 +553,7 @@ func TestServerAnswersBeforeHangup(t *testing.T) {
 	if err := json.NewDecoder(conn).Decode(&got); err != nil {
 		t.Fatalf("no answer: %v", err)
 	}
-	if want := `{"protocol":1,"version":"v1","host":"white"}`; got.ID != 1 || string(got.Result) != want {
+	if want := fmt.Sprintf(`{"protocol":%d,"version":"v1","host":"white"}`, Protocol); got.ID != 1 || string(got.Result) != want {
 		t.Errorf("answer %+v, want id 1 and %s", got, want)
 	}
 }

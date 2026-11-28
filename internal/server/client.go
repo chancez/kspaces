@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -245,7 +246,9 @@ func (c *Client) connected() (*clientConn, error) {
 		return nil, ErrNewer
 	case cn.hello.Protocol < Protocol:
 		cn.close(errGone)
-		return nil, fmt.Errorf("the kspaces server speaks protocol %d, this kspaces %d", cn.hello.Protocol, Protocol)
+		// Another host's, which is not this client's to replace: what runs there is to update.
+		return nil, fmt.Errorf("%s runs an older kspaces, %s, of protocol %d, where this one speaks %d: update it there",
+			cmp.Or(cn.hello.Host, "the server's host"), cmp.Or(cn.hello.Version, "of no version"), cn.hello.Protocol, Protocol)
 	}
 	c.conn = cn
 	if len(c.subs) > 0 {

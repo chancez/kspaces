@@ -9,8 +9,9 @@ import (
 )
 
 // Protocol is the version of what is said over the socket. A client of a newer one replaces an older
-// server; a client of an older one refuses a newer server, see Client.
-const Protocol = 1
+// server; a client of an older one refuses a newer server, see Client. 2 added the spaces a host keeps,
+// with groups: new-space's root and group, and edit-spaces.
+const Protocol = 2
 
 // message is one line of the protocol: a request, with an id and a method, its response, with the id and
 // a result or an error, or a push, with a method and no id.
