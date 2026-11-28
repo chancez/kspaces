@@ -2,13 +2,16 @@ package spaces
 
 import (
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/kitty"
 )
 
@@ -128,5 +131,43 @@ func TestOpenAdopts(t *testing.T) {
 	}
 	if want := []bool{true, false, false}; !reflect.DeepEqual(got, want) {
 		t.Errorf("adopted %v, want %v", got, want)
+	}
+}
+
+// Opening a path in a repository that is no space yet adds it to this machine's spaces and opens it, from
+// a directory inside it too; one in no repository says how to make a space starting there.
+func TestOpenPathAddsRepository(t *testing.T) {
+	r := gittest.New(t)
+	r.Commit("first")
+	if err := os.MkdirAll(filepath.Join(r.Dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfgDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	UseHost(nil)
+	defer UseHost(nil)
+	dir := t.TempDir()
+	t.Setenv("PATH", dir+":/usr/bin:/bin")
+	calls := fakeKittenLs(t, dir, "[]")
+	cfg := config.Config{SessionsDir: t.TempDir()}
+	if err := OpenPath(cfg, filepath.Join(r.Dir, "sub"), OpenOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	plain := t.TempDir()
+	err := OpenPath(cfg, plain, OpenOptions{})
+	hd, _ := ThisHost().Load(false)
+	name := filepath.Base(r.Dir)
+	got := []any{hd.AdHoc, slices.ContainsFunc(calls(), func(c string) bool { return strings.Contains(c, "--add-to-session="+name) }), err.Error()}
+	want := []any{[]AdHocSpace{{Root: r.Dir}}, true,
+		plain + ": in no space, and " + plain + " is not in a git repository: kspaces new-space NAME --dir " + plain + " makes a space starting there"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

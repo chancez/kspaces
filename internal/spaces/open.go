@@ -209,6 +209,7 @@ func OpenFromOverlay(cfg config.Config, wt Worktree, opts OpenOptions) error {
 // FindWorktree is the worktree at path and its space, from any of the configured spaces, its file read as
 // cfg's, see ReadSpace.
 func FindWorktree(cfg config.Config, path string) (Space, Worktree, error) {
+	asked := path
 	// git reports worktree paths with symlinks resolved, for example /private/tmp for /tmp on macOS.
 	path, err := filepath.EvalSymlinks(path)
 	if err != nil {
@@ -217,21 +218,44 @@ func FindWorktree(cfg config.Config, path string) (Space, Worktree, error) {
 	if path, err = filepath.Abs(path); err != nil {
 		return Space{}, Worktree{}, err
 	}
+	// The deepest worktree holding path, so a directory in one finds it, and a linked worktree inside its
+	// main one is its own.
+	var found Space
+	var best Worktree
 	for _, root := range cfg.Spaces {
 		s := LoadSpace(root)
 		for _, wt := range s.Worktrees {
-			if wt.Path == path {
-				s.readConfig(cfg)
-				return s, wt, nil
+			if (wt.Path == path || strings.HasPrefix(path, strings.TrimSuffix(wt.Path, "/")+"/")) && len(wt.Path) > len(best.Path) {
+				found, best = s, wt
 			}
 		}
 	}
-	return Space{}, Worktree{}, fmt.Errorf("%s is not a worktree of any configured space", path)
+	if best.Path == "" {
+		return Space{}, Worktree{}, fmt.Errorf("%s: %w", asked, ErrNoSpace)
+	}
+	found.readConfig(cfg)
+	return found, best, nil
 }
 
-// OpenPath switches to the session of the worktree at path, creating it if needed, as opts says.
+// ErrNoSpace is a path in no worktree of any space.
+var ErrNoSpace = errors.New("in no space")
+
+// OpenPath switches to the session of the worktree at path, creating it if needed, as opts says. A path in
+// a repository that is no space yet adds it to this machine's spaces first, see AdHocSpace; one in no
+// repository says how to make an ad hoc space starting there.
 func OpenPath(cfg config.Config, path string, opts OpenOptions) error {
 	_, wt, err := FindWorktree(cfg, path)
+	if errors.Is(err, ErrNoSpace) {
+		root, rerr := NewSpaceRoot(cfg.Spaces, path)
+		if rerr != nil {
+			return fmt.Errorf("%w, and %w: kspaces new-space NAME --dir %s makes a space starting there", err, rerr, path)
+		}
+		if err := ThisHost().NewSpace(AdHocSpace{Root: root}); err != nil {
+			return err
+		}
+		cfg.Spaces = append(cfg.Spaces, root)
+		_, wt, err = FindWorktree(cfg, path)
+	}
 	if err != nil {
 		return err
 	}
