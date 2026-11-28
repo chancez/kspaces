@@ -110,7 +110,7 @@ func (o Order) arrange(others, spaces []Space) ([]Space, []Space) {
 		sortBy(o, linked, func(wt Worktree) string { return wt.Session }, func(wt Worktree) []string { return []string{wt.Session} })
 		s.Worktrees = wts
 	}
-	sortBy(o, spaces, func(s Space) string { return s.Root }, spaceSessions)
+	sortBy(o, spaces, func(s Space) string { return s.Key() }, spaceSessions)
 	return others, spaces
 }
 

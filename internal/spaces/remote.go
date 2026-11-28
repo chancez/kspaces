@@ -180,8 +180,10 @@ func (r *remotes) load(name string, h *remote) {
 // not load, if it could not.
 type RemoteView struct {
 	Spaces []Space
-	// AdHoc are its ad hoc spaces, see AdHocSpace.
-	AdHoc []AdHocSpace
+	// AdHoc are the spaces it keeps, see AdHocSpace, which Spaces lists among its own, and Groups the order
+	// of its groups.
+	AdHoc  []AdHocSpace
+	Groups []string
 	// Loaded is whether it has loaded at all, so its spaces are what it has.
 	Loaded bool
 	Err    string
@@ -201,6 +203,13 @@ func RemoteViewsOf(hosts map[string]RemoteHost) (map[string]RemoteView, map[stri
 			for _, s := range hd.Spaces {
 				v.Spaces = append(v.Spaces, remoteSpace(name, hd, s))
 			}
+			groupOf := func(string) string { return "" }
+			var groups []string
+			if hd.Config != nil {
+				groupOf = func(space string) string { return hd.Config.Space[space].Group }
+				groups = hd.Config.Groups
+			}
+			v.Spaces, v.Groups = arrangeSpaces(v.Spaces, hd.AdHoc, name, groupOf), groupOrder(hd.Groups, groups)
 			for path, st := range hd.Git {
 				git[GitKey(Worktree{Host: name, Path: path})] = st
 			}

@@ -178,14 +178,18 @@ are its own, as a worktree's are. `default` is one too.
 
 An **ad hoc space** is one made as it is needed, with a name and a directory to start in, and no repository
 or config behind it: `scratch`, `incident-123`. Its host's kspaces server keeps it, so every machine
-sees it, and it is listed as a topic space is, under its host, its tab starting in its directory. The
+sees it, and it is listed among its host's spaces, its tab starting in its directory. The
 provider's sessions in it are filed in its space of the same name, so a topic space the provider already
 has is one under another name. **New space**, `a`, makes one on the host under the cursor, as does the
 plus at the right end of the SPACES title on this machine: a form asks for a name and, optionally, the
 directory its windows start in, the host's home directory by default, then opens it. A space is not tied
 to a directory: its tabs and panes can be anywhere. `kspaces new-space [HOST:]NAME [--dir DIR]` makes one
 from a shell and switches to it; without a NAME, or with `HOST:` alone, it opens the form. `D` on one confirms removing it, which ends the sessions in it, on its host for
-another host's, and has the provider remove its space. Ad hoc spaces are in no group.
+another host's, and has the provider remove its space.
+
+A host keeps the order of its spaces and their groups, ad hoc and configured alike: first the configured
+spaces it holds no place for, in the config's order and groups, then the rest in the order it keeps, each
+in its group there. A repository the host keeps is a space as a configured one is, to every command.
 
 Without a provider, or one that does not list, there are no running worktrees and no topic spaces, and
 nothing says so. A list that fails leaves the last one that did not showing, so a provider restarting

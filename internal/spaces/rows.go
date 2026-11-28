@@ -106,7 +106,8 @@ func BuildRows(others, spaces []Space, folded, hidden map[string]bool, order Ord
 			if len(rows) > 0 && (j > 0 || g.Name == "") {
 				rows = append(rows, Row{})
 			}
-			r := Row{Space: s, Main: true, Folded: folded[s.Root] && s.HasLinked()}
+			// An ad hoc space, with no root, is a space of its one session, as the sessions in no space are.
+			r := Row{Space: s, Main: true, Folded: folded[s.Root] && s.HasLinked(), Other: s.Root == ""}
 			if len(s.Worktrees) > 0 {
 				r.Worktree = &s.Worktrees[0]
 			}

@@ -44,8 +44,9 @@ type Shared struct {
 	Provider *ProviderState `json:"provider,omitempty"`
 	// What is known of the other hosts the config names, by name.
 	Remotes map[string]RemoteHost `json:"remotes,omitempty"`
-	// This host's ad hoc spaces, from the host data.
-	AdHoc []AdHocSpace `json:"ad_hoc,omitempty"`
+	// The spaces this host keeps and its groups, in order, from the host data, see AdHocSpace.
+	AdHoc  []AdHocSpace `json:"ad_hoc,omitempty"`
+	Groups []string     `json:"groups,omitempty"`
 }
 
 // sharedSpace is a Space with its errors as text.
@@ -81,7 +82,7 @@ func loadShared(h Host, pushed *HostData) Shared {
 			return Shared{Err: err.Error()}
 		}
 	}
-	sh := Shared{Config: hd.Config, Err: hd.Err, Spaces: hd.Spaces, Pending: hd.Pending, Git: hd.Git, AdHoc: hd.AdHoc}
+	sh := Shared{Config: hd.Config, Err: hd.Err, Spaces: hd.Spaces, Pending: hd.Pending, Git: hd.Git, AdHoc: hd.AdHoc, Groups: hd.Groups}
 	if cfg := sh.Config; cfg != nil {
 		sh.Saved = savedSessions(cfg.SessionsDir)
 		sh.Suspended = suspendedSessions(cfg.SessionsDir)
@@ -126,12 +127,8 @@ func (sh Shared) View(self int) Snapshot {
 		}
 	}
 	st := kitty.StateOf(sh.Windows, self)
+	spaces = arrangeSpaces(spaces, sh.AdHoc, "", func(name string) string { return sh.Config.Space[name].Group })
 	topics := topicSpaces(sh.Provider, spaces)
-	for _, a := range sh.AdHoc {
-		if !slices.Contains(topics, a.Name) {
-			topics = append(topics, a.Name)
-		}
-	}
 	saved := make(map[string]bool, len(sh.Saved))
 	for _, name := range sh.Saved {
 		saved[name] = true
@@ -144,9 +141,8 @@ func (sh Shared) View(self int) Snapshot {
 	// git is asked about in targets, is only what git lists.
 	kept := state.Load().Sidebar
 	snap := Snapshot{Config: sh.Config, Spaces: spaces, Others: placeSessions(spaces, local(sh.Config, st.Sessions), slices.DeleteFunc(slices.Clone(sh.Saved), func(name string) bool { return isCopy(sh.Config, name) }), topics), Folded: toSet(kept.Folded), Hidden: toSet(kept.Hidden), Saved: saved, Suspended: suspended, Keeping: sh.Keeping, Kitty: st}
-	withAdHocDirs(snap.Others, sh.AdHoc)
 	snap.AdHoc = sh.AdHoc
-	snap.Order = Order{Mode: sortMode(kept.Sort), Worktrees: worktreeOrder(kept.Order), Groups: sh.Config.Groups, Focused: st.Focused, Statuses: st.Statuses}
+	snap.Order = Order{Mode: sortMode(kept.Sort), Worktrees: worktreeOrder(kept.Order), Groups: groupOrder(sh.Groups, sh.Config.Groups), Focused: st.Focused, Statuses: st.Statuses}
 	if sh.KittyErr != "" {
 		snap.Err = errors.New(sh.KittyErr)
 	}

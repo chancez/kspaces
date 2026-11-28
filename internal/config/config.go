@@ -55,6 +55,9 @@ type Config struct {
 	// Roots of the repositories shown as spaces, in the order they are listed. The file can list each as
 	// a path or as an inline table with a path, see spaceEntries, which Parse reads.
 	Spaces []string `toml:"-"`
+	// Kept are the roots in Spaces that come from this machine's kspaces server rather than a file, see
+	// KeptRoots: repositories added to its spaces.
+	Kept []string `toml:"-"`
 	// The kitty action every window kspaces opens for a session goes through, such as a worktree's first
 	// tab, with kspaces' own options appended: --type, --cwd, --add-to-session and the like, then any
 	// command. A kitten that passes them on to launch can stand in for it.
@@ -315,8 +318,21 @@ func Load() (Config, error) {
 	if files.missing != nil && len(files.paths) == 1 {
 		return Config{}, fmt.Errorf("reading the config: %w", files.missing)
 	}
-	return parse(files.paths, files.texts)
+	cfg, err := parse(files.paths, files.texts)
+	if err == nil && KeptRoots != nil {
+		for _, root := range KeptRoots() {
+			if !slices.Contains(cfg.Spaces, root) {
+				cfg.Spaces, cfg.Kept = append(cfg.Spaces, root), append(cfg.Kept, root)
+			}
+		}
+	}
+	return cfg, err
 }
+
+// KeptRoots, when set, are the repositories this machine's kspaces server keeps as spaces, which Load adds
+// to those the files list, after them: so a space added to the server is one as a configured space is,
+// to every command. The spaces package sets it.
+var KeptRoots func() []string
 
 // Parse reads the config, filling in defaults and expanding a leading ~/ in paths. A key it does not
 // know is an error, so a typo is not silently ignored.

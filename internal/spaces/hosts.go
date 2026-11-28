@@ -13,6 +13,9 @@ type HostView struct {
 	Others   []Space
 	Spaces   []Space
 	Detached map[string]Detached
+	// Groups is the order of another host's groups, see RemoteView; nil for this machine, whose the
+	// snapshot's Order has.
+	Groups []string
 	// Err is why another host's server could not load, see RemoteView.
 	Err string
 }
@@ -26,29 +29,21 @@ func HostViews(others, spaces []Space, sessions []ProviderSession, detached map[
 	views := []HostView{{Others: others, Spaces: spaces, Detached: detachedOn(detached, "")}}
 	for _, host := range slices.Sorted(maps.Keys(remotes)) {
 		rv := remotes[host]
-		v := HostView{Host: host, Spaces: rv.Spaces, Detached: detachedOn(detached, host), Err: rv.Err}
+		v := HostView{Host: host, Spaces: rv.Spaces, Detached: detachedOn(detached, host), Groups: rv.Groups, Err: rv.Err}
 		listed := map[string]bool{}
 		for _, s := range rv.Spaces {
 			listed[s.Name] = true
 		}
-		// Its ad hoc spaces, and the provider's spaces of its sessions that are none of its spaces, as its
-		// own: each opens as a copy of its one kitty session, in its directory there or its home.
-		dirs := map[string]string{}
-		for _, a := range rv.AdHoc {
-			dirs[a.Name] = a.Dir
-		}
+		// The provider's spaces of its sessions that are none of its spaces, as its own: each opens as a copy
+		// of its one kitty session, in its home there. Its ad hoc spaces are among its spaces.
+		topics := map[string]bool{}
 		for _, s := range sessions {
-			if s.Host == host && !listed[s.SpaceName()] {
-				if _, ok := dirs[s.SpaceName()]; !ok {
-					dirs[s.SpaceName()] = ""
-				}
+			if s.Host == host && !listed[s.SpaceName()] && s.SpaceName() != defaultSpace {
+				topics[s.SpaceName()] = true
 			}
 		}
-		for _, name := range slices.Sorted(maps.Keys(dirs)) {
-			if name == defaultSpace {
-				continue
-			}
-			v.Others = append(v.Others, Space{Name: name, Worktrees: []Worktree{{Session: CopyName(host, name), Host: host, Path: dirs[name]}}})
+		for _, name := range slices.Sorted(maps.Keys(topics)) {
+			v.Others = append(v.Others, Space{Name: name, Worktrees: []Worktree{{Session: CopyName(host, name), Host: host}}})
 		}
 		views = append(views, v)
 	}

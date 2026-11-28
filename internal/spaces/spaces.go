@@ -3,6 +3,7 @@
 package spaces
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -47,6 +48,10 @@ type Space struct {
 	Untrusted bool
 	ConfigErr error
 }
+
+// Key names s among the spaces: its root, or for an ad hoc space, which has none, its name, as
+// AdHocSpace.Key does.
+func (s Space) Key() string { return cmp.Or(s.Root, s.Name) }
 
 // HasLinked reports whether the space has rows under its own: linked worktrees, or missing ones.
 func (s Space) HasLinked() bool {

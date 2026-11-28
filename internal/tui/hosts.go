@@ -23,7 +23,7 @@ func (m *sidebar) byHost() bool {
 func (m *sidebar) hostRows() []spaces.Row {
 	var out []spaces.Row
 	for _, v := range spaces.HostViews(m.others, m.listed(), m.sessions, m.detached, m.remotes) {
-		rows := m.listRows(v.Host, v.Others, v.Spaces, v.Detached)
+		rows := m.listRows(v.Host, v.Others, v.Spaces, v.Detached, v.Groups)
 		if len(rows) == 0 && m.narrowed() {
 			continue
 		}

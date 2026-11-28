@@ -304,6 +304,7 @@ func TestByHostOpensAdHoc(t *testing.T) {
 	snap := remoteFixture()
 	rv := snap.Remotes["white"]
 	rv.AdHoc = []spaces.AdHocSpace{{Name: "scratch", Dir: "/srv/scratch"}}
+	rv.Spaces = append(rv.Spaces, spaces.Space{Name: "scratch", Worktrees: []spaces.Worktree{{Session: "white:scratch", Host: "white", Path: "/srv/scratch"}}})
 	snap.Remotes["white"] = rv
 	e.m.Update(snap)
 	e.m.Update(tea.FocusMsg{})

@@ -62,38 +62,49 @@ func TestAdHocSpaces(t *testing.T) {
 	}
 }
 
-// This machine's ad hoc spaces are its sessions in no space, each starting in its directory, open or not.
-func TestAdHocOthers(t *testing.T) {
+// This machine's spaces are listed in the order and the groups it keeps: the configured spaces it holds
+// no place for first, in the config's order and groups, then each it keeps, an ad hoc space as a space of
+// its one session starting in its directory, a configured space where its place is, in its group there.
+func TestKeptSpacesListed(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	sh := Shared{Config: &config.Config{}, AdHoc: []AdHocSpace{{Name: "scratch", Dir: "/tmp/scratch"}, {Name: "notes"}}}
-	got := sh.View(0).Others
-	want := []Space{
-		{Name: "notes", Worktrees: []Worktree{{Session: "notes"}}},
-		{Name: "scratch", Worktrees: []Worktree{{Session: "scratch", Path: "/tmp/scratch"}}},
+	cfg := &config.Config{Space: map[string]config.SpaceSettings{"docs": {Group: "work"}, "gr": {Group: "work"}}, Groups: []string{"work"}}
+	sh := Shared{Config: cfg,
+		Spaces: []sharedSpace{{Name: "gr", Root: "/src/gr"}, {Name: "docs", Root: "/src/docs"}},
+		AdHoc:  []AdHocSpace{{Name: "scratch", Dir: "/tmp/scratch", Group: "home"}, {Root: "/src/gr", Config: true}, {Name: "notes"}},
+		Groups: []string{"home"},
 	}
+	snap := sh.View(0)
+	got := []any{snap.Spaces, snap.Others, snap.Order.Groups}
+	want := []any{[]Space{
+		{Name: "docs", Root: "/src/docs", Group: "work"},
+		{Name: "scratch", Group: "home", Worktrees: []Worktree{{Session: "scratch", Path: "/tmp/scratch"}}},
+		{Name: "gr", Root: "/src/gr"},
+		{Name: "notes", Worktrees: []Worktree{{Session: "notes"}}},
+	}, []Space(nil), []string{"home", "work"}}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("others %+v, want %+v", got, want)
+		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }
 
-// Another host's ad hoc spaces are its own sessions in no space, each a copy of its one kitty session, in
-// its directory there; the provider's space of the host's sessions that is no space of its is one too, in
-// its home directory, and its default is not listed.
+// Another host's spaces are arranged as this machine's, its ad hoc spaces among them, each a copy of its
+// one kitty session in its directory there; the provider's space of the host's sessions that is no space
+// of its is one of its sessions in no space, in its home directory, and its default is not listed.
 func TestHostViewsAdHoc(t *testing.T) {
 	sessions := []ProviderSession{
 		{ID: "w:a", Space: "media", Host: "white"},
 		{ID: "w:b", Space: "scratch", Host: "white"},
 		{ID: "w:c", Host: "white"},
 	}
-	remotes := map[string]RemoteView{"white": {Loaded: true, AdHoc: []AdHocSpace{{Name: "scratch", Dir: "/srv/scratch"}, {Name: "empty"}}}}
-	got := HostViews(nil, nil, sessions, nil, remotes)[1].Others
-	want := []Space{
+	hd := HostData{Config: &config.Config{}, AdHoc: []AdHocSpace{{Name: "scratch", Dir: "/srv/scratch", Group: "lab"}, {Name: "empty"}}, Groups: []string{"lab"}}
+	remotes, _ := RemoteViewsOf(map[string]RemoteHost{"white": {Data: &hd}})
+	v := HostViews(nil, nil, sessions, nil, remotes)[1]
+	got := []any{v.Spaces, v.Others, v.Groups}
+	want := []any{[]Space{
+		{Name: "scratch", Group: "lab", Worktrees: []Worktree{{Session: "white:scratch", Host: "white", Path: "/srv/scratch"}}},
 		{Name: "empty", Worktrees: []Worktree{{Session: "white:empty", Host: "white"}}},
-		{Name: "media", Worktrees: []Worktree{{Session: "white:media", Host: "white"}}},
-		{Name: "scratch", Worktrees: []Worktree{{Session: "white:scratch", Host: "white", Path: "/srv/scratch"}}},
-	}
+	}, []Space{{Name: "media", Worktrees: []Worktree{{Session: "white:media", Host: "white"}}}}, []string{"lab"}}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("white's others\n%+v\nwant\n%+v", got, want)
+		t.Errorf("white\n%+v\nwant\n%+v", got, want)
 	}
 }
 
@@ -160,4 +171,32 @@ func TestRemoveAdHocSpace(t *testing.T) {
 			t.Errorf("closed %q, want %q", closed, want)
 		}
 	})
+}
+
+// A repository this machine's server keeps is a space as a configured one is, to every command: the
+// config lists it after the files' own, once, and says it is kept.
+func TestKeptRootsInConfig(t *testing.T) {
+	cfgDir, stateDir := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("XDG_STATE_HOME", stateDir)
+	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte("spaces = [\"/src/gr\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := NewLocalHost("", filepath.Join(stateDir, "kspaces"))
+	for _, a := range []AdHocSpace{{Root: "/src/kitty"}, {Root: "/src/gr", Config: true}, {Name: "scratch"}} {
+		if err := h.adHoc.add(a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []any{cfg.Spaces, cfg.Kept}
+	if want := []any{[]string{"/src/gr", "/src/kitty"}, []string{"/src/kitty"}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
 }

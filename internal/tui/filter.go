@@ -213,7 +213,7 @@ func (m *sidebar) rebuildRows(at cursorPos) {
 	} else {
 		// This machine's, with its own detached sessions: a host the config does not name has no server to
 		// say what its sessions are of.
-		m.rows = m.listRows("", m.others, m.listed(), spaces.DetachedOn(m.detached, ""))
+		m.rows = m.listRows("", m.others, m.listed(), spaces.DetachedOn(m.detached, ""), nil)
 	}
 	m.pruneTicks()
 	if entry >= 0 {
@@ -253,12 +253,16 @@ func (m *sidebar) rebuildRows(at cursorPos) {
 // listRows are the rows of others and spaces, all of them or the filters', with the detached sessions of
 // detached after their spaces' rows, those of the spaces in open under their head, while no filter
 // narrows the rows.
-func (m *sidebar) listRows(host string, others, list []spaces.Space, detached map[string]spaces.Detached) []spaces.Row {
+func (m *sidebar) listRows(host string, others, list []spaces.Space, detached map[string]spaces.Detached, groups []string) []spaces.Row {
+	order := m.rowOrder()
+	if host != "" {
+		order.Groups = groups
+	}
 	var rows []spaces.Row
 	if m.filtering {
-		rows = filterRows(spaces.BuildRows(others, list, nil, m.hidden, m.rowOrder()), m.filter.Value())
+		rows = filterRows(spaces.BuildRows(others, list, nil, m.hidden, order), m.filter.Value())
 	} else {
-		rows = spaces.BuildRows(others, list, spaces.FoldedOn(m.folded, host), m.hidden, m.rowOrder())
+		rows = spaces.BuildRows(others, list, spaces.FoldedOn(m.folded, host), m.hidden, order)
 	}
 	if m.attending {
 		rows = spaces.AttentionRows(rows, m.kitty.Statuses)
