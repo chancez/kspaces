@@ -200,8 +200,9 @@ func TestFoldGroupClick(t *testing.T) {
 	}
 
 	e.click(fmt.Sprintf(entryZone, work), tea.MouseRight)
-	want := []string{menuRule("Group"), menuItem("Fold group", "space"), menuRule("Space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")}
-	if got := e.screen()[y+1 : y+8]; !reflect.DeepEqual(got, want) {
+	want := []string{menuRule("Group"), menuItem("Fold group", "space"), " Rename group", menuRule("Space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"),
+		menuRule("Groups"), " New group", menuRule("")}
+	if got := e.screen()[y+1 : y+11]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, want)
 	}
 	e.click(fmt.Sprintf(menuZone, 0), tea.MouseLeft)
@@ -220,12 +221,12 @@ func TestGroupsMenu(t *testing.T) {
 			menuRule("Sort"), "\uf00c Manual", "  Activity", "  Status",
 			menuRule("Filter"), "  Only what is not idle", "  Only open sessions", "  Hide suspended sessions",
 			menuRule("Rows"), "  Select",
-			menuRule("Groups"), mark(work) + " work", mark(personal) + " personal",
+			menuRule("Groups"), mark(work) + " work", mark(personal) + " personal", "  New group",
 			menuRule(""),
 		}
 	}
 	e.click(sortZone, tea.MouseRight)
-	if got := e.screen()[1:15]; !reflect.DeepEqual(got, menu(true, true)) {
+	if got := e.screen()[1:16]; !reflect.DeepEqual(got, menu(true, true)) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, menu(true, true))
 	}
 	type state struct {
@@ -246,7 +247,7 @@ func TestGroupsMenu(t *testing.T) {
 		t.Errorf("work hidden, menu open %v:\n%#v\nwant\n%#v", e.m.menu != nil, got, hidden)
 	}
 	e.click(sortZone, tea.MouseRight)
-	if got := e.screen()[1:15]; !reflect.DeepEqual(got, menu(false, true)) {
+	if got := e.screen()[1:16]; !reflect.DeepEqual(got, menu(false, true)) {
 		t.Errorf("menu with work hidden:\n%q\nwant\n%q", got, menu(false, true))
 	}
 	e.press("esc")
@@ -335,7 +336,8 @@ const groupsConfig = "# Mine.\nspaces = [\n  { path = \"/src/gr\", group = \"wor
 	"  { path = \"/src/kitty\", group = \"personal\" },\n  { path = \"/src/docs\", group = \"work\" },\n  \"/src/broken\",\n]\n"
 
 // Dragging a space onto another group's space puts it in that group, where that space is, on this
-// machine's server, the config left as it is; onto a session in no space, first in no group.
+// machine's server, the config left as it is; onto a session in no space, first in no group. A group left
+// empty stays, until it is removed.
 func TestDragAcrossGroups(t *testing.T) {
 	e := newGroupsEnv(t)
 	cfg := newConfig(t, groupsConfig)
@@ -347,14 +349,14 @@ func TestDragAcrossGroups(t *testing.T) {
 	now := func() state { return state{e.spacesScreen(), cfg(), keptOrder(t)} }
 	e.pressOn("kitty", headerRows+e.row("docs"))
 	e.letGo(headerRows + e.row("docs"))
-	want := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupKitty, "", groupDocs),
+	want := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupKitty, "", groupDocs, "", homeHeader),
 		groupsConfig, []string{"/src/broken", "work:/src/gr", "work:/src/kitty", "work:/src/docs"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("kitty onto docs:\n%#v\nwant\n%#v", got, want)
 	}
 	e.pressOn("docs", headerRows+e.row("default"))
 	e.letGo(headerRows + e.row("default"))
-	want = state{[]string{spacesTitle, "", "  " + termIcon + "default", "", groupDocs, "", groupBroken, "", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupKitty},
+	want = state{[]string{spacesTitle, "", "  " + termIcon + "default", "", groupDocs, "", groupBroken, "", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupKitty, "", homeHeader},
 		groupsConfig, []string{"/src/docs", "/src/broken", "work:/src/gr", "work:/src/kitty"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("docs onto default:\n%#v\nwant\n%#v", got, want)
@@ -362,7 +364,7 @@ func TestDragAcrossGroups(t *testing.T) {
 	// docs onto work's header: first in work.
 	e.pressOn("docs", headerRows+e.headerRow("work"))
 	e.letGo(headerRows + e.headerRow("work"))
-	want = state{groupsScreen("", workHeader, groupDocs, "", groupGr[0], groupGr[1], groupGr[2], "", groupKitty),
+	want = state{groupsScreen("", workHeader, groupDocs, "", groupGr[0], groupGr[1], groupGr[2], "", groupKitty, "", homeHeader),
 		groupsConfig, []string{"/src/broken", "work:/src/docs", "work:/src/gr", "work:/src/kitty"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("docs onto work's header:\n%#v\nwant\n%#v", got, want)

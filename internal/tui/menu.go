@@ -6,6 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/tui/interact"
 	"github.com/chancez/kspaces/internal/tui/look"
@@ -300,6 +302,29 @@ func (m *sidebar) openPicker() tea.Cmd {
 			return failedMsg{err}
 		}
 		return nil
+	}
+}
+
+// ask opens the form open opens, in a popup as newWorktree's; the next poll shows what it did.
+func (m *sidebar) ask(open func(cfg config.Config, st kitty.State) error) tea.Cmd {
+	m.remote = false
+	cfg, st := m.cfg, m.kitty
+	return func() tea.Msg {
+		if err := open(cfg, st); err != nil {
+			return failedMsg{err}
+		}
+		return nil
+	}
+}
+
+// editCmd has host's server do e, see spaces.EditOn, and polls, so the rows show it.
+func (m *sidebar) editCmd(host string, e spaces.SpaceEdit) tea.Cmd {
+	cfg, self, p := m.cfg, m.self, m.poller
+	return func() tea.Msg {
+		if err := spaces.EditOn(cfg, host, e); err != nil {
+			return failedMsg{err}
+		}
+		return p.Poll().View(self)
 	}
 }
 

@@ -111,9 +111,11 @@ sessions` and `Hide suspended sessions`, each ticked while its filter is on, whi
 
 ## Groups
 
-With spaces in [groups](kitty.md#spaces-and-sessions), set in kspaces.toml, the spaces in no group come
-first, under no header, after the sessions in no space; then each group, in `groups`' order, those it
-does not list after by name. A group has a header row above its spaces, drawn as a divider rather than a
+A host keeps its groups, as it keeps its spaces' order, see [Order](#order); a configured space's group in
+kspaces.toml, see [groups](kitty.md#spaces-and-sessions), is where it starts, until it is moved. The spaces
+in no group come first, under no header, after the sessions in no space; then each group, in the host's
+order, kspaces.toml's `groups` after it, those neither lists after by name, and a group the host keeps
+with no space in it yet shows with only its header. A group has a header row above its spaces, drawn as a divider rather than a
 row: a rule in the column of the spaces' fold triangles, the group's name in capitals, its fold icon,
 and the rule on to the right edge, all muted, as a quieter SPACES. The icon is an open folder while the
 group's spaces show and a closed one when it is folded, a minus and a plus in Unicode and ASCII, where
@@ -123,7 +125,12 @@ icon. While filtering, which ignores folds, there is no icon. Within a group the
 
 Clicking anywhere on a header, its rule, its name or its icon, or `space` on it, folds the group's spaces
 into it, as a
-space folds its worktrees; its menu has **Fold group** and **Unfold group**. Folded groups are kept with
+space folds its worktrees; its menu has **Fold group** and **Unfold group**, **Rename group**, which asks
+for the new name in a form and takes the group's spaces along, and, for a group with no space in it,
+**Remove group**. **New group**, in a group's header's menu, a host's and the list's, asks for a name and
+makes the group on that host, with no spaces until some are dragged into it. `kspaces group new [NAME]`,
+`rename GROUP [NEW]` and `remove GROUP`, with `--host` for another host's, do the same from a shell,
+without a name in a form. Folded groups are kept with
 the folded spaces, in `$XDG_STATE_HOME/kspaces/state.json`, as `group:NAME`, which no space's root is. A
 folded group's header stands for its spaces' sessions, as a folded space does for its worktrees: it is
 marked as the sidebar's own session's row while that session is in it, and the attention filter shows it

@@ -3,6 +3,8 @@ package tui
 import (
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/status"
 	"github.com/chancez/kspaces/internal/tui/interact"
@@ -22,10 +24,18 @@ type entrySubject struct {
 }
 
 // groupSubject is a group's header in the spaces list, by the group's name.
-type groupSubject struct{ name, host string }
+type groupSubject struct {
+	name, host string
+	// empty is a group with no space in it.
+	empty bool
+}
 
 // hostSubject is a host's row on the hosts tab, by the host, empty for this machine.
 type hostSubject struct{ host string }
+
+// newGroupSubject is where a group can be made, on host: a group's header, a host's row, or the spaces
+// list's menu, this machine's.
+type newGroupSubject struct{ host string }
 
 // groupFilterSubject is a group in the spaces list's menu, which shows or hides it.
 type groupFilterSubject struct{ name string }
@@ -247,6 +257,21 @@ var (
 		Section: sectionSpace,
 		Applies: func(m *sidebar, _ groupSubject) bool { return !m.selecting },
 		Run:     func(m *sidebar, s groupSubject) tea.Cmd { m.tickRow(spaces.GroupKey(s.name)); return nil },
+	}
+	actRenameGroup = &interact.Action[*sidebar, groupSubject]{
+		Title:   "Rename group",
+		Section: "Group",
+		Run: func(m *sidebar, s groupSubject) tea.Cmd {
+			return m.ask(func(cfg config.Config, st kitty.State) error { return spaces.AskRenameGroup(cfg, st, s.host, s.name) })
+		},
+	}
+	actRemoveGroup = &interact.Action[*sidebar, groupSubject]{
+		Title:   "Remove group",
+		Section: "Group",
+		Applies: func(_ *sidebar, s groupSubject) bool { return s.empty },
+		Run: func(m *sidebar, s groupSubject) tea.Cmd {
+			return m.editCmd(s.host, spaces.SpaceEdit{Op: spaces.EditRemoveGroup, Group: s.name})
+		},
 	}
 )
 
@@ -510,6 +535,15 @@ var actSelectList = &interact.Action[*sidebar, sortSubject]{
 	Section: "Rows",
 	Applies: func(m *sidebar, _ sortSubject) bool { return !m.selecting },
 	Run:     func(m *sidebar, _ sortSubject) tea.Cmd { m.startSelect(); return nil },
+}
+
+// actNewGroup opens the form that makes a group on the host.
+var actNewGroup = &interact.Action[*sidebar, newGroupSubject]{
+	Title:   "New group",
+	Section: "Groups",
+	Run: func(m *sidebar, s newGroupSubject) tea.Cmd {
+		return m.ask(func(cfg config.Config, st kitty.State) error { return spaces.AskNewGroup(cfg, st, s.host) })
+	},
 }
 
 // actShowGroup shows or hides a group, in the spaces list's menu, which marks it while it is shown.
@@ -1186,6 +1220,7 @@ var (
 	entryKind       *interact.Kind[*sidebar, entrySubject]
 	groupKind       *interact.Kind[*sidebar, groupSubject]
 	groupShowKind   *interact.Kind[*sidebar, groupFilterSubject]
+	newGroupKind    *interact.Kind[*sidebar, newGroupSubject]
 	statusKind      *interact.Kind[*sidebar, statusSubject]
 	paneKind        *interact.Kind[*sidebar, paneSubject]
 	selectKind      *interact.Kind[*sidebar, selectSubject]
@@ -1218,6 +1253,7 @@ var (
 	groupHeaders       *interact.Place[*sidebar, groupSubject]
 	hostHeaders        *interact.Place[*sidebar, hostSubject]
 	theGroups          *interact.Place[*sidebar, groupFilterSubject]
+	theNewGroup        *interact.Place[*sidebar, newGroupSubject]
 	statusList         *interact.Place[*sidebar, statusSubject]
 	thePane            *interact.Place[*sidebar, paneSubject]
 	theMenu            *interact.Place[*sidebar, menuSubject]
@@ -1257,6 +1293,8 @@ func init() {
 	// Every row and the sidebar carry the list's own, so a row's menu offers them, even a row that has
 	// nothing else, and their keys work wherever the cursor is.
 	spacesKind = interact.NewKind(func(spacesSubject) string { return "Spaces" }, actNewSpace, actAddSpace)
+	newGroupKind = interact.NewKind(func(newGroupSubject) string { return "Groups" }, actNewGroup)
+	theNewGroup = interact.List(newGroupKind)
 	spacesKind.Bind(actNewSpace, "a", "new space", "a")
 	spacesKind.Bind(actAddSpace, "A", "add a repository", "A")
 
@@ -1288,10 +1326,11 @@ func init() {
 	spacesList = interact.List(entryKind)
 	spacesList.Bind(actOpenWorktree, "enter/l", "open", "enter", "l")
 
-	groupKind = interact.NewKind(func(s groupSubject) string { return s.name }, actFoldGroup, actUnfoldGroup, actSelectGroup)
+	groupKind = interact.NewKind(func(s groupSubject) string { return s.name }, actFoldGroup, actUnfoldGroup, actSelectGroup, actRenameGroup, actRemoveGroup)
 	groupKind.Bind(actFoldGroup, "space", "fold or unfold the group", "space")
 	groupKind.Bind(actUnfoldGroup, "", "", "space")
 	interact.Via(groupKind, func(s groupSubject) (spacesSubject, bool) { return spacesSubject{group: s.name, host: s.host}, true }, spacesKind)
+	interact.Via(groupKind, func(s groupSubject) (newGroupSubject, bool) { return newGroupSubject{host: s.host}, true }, newGroupKind)
 	groupHeaders = interact.List(groupKind)
 
 	hostKind := interact.NewKind(func(s hostSubject) string { return hostName(s.host) }, actOpenHostShell, actFoldHost, actUnfoldHost)
@@ -1299,6 +1338,7 @@ func init() {
 	hostKind.Bind(actUnfoldHost, "", "", "space")
 	hostKind.Bind(actOpenHostShell, "o", "open a shell on the host", "o")
 	interact.Via(hostKind, func(s hostSubject) (spacesSubject, bool) { return spacesSubject{host: s.host}, true }, spacesKind)
+	interact.Via(hostKind, func(s hostSubject) (newGroupSubject, bool) { return newGroupSubject{host: s.host}, true }, newGroupKind)
 	hostHeaders = interact.List(hostKind)
 	hostHeaders.Bind(actFoldHost, "enter/l", "fold or unfold", "enter", "l")
 	hostHeaders.Bind(actUnfoldHost, "", "", "enter", "l")
@@ -1618,7 +1658,7 @@ func (m *sidebar) entryTarget(i int) (interact.Target[*sidebar], bool) {
 	case i >= 0 && i < len(m.rows) && m.rows[i].HostHeader:
 		return hostHeaders.Target(hostSubject{host: m.rows[i].Host}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].Group != nil:
-		return groupHeaders.Target(groupSubject{name: m.rows[i].Group.Name, host: m.rows[i].Host}), true
+		return groupHeaders.Target(groupSubject{name: m.rows[i].Group.Name, host: m.rows[i].Host, empty: len(m.rows[i].Group.Spaces) == 0}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].Space != nil:
 		return spacesList.Target(entrySubject{index: i, row: m.rows[i]}), true
 	case i >= len(m.rows) && i < m.numEntries():

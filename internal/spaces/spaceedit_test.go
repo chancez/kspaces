@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/chancez/kspaces/internal/config"
 )
 
 // Each edit changes the spaces and groups a host keeps as it says, or refuses with nothing changed: a
@@ -62,5 +64,38 @@ func TestSpacesFileBeforeGroups(t *testing.T) {
 	got := []any{s.list(), s.groups()}
 	if want := []any{[]AdHocSpace{{Name: "scratch", Dir: "/tmp/s"}, {Name: "notes"}}, []string(nil)}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+// A group renamed stays folded and hidden here under its new name.
+func TestEditOnRenamesGroupState(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	UseHost(nil)
+	defer UseHost(nil)
+	if err := os.MkdirAll(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "kspaces"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "kspaces", "kspaces.toml"), []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{}
+	if err := EditOn(cfg, "", SpaceEdit{Op: EditNewGroup, Group: "work"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveFolded(map[string]bool{GroupKey("work"): true, "/src/gr": true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveHidden(map[string]bool{"work": true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := EditOn(cfg, "", SpaceEdit{Op: EditRenameGroup, Group: "work", Name: "job"}); err != nil {
+		t.Fatal(err)
+	}
+	hd, _ := ThisHost().Load(false)
+	got := []any{hd.Groups, LoadFolded(), LoadHidden()}
+	want := []any{[]string{"job"}, map[string]bool{GroupKey("job"): true, "/src/gr": true}, map[string]bool{"job": true}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

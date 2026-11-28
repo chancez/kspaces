@@ -281,6 +281,8 @@ kspaces cleanup SPACE    remove the worktrees whose PR is merged, upstream gone 
   --session SESSION      missing ones, in a form; --session, repeated, lists those sessions in place of SPACE
 kspaces add [PATH]       add the repository at PATH to the spaces, in a form; --yes without asking,
   --yes, --group NAME    --group in a group, in the config file that lists its spaces
+kspaces group new|rename|remove  make, rename or remove a group, with --host another host's; without the
+                         name, in a form
 kspaces kitty install    install the files kitty needs; kspaces kitty check says if they are current
 ```
 

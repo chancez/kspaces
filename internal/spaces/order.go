@@ -115,7 +115,7 @@ func (o Order) arrange(others, spaces []Space) ([]Space, []Space) {
 }
 
 // grouped is spaces, in their order, by group, see Order.Groups: those in no group first, under the
-// empty name, then each group a space is in.
+// empty name, then each group a space is in, and each other the order names, empty.
 func (o Order) grouped(spaces []Space) []*Group {
 	by := map[string]*Group{}
 	var names []string
@@ -128,6 +128,13 @@ func (o Order) grouped(spaces []Space) []*Group {
 			names = append(names, s.Group)
 		}
 		g.Spaces = append(g.Spaces, s)
+	}
+	// A group the order names with no space in it yet, as one just made, is listed empty.
+	for _, name := range o.Groups {
+		if _, ok := by[name]; !ok && name != "" {
+			by[name] = &Group{Name: name}
+			names = append(names, name)
+		}
 	}
 	rank := func(name string) int {
 		if name == "" {

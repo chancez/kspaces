@@ -47,6 +47,7 @@ func (m *sidebar) openSortMenu(y int) {
 	for _, name := range m.order.GroupNames(m.spaces) {
 		targets = append(targets, theGroups.Target(groupFilterSubject{name: name}))
 	}
+	targets = append(targets, theNewGroup.Target(newGroupSubject{}))
 	m.openMenu(y, targets...)
 	if m.menu == nil {
 		return
