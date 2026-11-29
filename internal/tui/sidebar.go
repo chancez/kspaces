@@ -70,6 +70,9 @@ type sidebar struct {
 	folded map[string]bool
 	// The groups left out of the list, see spaces.Snapshot.
 	hidden map[string]bool
+	// hiding are the spaces hidden or shown here, by host and key, that the host has not yet said are, so
+	// a load from before does not undo them, see keepHiding.
+	hiding map[hideKey]bool
 	// How the rows are ordered, see spaces.Snapshot, and the order held while the mouse is on them, see
 	// keepOrder.
 	order spaces.Order
@@ -408,7 +411,8 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case glueMsg:
 		m.notice = &msg.notice
 	case failedMsg:
-		m.failed = msg.err
+		// What was hidden or shown may be what failed: the next load says what the hosts have.
+		m.failed, m.hiding = msg.err, nil
 	case spaces.Snapshot:
 		m.err = msg.Err
 		if msg.Config != nil {
@@ -425,6 +429,7 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.git = msg.Git
 			m.detached, m.caps, m.providerSpaces, m.sessions, m.remotes = msg.Detached, msg.Caps, msg.ProviderSpaces, msg.Sessions, msg.Remotes
 			m.adHoc = msg.AdHoc
+			m.keepHiding()
 			m.rebuildRows(at)
 			m.settle()
 			m.statusOffset = min(m.statusOffset, max(len(m.kitty.Statuses)-1, 0))

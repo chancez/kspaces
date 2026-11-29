@@ -78,8 +78,10 @@ type arrangement struct {
 	host string
 	// The sessions in no space, which do not move but are held where they are with the rest.
 	others []string
-	// Each group's spaces together, as BuildRows lists them, by spaces.Space.Key.
-	roots []string
+	// Each group's spaces together, as BuildRows lists them, by spaces.Space.Key, and the hidden spaces,
+	// which are listed apart and do not move.
+	roots  []string
+	hidden []string
 	// By key: the group of each space, and its linked worktrees.
 	groups map[string]string
 	linked map[string][]spaces.Worktree
@@ -99,9 +101,13 @@ func (m *sidebar) shownOn(host string) arrangement {
 	}
 	for _, r := range spaces.BuildRows(others, m.spacesOn(host), nil, nil, o) {
 		switch {
-		case r.Space == nil || r.Missing:
+		// A hidden worktree does not move, as a hidden space does not, and its row is none.
+		case r.Space == nil || r.Missing || r.HiddenWorktrees || r.Hidden:
 		case r.Other && !r.AdHoc:
 			a.others = append(a.others, r.Worktree.Session)
+		case r.Main && r.Space.Hidden:
+			a.hidden = append(a.hidden, r.Space.Key())
+			a.groups[r.Space.Key()] = r.Space.Group
 		case r.Main:
 			a.roots = append(a.roots, r.Space.Key())
 			a.groups[r.Space.Key()] = r.Space.Group
@@ -133,13 +139,18 @@ func (m *sidebar) setSpacesOn(host string, list []spaces.Space) {
 	m.remotes = remotes
 }
 
+// keys are the spaces of a, the hidden ones last, as BuildRows lists them.
+func (a arrangement) keys() []string {
+	return slices.Concat(a.roots, a.hidden)
+}
+
 // held ranks everything in a for spaces.Order.Held.
 func (a arrangement) held() map[string]int {
 	h := map[string]int{}
 	for i, s := range a.others {
 		h[s] = i
 	}
-	for i, root := range a.roots {
+	for i, root := range a.keys() {
 		h[root] = i
 	}
 	for _, wts := range a.linked {
@@ -150,11 +161,11 @@ func (a arrangement) held() map[string]int {
 	return h
 }
 
-// movable reports whether a row can be moved by hand: a space, this machine's or another host's, or a
-// linked worktree within this machine's space. Sessions in no space keep their names' order, and a
-// missing worktree stays last.
+// movable reports whether a row can be moved by hand: a space, this machine's or another host's, but a
+// hidden one, or a linked worktree within this machine's space, but a hidden one. Sessions in no space keep their names'
+// order, and a missing worktree stays last.
 func movable(r spaces.Row) bool {
-	return r.Space != nil && (!r.Other || r.AdHoc) && !r.Missing && (r.Main || r.Worktree != nil && r.Host == "" && !r.Remote())
+	return r.Space != nil && (!r.Other || r.AdHoc) && !r.Missing && (r.Main && !r.Space.Hidden || !r.Main && !r.Hidden && r.Worktree != nil && r.Host == "" && !r.Remote())
 }
 
 // place is where r is in a, and how many it is among: a space among the spaces of its group, a linked
@@ -189,7 +200,7 @@ func (a arrangement) move(r spaces.Row, to int) arrangement {
 		return a
 	}
 	to = min(max(to, 0), n-1)
-	out := arrangement{host: a.host, others: a.others, roots: a.roots, groups: a.groups, linked: maps.Clone(a.linked)}
+	out := arrangement{host: a.host, others: a.others, roots: a.roots, hidden: a.hidden, groups: a.groups, linked: maps.Clone(a.linked)}
 	if r.Main {
 		start, _ := a.group(r.Space.Key())
 		out.roots = moved(a.roots, start+from, start+to)
@@ -202,7 +213,7 @@ func (a arrangement) move(r spaces.Row, to int) arrangement {
 // regroup is a with the space of r moved into group, at place to among its spaces, a copy.
 func (a arrangement) regroup(r spaces.Row, group string, to int) arrangement {
 	root := r.Space.Key()
-	out := arrangement{host: a.host, others: a.others, groups: maps.Clone(a.groups), linked: a.linked}
+	out := arrangement{host: a.host, others: a.others, hidden: a.hidden, groups: maps.Clone(a.groups), linked: a.linked}
 	out.roots = slices.DeleteFunc(slices.Clone(a.roots), func(x string) bool { return x == root })
 	out.groups[root] = group
 	start, n := out.block(group)
@@ -263,8 +274,8 @@ func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 	}
 	var remote tea.Cmd
 	regrouped := r.Main && a.groups[r.Space.Key()] != r.Space.Group
-	if regrouped || !slices.Equal(a.roots, listed) {
-		e := spaces.SpaceEdit{Op: spaces.EditArrange, Keys: a.roots, Configs: m.configuredOn(a.host), Groups: a.groups}
+	if regrouped || !slices.Equal(a.keys(), listed) {
+		e := spaces.SpaceEdit{Op: spaces.EditArrange, Keys: a.keys(), Configs: m.configuredOn(a.host), Groups: a.groups}
 		if a.host == "" {
 			if err := m.editSpaces(e); err != nil {
 				m.failed, m.held = err, nil
@@ -281,8 +292,8 @@ func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 			}
 			byKey[s.Key()] = s
 		}
-		moved := make([]spaces.Space, 0, len(a.roots))
-		for _, key := range a.roots {
+		moved := make([]spaces.Space, 0, len(a.keys()))
+		for _, key := range a.keys() {
 			moved = append(moved, byKey[key])
 		}
 		m.setSpacesOn(a.host, moved)
@@ -330,7 +341,7 @@ func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 // moveRow moves the cursor's row by delta among its own, as dragging it does: K and J. A group's header
 // moves the group among its host's.
 func (m *sidebar) moveRow(delta int) tea.Cmd {
-	if !m.narrowed() && m.cursor >= 0 && m.cursor < len(m.rows) && m.rows[m.cursor].Group != nil {
+	if !m.narrowed() && m.cursor >= 0 && m.cursor < len(m.rows) && m.rows[m.cursor].Group != nil && !m.rows[m.cursor].Group.Hidden {
 		r := m.rows[m.cursor]
 		names := m.groupNamesOn(r.Host)
 		from := slices.Index(names, r.Group.Name)

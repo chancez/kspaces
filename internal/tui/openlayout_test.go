@@ -164,11 +164,11 @@ func TestLayoutKey(t *testing.T) {
 	_, y := e.zone(fmt.Sprintf(entryZone, dev))
 	want := []string{
 		menuRule("Session"), " Open", menuItem("Run", "R"), menuItem("Open layout", "L"), " Save as layout", menuItem("Close session", "c"),
-		menuRule("Worktree"), menuItem("Remove worktree", "x"),
+		menuRule("Worktree"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
 		menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"),
 		menuRule(""),
 	}
-	if got := e.screen()[y+1 : y+18]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[y+1 : y+19]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, want)
 	}
 	e.press("esc")
@@ -731,12 +731,12 @@ func TestOpenWithoutLayoutMenu(t *testing.T) {
 	}
 	linked := func(session ...string) []string {
 		return slices.Concat([]string{menuRule("Session"), " Open"}, session, []string{menuItem("Open layout", "L"),
-			menuRule("Worktree"), menuItem("Remove worktree", "x"),
+			menuRule("Worktree"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
 			menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")})
 	}
 	main := func(session ...string) []string {
 		return slices.Concat([]string{menuRule("Session"), " Open"}, session, []string{menuItem("Open layout", "L"),
-			menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")})
+			menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Hide space", "H"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")})
 	}
 	type result struct {
 		Session string
@@ -759,7 +759,7 @@ func TestOpenWithoutLayoutMenu(t *testing.T) {
 		{"kitty", main(menuItem("Open without layout", "o"))},
 		// With windows open, there is no default layout to skip.
 		{"gr", []string{menuRule("Session"), " Open", menuItem("Open layout", "L"), " Save as layout", menuItem("Close session", "c"),
-			menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), menuItem("Clean up worktrees", "p"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")}},
+			menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), menuItem("Clean up worktrees", "p"), menuItem("Hide space", "H"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")}},
 		{"default", []string{menuRule("Session"), " Open", menuItem("Close session", "c"), menuRule("Space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")}},
 		{"gr@gone", []string{menuRule(""), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")}},
 	})

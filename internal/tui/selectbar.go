@@ -43,6 +43,8 @@ const (
 	noneToClose  = "None has windows open"
 	noneToForget = "None has only a saved file"
 	noneToRun    = "None has commands to run"
+	noneToHide   = "None can be hidden"
+	noneToUnhide = "None is hidden"
 )
 
 // selected are the ticked rows, folds and filters aside, in the list's order.
@@ -88,6 +90,43 @@ func (m *sidebar) toRun() []spaces.Row {
 	return m.selectedWhere(func(r spaces.Row) bool {
 		return !r.Other && !r.Missing && r.Worktree.Path != "" && len(r.Space.ConfigOf(m.cfg).Commands) > 0
 	})
+}
+
+// toHide are the ticked rows of what can be hidden and is not, one for each, and toUnhide those of what
+// is hidden: a space, its own row ticked, else its linked worktrees ticked, see hideKeyOf.
+func (m *sidebar) toHide() []spaces.Row {
+	return uniqueSpaces(m.selectedWhere(func(r spaces.Row) bool {
+		return m.hiddenTicked(r) && (r.Main && !r.Space.Hidden || !r.Main && !r.Hidden)
+	}))
+}
+
+func (m *sidebar) toUnhide() []spaces.Row {
+	return uniqueSpaces(m.selectedWhere(func(r spaces.Row) bool {
+		return m.hiddenTicked(r) && (r.Main && r.Space.Hidden || !r.Main && r.Hidden)
+	}))
+}
+
+// hiddenTicked reports whether ticked r is one Hide and Unhide act on: a space's own row, or a linked
+// worktree's whose space's own row is not ticked, which would hide the space as a whole.
+func (m *sidebar) hiddenTicked(r spaces.Row) bool {
+	if !m.hideable(r) {
+		return false
+	}
+	return r.Main || len(r.Space.Worktrees) == 0 || !m.ticked[r.Space.Worktrees[0].Session]
+}
+
+// hideSelected hides the ticked rows' spaces, or with hidden false shows them again, and leaves the
+// select mode, as there is no form to confirm.
+func (m *sidebar) hideSelected(hidden bool) tea.Cmd {
+	rows, none := m.toHide(), noneToHide
+	if !hidden {
+		rows, none = m.toUnhide(), noneToUnhide
+	}
+	if len(rows) == 0 {
+		return m.refuse(none)
+	}
+	m.endSelect()
+	return m.hideSpaces(rows, hidden)
 }
 
 // runs reports whether any space has commands to run, without which the bar has no Run.
@@ -251,8 +290,8 @@ type barAction struct {
 	none   string
 }
 
-// barActions are the bar's buttons for what is ticked now, Suspend only with the session saver and Run only
-// with commands configured.
+// barActions are the bar's buttons for what is ticked now, Suspend only with the session saver, Run only
+// with commands configured and Unhide only with a hidden space ticked.
 func (m *sidebar) barActions() []barAction {
 	remove, closing, forget := len(m.toRemove()), len(m.toClose()), len(m.toForget())
 	out := []barAction{
@@ -266,6 +305,12 @@ func (m *sidebar) barActions() []barAction {
 	if m.runs() {
 		run := len(m.toRun())
 		out = append(out, barAction{actSelRun, "Run", run, "Runs a command in " + plural(run, "worktree"), noneToRun})
+	}
+	hide := len(m.toHide())
+	out = append(out, barAction{actSelHide, "Hide", hide, "Hides the ticked spaces and worktrees", noneToHide})
+	// Unhide only once a hidden space is ticked, as most ticks are of spaces in sight.
+	if unhide := len(m.toUnhide()); unhide > 0 {
+		out = append(out, barAction{actSelUnhide, "Unhide", unhide, "Shows the ticked hidden ones again", noneToUnhide})
 	}
 	return out
 }

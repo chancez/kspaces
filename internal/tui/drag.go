@@ -99,7 +99,7 @@ func (m *sidebar) dragTo(y int) {
 		m.paintTo(y)
 		return
 	}
-	if p != nil && p.row.Group != nil && !m.selecting && !m.narrowed() {
+	if p != nil && p.row.Group != nil && !p.row.Group.Hidden && !m.selecting && !m.narrowed() {
 		m.dragGroupTo(m.rowAtY(y))
 		return
 	}
@@ -185,7 +185,7 @@ func (m *sidebar) dropAt(i int) (group string, to int, on string, ok bool) {
 	if p.row.Main {
 		var first, last *spaces.Space
 		for _, r := range m.rows {
-			if r.Space != nil && (!r.Other || r.AdHoc) && r.Host == p.drag.host {
+			if r.Space != nil && (!r.Other || r.AdHoc) && !r.Space.Hidden && r.Host == p.drag.host {
 				if first == nil {
 					first = r.Space
 				}
@@ -202,7 +202,8 @@ func (m *sidebar) dropAt(i int) (group string, to int, on string, ok bool) {
 			return last.Group, n, "", true
 		}
 		switch r := m.rows[i]; {
-		case r.Blank():
+		// The hidden spaces do not move, and a space is hidden by Hide rather than by a drag.
+		case r.Blank() || r.Group != nil && r.Group.Hidden || r.Space != nil && r.Space.Hidden:
 			return "", 0, "", false
 		case r.Group != nil:
 			return r.Group.Name, 0, "", true
@@ -269,7 +270,7 @@ func (m *sidebar) release(x, y int) tea.Cmd {
 	}
 	m.cursor = i
 	t, _ := m.entryTarget(i)
-	return runFirst(m, t, actOpenWorktree, actFoldGroup, actUnfoldGroup, actFoldHost, actUnfoldHost)
+	return runFirst(m, t, actOpenWorktree, actFoldGroup, actUnfoldGroup, actFoldHidden, actUnfoldHidden, actFoldHiddenWorktrees, actUnfoldHiddenWorktrees, actFoldHost, actUnfoldHost)
 }
 
 // cancelPress lets go of the press, and puts the rows back where a drag found them.

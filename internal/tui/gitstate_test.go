@@ -281,19 +281,19 @@ func TestOpenPR(t *testing.T) {
 	_, y := e.zone(fmt.Sprintf(entryZone, dev))
 	want := []string{
 		menuRule("Session"), " Open", " Save as layout", menuItem("Close session", "c"),
-		menuRule("Worktree"), menuItem("Open PR #123", "b"), menuItem("Remove worktree", "x"),
+		menuRule("Worktree"), menuItem("Open PR #123", "b"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
 		menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"),
 		menuRule(""),
 	}
-	if got := e.screen()[y+1 : y+17]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[y+1 : y+18]; !reflect.DeepEqual(got, want) {
 		t.Errorf("dev's menu:\n%q\nwant\n%q", got, want)
 	}
 	e.press("esc")
 	kitty := e.row("kitty")
 	e.click(fmt.Sprintf(entryZone, kitty), tea.MouseRight)
 	_, y = e.zone(fmt.Sprintf(entryZone, kitty))
-	want = []string{menuRule("Session"), " Open", menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")}
-	if got := e.screen()[y+1 : y+12]; !reflect.DeepEqual(got, want) {
+	want = []string{menuRule("Session"), " Open", menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Hide space", "H"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")}
+	if got := e.screen()[y+1 : y+13]; !reflect.DeepEqual(got, want) {
 		t.Errorf("kitty's menu:\n%q\nwant\n%q", got, want)
 	}
 	e.press("esc")

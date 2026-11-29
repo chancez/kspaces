@@ -298,10 +298,14 @@ func rowKey(r spaces.Row) string {
 		return "host:" + r.Host + ":" + rowKey(r)
 	}
 	switch {
+	case r.HiddenWorktrees:
+		return spaces.HiddenWorktreesKey(r.Space.Root)
 	case r.Worktree != nil:
 		return r.Worktree.Session
 	case r.Space != nil:
 		return r.Space.Root
+	case r.Group != nil && r.Group.Hidden:
+		return spaces.HiddenKey
 	case r.Group != nil:
 		return spaces.GroupKey(r.Group.Name)
 	}

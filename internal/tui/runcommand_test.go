@@ -93,11 +93,11 @@ func TestRunKey(t *testing.T) {
 	_, y := e.zone(fmt.Sprintf(entryZone, dev))
 	want := []string{
 		menuRule("Session"), " Open", menuItem("Run", "R"), " Save as layout", menuItem("Close session", "c"),
-		menuRule("Worktree"), menuItem("Remove worktree", "x"),
+		menuRule("Worktree"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
 		menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"),
 		menuRule(""),
 	}
-	if got := e.screen()[y+1 : y+17]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[y+1 : y+18]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, want)
 	}
 	e.press("esc")

@@ -148,6 +148,26 @@ STATUS list, `!` and `kspaces next --attention` skip them, and the attention fil
 rows, has none of them. They are found by name, the space's or `SPACE@DIR`. The picker still lists them,
 as it searches everything. The sessions in no space are in no group, and always show.
 
+### Hidden spaces
+
+**Hide space**, or `H`, on a space's own row, whatever its sessions' state, lists the space apart, kept
+rather than removed: last, after every group, under a header of its own, HIDDEN, muted, folded until it is
+unfolded, by a click anywhere on it or `space`, as a group's header. Its rows are set in from the header
+and faint whether open or not, their icons saying which. **Hide worktree**, or `H`, on a linked
+worktree's row hides that worktree alone: it leaves its space's other worktrees for a row at the end of
+them, `N hidden`, folded until it is unfolded the same way, where it is listed faint. Missing worktrees
+have no directory to hide by. The host keeps what is hidden in its spaces file, so every machine showing
+the host sees it so; a hidden space keeps its group, and its sessions and worktrees are as they were.
+**Unhide space** and **Unhide worktree**, or `H` again, list them as before. Whether a header or a row of
+hidden worktrees is unfolded is each machine's, kept with the folded spaces as `hidden:` and
+`hidden:ROOT`, with `HOST:` before them for another host's. Hidden spaces and worktrees do not move, and a
+drop on them leaves what was dragged where it was; the filter and the picker still find them. A group
+whose spaces are all hidden keeps its header. A group hidden from the list's menu, this machine's view
+alone, takes its hidden spaces with it. The rows show what was hidden or shown at once, and keep it so
+until its host says it is, so a load from before does not undo it. The select mode hides many at once,
+see [Selecting](#selecting). `kspaces hide [HOST:]NAME[@DIR]...` and `kspaces unhide` do the same from a
+shell, `@DIR` naming a worktree.
+
 ## Session states
 
 A [session provider](kitty.md#session-providers), a program the config names, owns what runs in windows and
@@ -333,6 +353,9 @@ the keys, rather than wrap a row; the keys work whether shown or not.
   command chosen, and runs it in each, a tab each as Run opens it, without switching sessions; one that
   fails is said on the form, which stays, rather than on the sidebar's last line, as the form is a process
   of its own.
+- **Hide**, `H`, hides the spaces whose own rows are ticked, and the ticked worktrees of the others, and
+  **Unhide**, `U`, shown once a hidden one is ticked, lists them as before; see
+  [Hidden spaces](#hidden-spaces). Neither has a form, so the mode ends at once.
 
 Each form confirms in a popup of its own, so the mode ends once the rows show the action done: a worktree
 gone from the list, a session with no windows, a saved file gone, or a session with a window more. A form
@@ -365,15 +388,18 @@ group, New space, and Add repository.
 | Session | Clear | `x` | drop a status entry's done and failed records without focusing its window; on a status entry with one |
 | Worktree | Open PR #N | `b` | open the branch's PR in the browser with `gh browse N`, on a worktree whose row shows a PR |
 | Worktree | Remove worktree | `x` | close the session and remove a linked worktree |
+| Worktree | Hide / Unhide worktree | `H` | fold a linked worktree into its space's [hidden worktrees](#hidden-spaces), on its host, or list it with the others again |
 | Worktree | Forget | `F`, `x` | delete the saved session file of a session with no windows open, and what the provider kept of it; `x` on a missing worktree |
 | Space | New worktree | `n` | create a worktree in the space, in a form; on a linked worktree's row, a new branch starts from its branch |
 | Space | New worktree from PR | `N` | the same form on its Pull request tab, to check out one of the space's open PRs |
 | Space | New worktree from issue | `I` | the same form on its Issue tab, to create a branch for one of the space's open issues, from the row's branch as New worktree |
 | Space | Fold / Unfold worktrees | `space` | hide or show a space's linked worktrees |
 | Space | Clean up worktrees | `p` | remove the space's linked worktrees that look done with, and its missing ones, on a space's row |
+| Space | Hide / Unhide space | `H` | list the space apart, under the folded [hidden spaces](#hidden-spaces), on its host, or in its group again; on a space's own row |
 | Space | Remove space | `D` | take a configured space out of the config, its repository kept, or remove an ad hoc or topic space, ending its sessions, on its host for another host's, closing its kitty sessions, in a form; on a space's row |
 | Space | Trust space config | | show what the space's own config adds, and trust it, in a form; while its `.kspaces.toml` is untrusted or changed |
 | Group | Fold / Unfold group | `space` | hide or show a group's spaces, on its header |
+| Hidden | Fold / Unfold hidden spaces | `space` | hide or show the hidden spaces, on their header |
 | Space | Select | | turn on the [select mode](#selecting) with the row ticked, a group's header too |
 | Space | New space | `a` | make an ad hoc space on the cursor's host, in a form; on every row |
 | Space | Add repository | `A` | add a repository to the spaces of the cursor's host, in a form; on a group's header or its spaces' rows in that group |
@@ -713,6 +739,7 @@ sidebar's own session and goes after `enter`, `esc` or ten seconds without a key
 | `n`, `N`, `c`, `z`, `x` | new worktree, new worktree from a PR, close session, suspend session, remove worktree (forget, on a missing worktree) |
 | `F` | forget a session's saved file, on a session with no windows open |
 | `p` | clean up the space's worktrees, on a space's row |
+| `H` | hide or unhide the space, on a space's row, or the worktree, on a linked worktree's |
 | `D` | remove the space, on a space's row or a topic space's |
 | `R` | run a command in the worktree, with commands configured |
 | `L` | open a layout in the worktree's session, with layouts configured |

@@ -2,6 +2,8 @@ package tui
 
 import (
 	"fmt"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -274,6 +276,152 @@ func (m *sidebar) toggleGroupFold(host, name string) {
 		}
 	}
 	m.scrollToCursor()
+}
+
+// toggleHiddenFold shows or hides host's hidden spaces, in every sidebar, as toggleGroupFold does a
+// group's spaces.
+func (m *sidebar) toggleHiddenFold(host string) {
+	key := spaces.FoldKey(host, spaces.HiddenKey)
+	m.folded[key] = !m.folded[key]
+	if err := spaces.SaveFolded(m.folded); err != nil {
+		m.failed = err
+	}
+	m.setRows()
+	for i, r := range m.rows {
+		if r.Group != nil && r.Group.Hidden && r.Host == host {
+			m.cursor = i
+		}
+	}
+	m.scrollToCursor()
+}
+
+// hideable reports whether r is a row of a space its host keeps a place for, or can: a configured space,
+// a repository, or an ad hoc space its host keeps, rather than a session in no space. A linked worktree's
+// row, of a repository, hides the worktree, see spaces.AdHocSpace.HiddenWorktrees; a missing one's has no
+// directory to hide it by.
+func (m *sidebar) hideable(r spaces.Row) bool {
+	switch {
+	case r.Space == nil || r.Other && !r.AdHoc || r.Space.Key() == "" || r.HiddenWorktrees:
+		return false
+	case !r.Main:
+		return r.Space.Root != "" && !r.Missing && r.Worktree != nil && r.Worktree.Path != ""
+	case r.Space.Root != "":
+		return true
+	}
+	kept := m.adHoc
+	if r.Host != "" {
+		kept = m.remotes[r.Host].AdHoc
+	}
+	return slices.ContainsFunc(kept, func(a spaces.AdHocSpace) bool { return a.Root == "" && a.Name == r.Space.Name })
+}
+
+// hideSpace hides what r is, on its host, or shows it again, see spaces.EditHide: its space, from the
+// space's own row, else its worktree. The rows show it at once, and a fresh load follows for what the
+// server says.
+func (m *sidebar) hideSpace(r spaces.Row, hidden bool) tea.Cmd {
+	return m.hideSpaces([]spaces.Row{r}, hidden)
+}
+
+// hideSpaces is hideSpace for each of rows, once.
+func (m *sidebar) hideSpaces(rows []spaces.Row, hidden bool) tea.Cmd {
+	var cmds []tea.Cmd
+	for _, r := range uniqueSpaces(rows) {
+		k := hideKeyOf(r)
+		e := spaces.SpaceEdit{Op: spaces.EditHide, Key: k.key, Worktree: k.worktree, Hidden: hidden}
+		if r.Space.Root != "" && slices.Contains(m.configuredOn(r.Host), k.key) {
+			e.Config, e.Group = true, r.Space.Group
+		}
+		if m.hiding == nil {
+			m.hiding = map[hideKey]bool{}
+		}
+		m.hiding[k] = hidden
+		m.setHidden(k, hidden)
+		cmds = append(cmds, m.editCmd(r.Host, e))
+	}
+	m.setRows()
+	m.scrollToCursor()
+	return tea.Batch(cmds...)
+}
+
+// hideKey is a space on a host, empty for this machine, by its key, or with worktree its linked worktree
+// of that directory name.
+type hideKey struct {
+	host     string
+	key      string
+	worktree string
+}
+
+// hideKeyOf is what hiding r hides: its space from the space's own row, else its worktree.
+func hideKeyOf(r spaces.Row) hideKey {
+	k := hideKey{host: r.Host, key: r.Space.Key()}
+	if !r.Main {
+		k.worktree = filepath.Base(r.Worktree.Path)
+	}
+	return k
+}
+
+// setHidden has the sidebar's spaces show k hidden or not, and reports whether they did before.
+func (m *sidebar) setHidden(k hideKey, hidden bool) (was bool) {
+	list := m.spacesOn(k.host)
+	i := slices.IndexFunc(list, func(s spaces.Space) bool { return s.Key() == k.key })
+	if i < 0 {
+		return hidden
+	}
+	s := list[i]
+	if k.worktree == "" {
+		was = s.Hidden
+		s.Hidden = hidden
+	} else {
+		was = slices.Contains(s.HiddenWorktrees, k.worktree)
+		s.HiddenWorktrees = slices.DeleteFunc(slices.Clone(s.HiddenWorktrees), func(w string) bool { return w == k.worktree })
+		if hidden {
+			s.HiddenWorktrees = append(s.HiddenWorktrees, k.worktree)
+		}
+	}
+	if was != hidden {
+		list = slices.Clone(list)
+		list[i] = s
+		m.setSpacesOn(k.host, list)
+	}
+	return was
+}
+
+// keepHiding has what was hidden or shown here, that a load has not yet seen so, as it was asked to be,
+// and forgets what a load has.
+func (m *sidebar) keepHiding() {
+	for k, hidden := range m.hiding {
+		if m.setHidden(k, hidden) == hidden {
+			delete(m.hiding, k)
+		}
+	}
+}
+
+// toggleHiddenWorktrees shows or folds the hidden worktrees of host's space at root, in every sidebar,
+// the cursor staying on their row.
+func (m *sidebar) toggleHiddenWorktrees(host, root string) {
+	key := spaces.FoldKey(host, spaces.HiddenWorktreesKey(root))
+	m.folded[key] = !m.folded[key]
+	if err := spaces.SaveFolded(m.folded); err != nil {
+		m.failed = err
+	}
+	m.setRows()
+	for i, r := range m.rows {
+		if r.HiddenWorktrees && r.Space.Root == root && r.Host == host {
+			m.cursor = i
+		}
+	}
+	m.scrollToCursor()
+}
+
+// uniqueSpaces are rows, one for each thing hiding them hides, see hideKeyOf, in their order.
+func uniqueSpaces(rows []spaces.Row) []spaces.Row {
+	var out []spaces.Row
+	for _, r := range rows {
+		if !slices.ContainsFunc(out, func(o spaces.Row) bool { return hideKeyOf(o) == hideKeyOf(r) }) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // toggleHidden leaves the group called name out of the list, or puts it back, in every sidebar. Its

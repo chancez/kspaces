@@ -154,6 +154,9 @@ func OtherSession(s spaces.Space) Span { return sp(elOther, s.Name) }
 // GroupHeader names a group of spaces on its header, in capitals as the list's title is.
 func GroupHeader(name string) Span { return sp(elGroup, strings.ToUpper(name)) }
 
+// HiddenHeader names the hidden spaces' header, muted, as what it heads is out of the way.
+func HiddenHeader() Span { return sp(elMuted, "HIDDEN") }
+
 // GroupFold follows a group's name on its header: an open folder while its spaces are shown, a closed one
 // when folded. kitty draws a Nerd Font icon over the cell after it when that is a space, so it has two
 // after it, as a marker does.

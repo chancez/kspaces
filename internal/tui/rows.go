@@ -38,6 +38,14 @@ func rowSessions(r spaces.Row) []spaces.Worktree {
 	case r.HostHeader:
 		// A host's row, folded or not, is no space's.
 		return nil
+	case r.HiddenWorktrees && r.Folded:
+		var ans []spaces.Worktree
+		for _, h := range r.Space.HiddenRows() {
+			ans = append(ans, *h.Worktree)
+		}
+		return ans
+	case r.HiddenWorktrees:
+		return nil
 	case r.Group != nil && r.Folded:
 		var ans []spaces.Worktree
 		for _, s := range r.Group.Spaces {
@@ -79,6 +87,8 @@ func (m *sidebar) renderRow(i int) string {
 		return m.renderHostHeader(i)
 	case r.Space == nil:
 		return th.Draw(look.Plain, width)
+	case r.HiddenWorktrees:
+		return m.renderHiddenWorktrees(i)
 	}
 	kind, label := look.RowSpace, look.Space(*r.Space)
 	switch {
@@ -132,8 +142,10 @@ func (m *sidebar) renderRow(i int) string {
 	if current {
 		label = label.With(look.Strong)
 	}
-	faint := !open && !background
-	head := append(append(caret, m.box(i)...), icon...)
+	// A hidden space's rows are faint too, so what is under the hidden spaces' header reads as put away; the
+	// icon still says what is open.
+	faint := !open && !background || r.Space.Hidden || r.Hidden
+	head := slices.Concat(hiddenIndent(r), caret, m.box(i), icon)
 	room := max(width-th.Width(head...), 0)
 	// The git state takes the right end, after a space, and the branch what is left between. A space whose
 	// own config is not in use says so there instead, on its own row.
@@ -183,6 +195,38 @@ func (m *sidebar) renderRow(i int) string {
 	return th.DrawZone(fmt.Sprintf(entryZone, i), surface, width, spans...)
 }
 
+// hiddenIndent sets a hidden space's rows in from the hidden spaces' header, so they read as under it.
+func hiddenIndent(r spaces.Row) []look.Span {
+	if r.Space == nil || !r.Space.Hidden {
+		return nil
+	}
+	return []look.Span{look.Default("  ")}
+}
+
+// renderHiddenWorktrees draws row i, a space's hidden worktrees' row, marked as its entry, under the
+// space's others: its box in the select mode, its fold caret, set in with the worktrees, but while
+// filtering, and how many there are, muted. Folded, it is marked as the sidebar's own session's row while that session is one of them.
+func (m *sidebar) renderHiddenWorktrees(i int) string {
+	r, width, th := m.rows[i], m.contentWidth(), m.th
+	caret := []look.Span{look.NoCaret()}
+	switch current := rowHolds(r, m.kitty.Current); {
+	case !m.filtering && current:
+		caret = look.Mark(fmt.Sprintf(caretZone, i), look.CurrentCaret(r.Folded)...)
+	case !m.filtering:
+		caret = look.Mark(fmt.Sprintf(caretZone, i), look.Caret(r.Folded)...)
+	case current:
+		caret = look.CurrentEdge()
+	}
+	// Its caret is set in with the worktrees it folds, after the box, as its space's caret is above them.
+	head := slices.Concat(hiddenIndent(r), []look.Span{look.NoCaret()}, m.box(i), caret)
+	text := look.Muted(fmt.Sprintf("%d hidden", len(r.Space.HiddenRows())))
+	surface := look.Plain
+	if i == m.cursor && m.navigating() && !m.selecting {
+		surface = look.Cursor
+	}
+	return th.DrawZone(fmt.Sprintf(entryZone, i), surface, width, append(head, th.Cut(max(width-th.Width(head...), 0), text)...)...)
+}
+
 // renderHeader draws row i, a group's header, marked as its entry, as a divider: its box in the select
 // mode, a rule in the caret column, the group's name, its fold icon, but while filtering, which ignores
 // folds, and the rule on to the right edge. A narrow sidebar loses the rule after the icon first, then the
@@ -199,6 +243,9 @@ func (m *sidebar) renderHeader(i int) string {
 		start = []look.Span{look.NoCaret()}
 	}
 	name := look.GroupHeader(r.Group.Name)
+	if r.Group.Hidden {
+		name = look.HiddenHeader()
+	}
 	if current {
 		start, name = look.CurrentEdge(), name.With(look.Strong)
 	}

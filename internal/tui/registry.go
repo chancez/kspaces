@@ -30,6 +30,12 @@ type groupSubject struct {
 	empty bool
 }
 
+// hiddenSubject is the header of host's hidden spaces, see spaces.BuildRows.
+type hiddenSubject struct{ host string }
+
+// hiddenWorktreesSubject is a space's hidden worktrees' row, by the space's host and root.
+type hiddenWorktreesSubject struct{ host, root string }
+
 // hostSubject is a host's row on the hosts tab, by the host, empty for this machine.
 type hostSubject struct{ host string }
 
@@ -225,6 +231,34 @@ var (
 	actTrustConfig          = onEntry(rowTrustConfig)
 	actRemoveSpaceRow       = onEntry(rowRemoveSpace)
 	actRenameSpaceRow       = onEntry(rowRenameSpace)
+	// actHideSpace lists a space apart, under the hidden spaces' header, on its host, and actShowSpace
+	// lists it in its group again; on a space's own row.
+	actHideSpace = &interact.Action[*sidebar, entrySubject]{
+		Title:   "Hide space",
+		Section: sectionSpace,
+		Applies: func(m *sidebar, s entrySubject) bool { return s.row.Main && m.hideable(s.row) && !s.row.Space.Hidden },
+		Run:     func(m *sidebar, s entrySubject) tea.Cmd { return m.hideSpace(s.row, true) },
+	}
+	actShowSpace = &interact.Action[*sidebar, entrySubject]{
+		Title:   "Unhide space",
+		Section: sectionSpace,
+		Applies: func(m *sidebar, s entrySubject) bool { return s.row.Main && m.hideable(s.row) && s.row.Space.Hidden },
+		Run:     func(m *sidebar, s entrySubject) tea.Cmd { return m.hideSpace(s.row, false) },
+	}
+	// actHideWorktree folds a linked worktree into its space's hidden worktrees' row, on its host, and
+	// actShowWorktree lists it with the others again.
+	actHideWorktree = &interact.Action[*sidebar, entrySubject]{
+		Title:   "Hide worktree",
+		Section: sectionWorktree,
+		Applies: func(m *sidebar, s entrySubject) bool { return !s.row.Main && m.hideable(s.row) && !s.row.Hidden },
+		Run:     func(m *sidebar, s entrySubject) tea.Cmd { return m.hideSpace(s.row, true) },
+	}
+	actShowWorktree = &interact.Action[*sidebar, entrySubject]{
+		Title:   "Unhide worktree",
+		Section: sectionWorktree,
+		Applies: func(m *sidebar, s entrySubject) bool { return !s.row.Main && m.hideable(s.row) && s.row.Hidden },
+		Run:     func(m *sidebar, s entrySubject) tea.Cmd { return m.hideSpace(s.row, false) },
+	}
 	// actSelectRow turns the select mode on with the row ticked.
 	actSelectRow = &interact.Action[*sidebar, entrySubject]{
 		Title:   "Select",
@@ -274,6 +308,52 @@ var (
 		Applies: func(_ *sidebar, s groupSubject) bool { return s.empty },
 		Run: func(m *sidebar, s groupSubject) tea.Cmd {
 			return m.editCmd(s.host, spaces.SpaceEdit{Op: spaces.EditRemoveGroup, Group: s.name})
+		},
+	}
+)
+
+// The hidden spaces' header's, folded until it is unfolded, see spaces.HiddenKey.
+var (
+	actFoldHidden = &interact.Action[*sidebar, hiddenSubject]{
+		Title:   "Fold hidden spaces",
+		Section: "Hidden",
+		Applies: func(m *sidebar, s hiddenSubject) bool {
+			return !m.filtering && m.folded[spaces.FoldKey(s.host, spaces.HiddenKey)]
+		},
+		Run: func(m *sidebar, s hiddenSubject) tea.Cmd { m.toggleHiddenFold(s.host); return nil },
+	}
+	actUnfoldHidden = &interact.Action[*sidebar, hiddenSubject]{
+		Title:   "Unfold hidden spaces",
+		Section: "Hidden",
+		Applies: func(m *sidebar, s hiddenSubject) bool {
+			return !m.filtering && !m.folded[spaces.FoldKey(s.host, spaces.HiddenKey)]
+		},
+		Run: func(m *sidebar, s hiddenSubject) tea.Cmd { m.toggleHiddenFold(s.host); return nil },
+	}
+)
+
+// A space's hidden worktrees' row's, folded until it is unfolded, see spaces.HiddenWorktreesKey.
+var (
+	actFoldHiddenWorktrees = &interact.Action[*sidebar, hiddenWorktreesSubject]{
+		Title:   "Fold hidden worktrees",
+		Section: sectionWorktree,
+		Applies: func(m *sidebar, s hiddenWorktreesSubject) bool {
+			return !m.filtering && m.folded[spaces.FoldKey(s.host, spaces.HiddenWorktreesKey(s.root))]
+		},
+		Run: func(m *sidebar, s hiddenWorktreesSubject) tea.Cmd {
+			m.toggleHiddenWorktrees(s.host, s.root)
+			return nil
+		},
+	}
+	actUnfoldHiddenWorktrees = &interact.Action[*sidebar, hiddenWorktreesSubject]{
+		Title:   "Unfold hidden worktrees",
+		Section: sectionWorktree,
+		Applies: func(m *sidebar, s hiddenWorktreesSubject) bool {
+			return !m.filtering && !m.folded[spaces.FoldKey(s.host, spaces.HiddenWorktreesKey(s.root))]
+		},
+		Run: func(m *sidebar, s hiddenWorktreesSubject) tea.Cmd {
+			m.toggleHiddenWorktrees(s.host, s.root)
+			return nil
 		},
 	}
 )
@@ -490,6 +570,9 @@ var (
 		Title: "Run",
 		Run:   cmd[*sidebar, selectSubject]((*sidebar).runSelected),
 	}
+	// Their Run is set in init, as what it does draws the bar, which lists them.
+	actSelHide   = &interact.Action[*sidebar, selectSubject]{Title: "Hide"}
+	actSelUnhide = &interact.Action[*sidebar, selectSubject]{Title: "Unhide"}
 )
 
 // sortAction chooses mode from the sort button's menu.
@@ -1253,6 +1336,8 @@ var (
 
 	spacesList         *interact.Place[*sidebar, entrySubject]
 	groupHeaders       *interact.Place[*sidebar, groupSubject]
+	hiddenHeaders      *interact.Place[*sidebar, hiddenSubject]
+	hiddenWorktreeRows *interact.Place[*sidebar, hiddenWorktreesSubject]
 	hostHeaders        *interact.Place[*sidebar, hostSubject]
 	theGroups          *interact.Place[*sidebar, groupFilterSubject]
 	theNewGroup        *interact.Place[*sidebar, newGroupSubject]
@@ -1303,7 +1388,7 @@ func init() {
 	spacesKind.Bind(actAddSpace, "A", "add a repository", "A")
 
 	entryKind = interact.NewKind(func(s entrySubject) string { return s.row.Space.Name },
-		actOpenWorktree, actOpenPlain, actRunCommand, actOpenLayout, actSaveAsLayout, actCloseSession, actSuspendSession, actOpenPR, actRemoveWorktree, actForgetSession, actNewWorktree, actNewWorktreeFromPR, actNewWorktreeFromIssue, actFold, actUnfold, actCleanup, actTrustConfig, actRenameSpaceRow, actRemoveSpaceRow, actSelectRow)
+		actOpenWorktree, actOpenPlain, actRunCommand, actOpenLayout, actSaveAsLayout, actCloseSession, actSuspendSession, actOpenPR, actRemoveWorktree, actForgetSession, actNewWorktree, actNewWorktreeFromPR, actNewWorktreeFromIssue, actFold, actUnfold, actCleanup, actTrustConfig, actRenameSpaceRow, actHideWorktree, actShowWorktree, actHideSpace, actShowSpace, actRemoveSpaceRow, actSelectRow)
 	entryKind.Bind(actFold, "space", "fold or unfold the space's worktrees", "space")
 	entryKind.Bind(actUnfold, "", "", "space")
 	bindRow(entryKind, actNewWorktree, rowNewWorktree)
@@ -1321,6 +1406,10 @@ func init() {
 	entryKind.Bind(actForgetSession, "F", "forget the saved session", "F")
 	bindRow(entryKind, actCleanup, rowCleanup)
 	bindRow(entryKind, actRemoveSpaceRow, rowRemoveSpace)
+	entryKind.Bind(actHideSpace, "H", "hide or unhide the space", "H")
+	entryKind.Bind(actShowSpace, "", "", "H")
+	entryKind.Bind(actHideWorktree, "", "", "H")
+	entryKind.Bind(actShowWorktree, "", "", "H")
 	interact.Via(entryKind, func(s entrySubject) (spacesSubject, bool) {
 		// A session in no space is in no group; an ad hoc space's row is in its own.
 		if s.row.Space == nil || s.row.Other && !s.row.AdHoc {
@@ -1337,6 +1426,18 @@ func init() {
 	interact.Via(groupKind, func(s groupSubject) (spacesSubject, bool) { return spacesSubject{group: s.name, host: s.host}, true }, spacesKind)
 	interact.Via(groupKind, func(s groupSubject) (newGroupSubject, bool) { return newGroupSubject{host: s.host}, true }, newGroupKind)
 	groupHeaders = interact.List(groupKind)
+
+	hiddenKind := interact.NewKind(func(hiddenSubject) string { return "Hidden spaces" }, actFoldHidden, actUnfoldHidden)
+	hiddenKind.Bind(actUnfoldHidden, "space", "fold or unfold the hidden spaces", "space")
+	hiddenKind.Bind(actFoldHidden, "", "", "space")
+	interact.Via(hiddenKind, func(s hiddenSubject) (spacesSubject, bool) { return spacesSubject{host: s.host}, true }, spacesKind)
+	hiddenHeaders = interact.List(hiddenKind)
+
+	hiddenWtKind := interact.NewKind(func(hiddenWorktreesSubject) string { return "Hidden worktrees" }, actFoldHiddenWorktrees, actUnfoldHiddenWorktrees)
+	hiddenWtKind.Bind(actUnfoldHiddenWorktrees, "space", "fold or unfold the hidden worktrees", "space")
+	hiddenWtKind.Bind(actFoldHiddenWorktrees, "", "", "space")
+	interact.Via(hiddenWtKind, func(s hiddenWorktreesSubject) (spacesSubject, bool) { return spacesSubject{host: s.host}, true }, spacesKind)
+	hiddenWorktreeRows = interact.List(hiddenWtKind)
 
 	hostKind := interact.NewKind(func(s hostSubject) string { return hostName(s.host) }, actOpenHostShell, actFoldHost, actUnfoldHost)
 	hostKind.Bind(actFoldHost, "space", "fold or unfold the host", "space")
@@ -1385,8 +1486,10 @@ func init() {
 	interact.Via(paneKind, func(paneSubject) (spacesSubject, bool) { return spacesSubject{}, true }, spacesKind)
 	thePane = interact.List(paneKind)
 
+	actSelHide.Run = func(m *sidebar, _ selectSubject) tea.Cmd { return m.hideSelected(true) }
+	actSelUnhide.Run = func(m *sidebar, _ selectSubject) tea.Cmd { return m.hideSelected(false) }
 	selectKind = interact.NewKind(func(selectSubject) string { return "Select" },
-		actTick, actTickAll, actSelRemove, actSelClose, actSelSuspend, actSelForget, actSelRun, actEndSelect)
+		actTick, actTickAll, actSelRemove, actSelClose, actSelSuspend, actSelForget, actSelRun, actSelHide, actSelUnhide, actEndSelect)
 	selectKind.Bind(actTick, "space", "tick the row", "space")
 	selectKind.Bind(actTickAll, "A", "tick every row", "A")
 	selectKind.Bind(actSelRemove, "x", "remove the ticked worktrees", "x")
@@ -1394,6 +1497,8 @@ func init() {
 	selectKind.Bind(actSelSuspend, "z", "suspend the ticked sessions", "z")
 	selectKind.Bind(actSelForget, "F", "forget the ticked sessions' saved files", "F")
 	selectKind.Bind(actSelRun, "R", "run a command in the ticked worktrees", "R")
+	selectKind.Bind(actSelHide, "H", "hide the ticked spaces", "H")
+	selectKind.Bind(actSelUnhide, "U", "unhide the ticked spaces", "U")
 	selectKind.Bind(actEndSelect, "esc", "leave the select mode", "esc")
 	theSelection = interact.List(selectKind)
 
@@ -1662,6 +1767,10 @@ func (m *sidebar) entryTarget(i int) (interact.Target[*sidebar], bool) {
 	switch {
 	case i >= 0 && i < len(m.rows) && m.rows[i].HostHeader:
 		return hostHeaders.Target(hostSubject{host: m.rows[i].Host}), true
+	case i >= 0 && i < len(m.rows) && m.rows[i].HiddenWorktrees:
+		return hiddenWorktreeRows.Target(hiddenWorktreesSubject{host: m.rows[i].Host, root: m.rows[i].Space.Root}), true
+	case i >= 0 && i < len(m.rows) && m.rows[i].Group != nil && m.rows[i].Group.Hidden:
+		return hiddenHeaders.Target(hiddenSubject{host: m.rows[i].Host}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].Group != nil:
 		return groupHeaders.Target(groupSubject{name: m.rows[i].Group.Name, host: m.rows[i].Host, empty: len(m.rows[i].Group.Spaces) == 0}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].Space != nil:

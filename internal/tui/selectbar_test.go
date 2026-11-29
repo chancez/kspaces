@@ -81,7 +81,8 @@ func barItem(name, count, key string, width, countW, keyW int) string {
 // a row for each action, as a menu's items: its name, how many ticked rows it applies to, - for none, when
 // it is greyed, and its key, the counts and keys each in a column of their own, Cancel last: Remove for a
 // linked or missing worktree, Close for a session with windows, Forget for one with only a saved file, and
-// Run, with commands configured, for a worktree. A narrow sidebar drops the counts' column, then the
+// Run, with commands configured, for a worktree, and Hide for a space whose own row is ticked, else for
+// each worktree ticked. A narrow sidebar drops the counts' column, then the
 // keys'. The hint line says what the greyed ones have nothing to do to, and with the mouse on a row why it
 // is greyed, or what it does, a row that does something lit.
 func TestSelectBar(t *testing.T) {
@@ -99,14 +100,14 @@ func TestSelectBar(t *testing.T) {
 		}
 	}
 	check("nothing ticked", []string{barTitle("0 selected", 30), item("Remove", "-", "x"), item("Close", "-", "c"),
-		item("Forget", "-", "F"), item("Cancel", "", "esc"), "Click or drag over rows to ti\u2026", rule, "STATUS                       \uf467"}, []string{"Cancel"})
+		item("Forget", "-", "F"), item("Hide", "-", "H"), item("Cancel", "", "esc"), "Click or drag over rows to ti\u2026", rule, "STATUS                       \uf467"}, []string{"Cancel"})
 	e.clickRow(e.row("gr@fix"))
 	check("fix ticked, no windows, no saved file", []string{barTitle("1 selected", 30), item("Remove", "1", "x"), item("Close", "-", "c"),
-		item("Forget", "-", "F"), item("Cancel", "", "esc"), "Nothing to close or forget", rule, "STATUS                       \uf467"}, []string{"Cancel", "Remove"})
+		item("Forget", "-", "F"), item("Hide", "1", "H"), item("Cancel", "", "esc"), "Nothing to close or forget", rule, "STATUS                       \uf467"}, []string{"Cancel", "Hide", "Remove"})
 	e.clickRow(e.row("gr@dev"))
 	ticked := []string{barTitle("2 selected", 30), item("Remove", "2", "x"), item("Close", "1", "c"),
-		item("Forget", "-", "F"), item("Cancel", "", "esc"), "Nothing to forget", rule, "STATUS                       \uf467"}
-	check("dev ticked, with windows", ticked, []string{"Cancel", "Close", "Remove"})
+		item("Forget", "-", "F"), item("Hide", "2", "H"), item("Cancel", "", "esc"), "Nothing to forget", rule, "STATUS                       \uf467"}
+	check("dev ticked, with windows", ticked, []string{"Cancel", "Close", "Hide", "Remove"})
 
 	// The greyed row is muted, the others in the text's color.
 	frame := cells.Parse(e.m.render())
@@ -120,11 +121,11 @@ func TestSelectBar(t *testing.T) {
 	// Pointing at a greyed row says why and lights nothing; at one that does something, says what, and
 	// lights it, across the whole row.
 	e.m.Update(tea.MouseMotionMsg{X: 25, Y: e.barRowY("Forget")})
-	if got, lit := e.bar()[5], e.highlighted(); got != "None has only a saved file" || lit != nil {
+	if got, lit := e.bar()[6], e.highlighted(); got != "None has only a saved file" || lit != nil {
 		t.Errorf("on Forget, the hint says %q, lit %q", got, lit)
 	}
 	e.m.Update(tea.MouseMotionMsg{X: 25, Y: e.barRowY("Remove")})
-	if got, lit := e.bar()[5], e.highlighted(); got != "Removes 2 worktrees, asking f\u2026" || !reflect.DeepEqual(lit, []string{ticked[1]}) {
+	if got, lit := e.bar()[6], e.highlighted(); got != "Removes 2 worktrees, asking f\u2026" || !reflect.DeepEqual(lit, []string{ticked[1]}) {
 		t.Errorf("on Remove, the hint says %q, lit %q", got, lit)
 	}
 
@@ -145,11 +146,11 @@ func TestSelectBar(t *testing.T) {
 	e.m.render()
 	narrow := func(name, key string) string { return barItem(name, "", key, 14, 0, 3) }
 	check("narrow, the counts left out", []string{barTitle("2", 14), narrow("Remove", "x"), narrow("Close", "c"), narrow("Forget", "F"),
-		narrow("Cancel", "esc"), "Nothing to fo\u2026", strings.Repeat("\u2500", 14), "STATUS       \uf467"}, []string{"Cancel", "Close", "Remove"})
+		narrow("Hide", "H"), narrow("Cancel", "esc"), "Nothing to fo\u2026", strings.Repeat("\u2500", 14), "STATUS       \uf467"}, []string{"Cancel", "Close", "Hide", "Remove"})
 	e.m.Update(tea.WindowSizeMsg{Width: 12, Height: 40})
 	e.m.render()
-	check("narrowest, the keys left out too", []string{barTitle("2", 12), " Remove", " Close", " Forget", " Cancel",
-		"Nothing to \u2026", strings.Repeat("\u2500", 12), "STATUS     \uf467"}, []string{"Cancel", "Close", "Remove"})
+	check("narrowest, the keys left out too", []string{barTitle("2", 12), " Remove", " Close", " Forget", " Hide", " Cancel",
+		"Nothing to \u2026", strings.Repeat("\u2500", 12), "STATUS     \uf467"}, []string{"Cancel", "Close", "Hide", "Remove"})
 
 	snap := fixture(time.Now())
 	cfg := testCommands(t)
@@ -158,7 +159,7 @@ func TestSelectBar(t *testing.T) {
 	e.m.Update(tea.WindowSizeMsg{Width: 30, Height: 40})
 	e.m.render()
 	check("with commands", []string{barTitle("2 selected", 30), item("Remove", "2", "x"), item("Close", "1", "c"), item("Forget", "-", "F"),
-		item("Run", "2", "R"), item("Cancel", "", "esc"), "Nothing to forget", rule, "STATUS                       \uf467"}, []string{"Cancel", "Close", "Remove", "Run"})
+		item("Run", "2", "R"), item("Hide", "2", "H"), item("Cancel", "", "esc"), "Nothing to forget", rule, "STATUS                       \uf467"}, []string{"Cancel", "Close", "Hide", "Remove", "Run"})
 }
 
 // Each action opens its form for what it applies to, in the list's order: Remove the clean up form with
