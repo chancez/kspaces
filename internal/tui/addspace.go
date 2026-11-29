@@ -206,7 +206,7 @@ func (f *addSpaceForm) render() string {
 		if g := f.chosenGroup(); g != "" {
 			says += ", in " + g
 		}
-		lines = append(lines, line(th.Cut(width, look.Muted(says))...))
+		lines = append(lines, wrappedLines(th, width, look.Muted(says))...)
 	}
 	lines = append(lines, "")
 	switch {

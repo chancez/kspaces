@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -154,5 +155,18 @@ func TestNewSpaceInAdHocsGroup(t *testing.T) {
 	got := calls()
 	if last := got[len(got)-1]; !slices.Equal(last[len(last)-3:], []string{"new-space", "--group", "work"}) {
 		t.Errorf("a launched %q, want the form on work", last)
+	}
+}
+
+// What the form says wraps in a narrow popup rather than being cut short.
+func TestNewSpaceFormWraps(t *testing.T) {
+	f := newNewSpaceForm(config.Config{}, "white", "/srv/a/rather/long/directory/to/start/in")
+	f.Update(tea.WindowSizeMsg{Width: 44, Height: 20})
+	typeInto(f, "scratch")
+	text := strings.Join(formScreen(f), "\n")
+	for _, want := range []string{"scratch", "white", "/srv/a/rather/long/directory/to/start/in", "opens it"} {
+		if !strings.Contains(text, want) || strings.Contains(text, "\u2026") {
+			t.Errorf("the form says\n%s\nwant %q in it, uncut", text, want)
+		}
 	}
 }

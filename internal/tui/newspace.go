@@ -207,20 +207,20 @@ func (f *newSpaceForm) render() string {
 	repo, isRepo := f.repo()
 	switch {
 	case name == "" && typed == "":
-		lines = append(lines, line(th.Cut(width, look.Muted("Name the space, or a directory: one in a repository adds the repository"))...), "")
+		lines = append(append(lines, wrappedLines(th, width, look.Muted("Name the space, or a directory: one in a repository adds the repository"))...), "")
 	case f.problem() != nil:
 		lines = append(lines, line(th.Cut(width, look.Error(f.problem().Error()))...), "")
 	case isRepo:
 		says := "Adds the repository " + config.Tilde(repo) + " as the space " + filepath.Base(repo) + in + ", and opens it"
-		lines = append(lines, line(th.Cut(width, look.Muted(says))...), "")
+		lines = append(append(lines, wrappedLines(th, width, look.Muted(says))...), "")
 	case f.host != "" && name == "":
 		says := "Adds the repository " + typed + " is in on " + host + in + ", else makes a space starting there, and opens it"
-		lines = append(lines, line(th.Cut(width, look.Muted(says))...), "")
+		lines = append(append(lines, wrappedLines(th, width, look.Muted(says))...), "")
 	default:
 		if name == "" {
 			name = filepath.Base(f.adHocDir())
 		}
-		lines = append(lines, line(th.Cut(width, look.Muted("Makes "+name+" on "+host+in+", starting in "+cmp.Or(typed, "the home directory")+", and opens it"))...), "")
+		lines = append(append(lines, wrappedLines(th, width, look.Muted("Makes "+name+" on "+host+in+", starting in "+cmp.Or(typed, "the home directory")+", and opens it"))...), "")
 	}
 	switch {
 	case f.busy:

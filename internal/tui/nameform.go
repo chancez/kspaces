@@ -116,7 +116,7 @@ func (f *nameForm) render() string {
 	case f.problem() != nil:
 		lines = append(lines, line(th.Cut(width, look.Error(f.problem().Error()))...), "")
 	default:
-		lines = append(lines, line(th.Cut(width, look.Muted(f.does(f.typed())))...), "")
+		lines = append(append(lines, wrappedLines(th, width, look.Muted(f.does(f.typed())))...), "")
 	}
 	switch {
 	case f.busy:
@@ -132,6 +132,16 @@ func (f *nameForm) render() string {
 		control{action: actNameSubmit, label: f.verb, off: !f.ready()},
 		control{action: actNameCancel, label: "Cancel"})...))
 	return boxed(lines)
+}
+
+// wrappedLines are span's text wrapped to width, each a line in th, for what a form says, which a long
+// directory or name would otherwise cut.
+func wrappedLines(th *look.Theme, width int, span look.Span) []string {
+	var out []string
+	for _, row := range span.Wrapped(width) {
+		out = append(out, th.Render(look.Plain, row))
+	}
+	return out
 }
 
 // runNameForm runs f, meant for a kitty popup, until it is done or left.
