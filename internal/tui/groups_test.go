@@ -221,12 +221,13 @@ func TestGroupsMenu(t *testing.T) {
 			menuRule("Sort"), "\uf00c Manual", "  Activity", "  Status",
 			menuRule("Filter"), "  Only what is not idle", "  Only open sessions", "  Hide suspended sessions",
 			menuRule("Rows"), "  Select",
+			menuRule("Space"), "  New space                 a", "  Add repository            A",
 			menuRule("Groups"), mark(work) + " work", mark(personal) + " personal", "  New group",
 			menuRule(""),
 		}
 	}
 	e.click(sortZone, tea.MouseRight)
-	if got := e.screen()[1:16]; !reflect.DeepEqual(got, menu(true, true)) {
+	if got := e.screen()[1:19]; !reflect.DeepEqual(got, menu(true, true)) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, menu(true, true))
 	}
 	type state struct {
@@ -241,13 +242,13 @@ func TestGroupsMenu(t *testing.T) {
 		}
 		return state{e.spacesScreen(), windows, savedHidden()}
 	}
-	e.click(fmt.Sprintf(menuZone, 7), tea.MouseLeft)
+	e.click(fmt.Sprintf(menuZone, 9), tea.MouseLeft)
 	hidden := state{groupsScreen("", homeHeader, groupKitty), []int{21, 23}, []string{"work"}}
 	if got := now(); e.m.menu != nil || !reflect.DeepEqual(got, hidden) {
 		t.Errorf("work hidden, menu open %v:\n%#v\nwant\n%#v", e.m.menu != nil, got, hidden)
 	}
 	e.click(sortZone, tea.MouseRight)
-	if got := e.screen()[1:16]; !reflect.DeepEqual(got, menu(false, true)) {
+	if got := e.screen()[1:19]; !reflect.DeepEqual(got, menu(false, true)) {
 		t.Errorf("menu with work hidden:\n%q\nwant\n%q", got, menu(false, true))
 	}
 	e.press("esc")
@@ -269,7 +270,7 @@ func TestGroupsMenu(t *testing.T) {
 	}
 
 	e.click(sortZone, tea.MouseRight)
-	e.click(fmt.Sprintf(menuZone, 7), tea.MouseLeft)
+	e.click(fmt.Sprintf(menuZone, 9), tea.MouseLeft)
 	shown := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupDocs, "", homeHeader, groupKitty), []int{20, 21, 22, 23}, nil}
 	if got := now(); !reflect.DeepEqual(got, shown) {
 		t.Errorf("work shown:\n%#v\nwant\n%#v", got, shown)

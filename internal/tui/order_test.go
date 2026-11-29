@@ -171,9 +171,9 @@ func TestSortMenu(t *testing.T) {
 	want := []string{
 		menuRule("Sort"), "\uf00c Manual", "  Activity", "  Status",
 		menuRule("Filter"), "  Only what is not idle", "  Only open sessions", "  Hide suspended sessions",
-		menuRule("Rows"), "  Select", menuRule("Groups"), "  New group", menuRule(""),
+		menuRule("Rows"), "  Select", menuRule("Space"), "  New space                 a", "  Add repository            A", menuRule("Groups"), "  New group", menuRule(""),
 	}
-	if got := e.screen()[1:14]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[1:17]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, want)
 	}
 	if got := e.highlighted(); !reflect.DeepEqual(got, []string{"\uf00c Manual"}) {
@@ -190,9 +190,9 @@ func TestSortMenu(t *testing.T) {
 	want = []string{
 		menuRule("Sort"), "  Manual", "  Activity", "\uf00c Status",
 		menuRule("Filter"), "  Only what is not idle", "  Only open sessions", "  Hide suspended sessions",
-		menuRule("Rows"), "  Select", menuRule("Groups"), "  New group", menuRule(""),
+		menuRule("Rows"), "  Select", menuRule("Space"), "  New space                 a", "  Add repository            A", menuRule("Groups"), "  New group", menuRule(""),
 	}
-	if got := e.screen()[1:14]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[1:17]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu again:\n%q\nwant\n%q", got, want)
 	}
 }

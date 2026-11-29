@@ -41,13 +41,15 @@ func (m *sidebar) setSort(mode spaces.SortMode) {
 
 // openSortMenu opens the spaces list's menu, of the sort button, the title and the list's empty rows,
 // drawn from screen row y: the sort modes, the one chosen now marked and selected, the attention, open
-// and suspended filters, each marked while it is on, and each group, marked while it is shown.
+// and suspended filters, each marked while it is on, each group, marked while it is shown, and what makes
+// a space or a group, on the host whose part of the list y is in, see hostAt.
 func (m *sidebar) openSortMenu(y int) {
-	targets := []interact.Target[*sidebar]{theSort.Target(sortSubject{})}
+	host := m.hostAt(y)
+	targets := []interact.Target[*sidebar]{theSort.Target(sortSubject{}), theSpacesMenu.Target(spacesSubject{host: host})}
 	for _, name := range m.order.GroupNames(m.spaces) {
 		targets = append(targets, theGroups.Target(groupFilterSubject{name: name}))
 	}
-	targets = append(targets, theNewGroup.Target(newGroupSubject{}))
+	targets = append(targets, theNewGroup.Target(newGroupSubject{host: host}))
 	m.openMenu(y, targets...)
 	if m.menu == nil {
 		return
@@ -361,6 +363,29 @@ func (m *sidebar) keepOrder() {
 	default:
 		m.held = nil
 	}
+}
+
+// hostAt is the host whose part of the list screen row y is in, on the list by host: the host of the row
+// there or of the last before it; this machine above the list or when the list is not by host.
+func (m *sidebar) hostAt(y int) string {
+	if !m.byHost() {
+		return ""
+	}
+	for i := min(m.rowAtY(y), len(m.rows)-1); i >= 0; i-- {
+		if r := m.rows[i]; !r.Blank() {
+			return r.Host
+		}
+	}
+	return ""
+}
+
+// onHost is title, of what acts on host, named after the host on the list by host, where which host it
+// acts on is not otherwise plain.
+func (m *sidebar) onHost(title, host string) string {
+	if !m.byHost() {
+		return title
+	}
+	return title + " on " + hostName(host)
 }
 
 // groupOrderOn is the order of host's groups, "" for this machine's, as a header being dragged leaves it.

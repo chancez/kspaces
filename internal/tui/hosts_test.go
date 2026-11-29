@@ -452,3 +452,32 @@ func TestByHostPendingThere(t *testing.T) {
 		t.Errorf("busy %v, opened %v, failed %v", busy, cmd != nil, e.m.failed)
 	}
 }
+
+// On the list by host, the list's own menu, right clicked below a host's rows, makes spaces and groups on
+// that host, and says so; above the list, on this machine.
+func TestByHostListMenuHost(t *testing.T) {
+	e := newSidebarEnv(t)
+	e.m.Update(remoteFixture())
+	e.m.render()
+	items := func(y int) []string {
+		e.m.openSortMenu(y)
+		defer func() { e.m.menu = nil }()
+		var out []string
+		for _, it := range e.m.menu.items {
+			if title := it.Title; strings.Contains(title, " on ") {
+				out = append(out, title)
+			}
+		}
+		return out
+	}
+	below := headerRows + len(e.m.rows) - e.m.offset
+	got := [][]string{items(below), items(0)}
+	local := hostName("")
+	want := [][]string{
+		{"New space on white", "Add repository on white", "New group on white"},
+		{"New space on " + local, "Add repository on " + local, "New group on " + local},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}

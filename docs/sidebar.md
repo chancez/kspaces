@@ -346,7 +346,9 @@ section names none. Each item shows its key at its right edge, when the sidebar 
 the label, and the key runs the item from the menu as it does on the row. `j` / `k` and the mouse go over
 the items only. `esc`, a click outside it, or a click in another window closes it. On a hover popup, a right click is on the entry it shows. On the SPACES
 title, its buttons or an empty row of the list, a right click opens the list's own menu, of the sort modes,
-the attention filter and the groups; see [Spaces](#spaces). A group's header's has Fold group or Unfold
+the attention filter, New space and Add repository, and the groups with New group; see [Spaces](#spaces).
+On the list by host these make the space or group on the host whose part of the list was clicked, the
+last host's below every row, this machine's above the list, and name the host. A group's header's has Fold group or Unfold
 group, New space, and Add repository.
 
 | Section | Item | Key | Does |

@@ -358,6 +358,7 @@ var actShowError = &interact.Action[*sidebar, errorSubject]{
 var (
 	actNewSpace = &interact.Action[*sidebar, spacesSubject]{
 		Title:   "New space",
+		Name:    func(m *sidebar, s spacesSubject) string { return m.onHost("New space", s.host) },
 		Section: sectionSpace,
 		Run: func(m *sidebar, s spacesSubject) tea.Cmd {
 			m.remote = false
@@ -367,6 +368,7 @@ var (
 	// actAddSpace adds a repository to the spaces of the host under the cursor.
 	actAddSpace = &interact.Action[*sidebar, spacesSubject]{
 		Title:   "Add repository",
+		Name:    func(m *sidebar, s spacesSubject) string { return m.onHost("Add repository", s.host) },
 		Section: sectionSpace,
 		Run: func(m *sidebar, s spacesSubject) tea.Cmd {
 			m.remote = false
@@ -539,6 +541,7 @@ var actSelectList = &interact.Action[*sidebar, sortSubject]{
 // actNewGroup opens the form that makes a group on the host.
 var actNewGroup = &interact.Action[*sidebar, newGroupSubject]{
 	Title:   "New group",
+	Name:    func(m *sidebar, s newGroupSubject) string { return m.onHost("New group", s.host) },
 	Section: "Groups",
 	Run: func(m *sidebar, s newGroupSubject) tea.Cmd {
 		return m.ask(func(cfg config.Config, st kitty.State) error { return spaces.AskNewGroup(cfg, st, s.host) })
@@ -1253,6 +1256,7 @@ var (
 	hostHeaders        *interact.Place[*sidebar, hostSubject]
 	theGroups          *interact.Place[*sidebar, groupFilterSubject]
 	theNewGroup        *interact.Place[*sidebar, newGroupSubject]
+	theSpacesMenu      *interact.Place[*sidebar, spacesSubject]
 	statusList         *interact.Place[*sidebar, statusSubject]
 	thePane            *interact.Place[*sidebar, paneSubject]
 	theMenu            *interact.Place[*sidebar, menuSubject]
@@ -1292,6 +1296,7 @@ func init() {
 	// Every row and the sidebar carry the list's own, so a row's menu offers them, even a row that has
 	// nothing else, and their keys work wherever the cursor is.
 	spacesKind = interact.NewKind(func(spacesSubject) string { return "Spaces" }, actNewSpace, actAddSpace)
+	theSpacesMenu = interact.List(spacesKind)
 	newGroupKind = interact.NewKind(func(newGroupSubject) string { return "Groups" }, actNewGroup)
 	theNewGroup = interact.List(newGroupKind)
 	spacesKind.Bind(actNewSpace, "a", "new space", "a")
