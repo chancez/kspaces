@@ -329,3 +329,47 @@ func withRemoteGit(local, remote map[string]gitstate.State) map[string]gitstate.
 	maps.Copy(out, remote)
 	return out
 }
+
+// remoteLoadWait is the longest LoadRemotes waits for a host.
+const remoteLoadWait = 5 * time.Second
+
+// LoadRemotes loads the hosts cfg names, each at once, as the sidebar knows them, for what runs too briefly
+// to keep them loaded, as the picker: their views, a host that did not load in remoteLoadWait saying why,
+// and their worktrees' git states, see RemoteViewsOf.
+func LoadRemotes(cfg config.Config) (map[string]RemoteView, map[string]gitstate.State) {
+	if len(cfg.Hosts) == 0 || remoteDialer() == nil {
+		return nil, nil
+	}
+	var mu sync.Mutex
+	hosts := map[string]RemoteHost{}
+	var wg sync.WaitGroup
+	for name := range cfg.Hosts {
+		wg.Go(func() {
+			known := RemoteHost{Err: "did not answer in " + remoteLoadWait.String()}
+			done := make(chan RemoteHost, 1)
+			go func() {
+				h, hangUp, err := HostOf(cfg, name)
+				if err != nil {
+					done <- RemoteHost{Err: err.Error()}
+					return
+				}
+				defer hangUp()
+				hd, err := h.Load(false)
+				if err != nil {
+					done <- RemoteHost{Err: err.Error()}
+					return
+				}
+				done <- RemoteHost{Data: &hd}
+			}()
+			select {
+			case known = <-done:
+			case <-time.After(remoteLoadWait):
+			}
+			mu.Lock()
+			hosts[name] = known
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	return RemoteViewsOf(hosts)
+}
