@@ -201,7 +201,7 @@ func TestNewSpaceFormGroup(t *testing.T) {
 func TestNewSpaceFormCompletes(t *testing.T) {
 	var asked []string
 	f := newNewSpaceForm(config.Config{}, "white", "")
-	f.complete = func(prefix string) ([]string, error) {
+	f.completion.complete = func(prefix string) ([]string, error) {
 		asked = append(asked, prefix)
 		if prefix == "~/s" {
 			return []string{"~/src/", "~/srv/"}, nil

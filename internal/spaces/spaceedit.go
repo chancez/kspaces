@@ -21,6 +21,7 @@ import (
 //   - EditImport keeps the configured spaces Keys, in that order, as repositories of the host's own, each
 //     in its group in Groups, or where the host has a place for it already, there; with the groups Names,
 //     the config's order of them, after the host's: so the config need no longer list them.
+//   - EditSetDir has the ad hoc space Key start in Dir, which the host checks, ~/ for its home.
 //   - EditOrderGroups puts the groups in the order Names, those it does not name after.
 //   - EditArrange puts the spaces Keys in that order, each in its group in Groups, as a drag leaves them,
 //     before those it does not name; the configured spaces among them, Configs, are placed here.
@@ -31,6 +32,7 @@ type SpaceEdit struct {
 	Group   string            `json:"group,omitempty"`
 	Before  string            `json:"before,omitempty"`
 	Name    string            `json:"name,omitempty"`
+	Dir     string            `json:"dir,omitempty"`
 	Keys    []string          `json:"keys,omitempty"`
 	Configs []string          `json:"configs,omitempty"`
 	Groups  map[string]string `json:"groups,omitempty"`
@@ -48,6 +50,7 @@ const (
 	EditForget      = "forget"
 	EditImport      = "import"
 	EditOrderGroups = "order-groups"
+	EditSetDir      = "set-dir"
 )
 
 // ErrNoSuchSpace is an edit of a space the host does not keep.
@@ -153,6 +156,12 @@ func (e SpaceEdit) apply(k *spacesFile, configured map[string][]string) error {
 		for _, g := range e.Names {
 			addGroup(g)
 		}
+	case EditSetDir:
+		i := find(e.Key)
+		if i < 0 || k.Spaces[i].Config || k.Spaces[i].Root != "" {
+			return fmt.Errorf("%s: %w", e.Key, ErrNoSuchSpace)
+		}
+		k.Spaces[i].Dir = e.Dir
 	case EditOrderGroups:
 		out := slices.Clone(e.Names)
 		for _, g := range k.Groups {

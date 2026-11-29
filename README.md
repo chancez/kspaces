@@ -282,8 +282,8 @@ kspaces cleanup SPACE    remove the worktrees whose PR is merged, upstream gone 
 kspaces add [PATH]       add the repository at PATH to this machine's spaces, in a form; --yes without
   --yes, --group NAME    asking, --group in a group, --host another host's, PATH a path there
   --host HOST
-kspaces rename-space [HOST:]NAME [NEW]  rename an ad hoc space, with its sessions and layout, once
-                         closed here; without NEW, in a form
+kspaces edit-space [HOST:]NAME  change an ad hoc space's --name, with its sessions and layout, once
+  --name NEW, --dir DIR  closed here, or the --dir it starts in; without either, in a form
 kspaces import           have this machine's kspaces server keep the config's spaces and groups, so the
                          config need no longer list them
 kspaces group new|rename|remove  make, rename or remove a group, with --host another host's; without the

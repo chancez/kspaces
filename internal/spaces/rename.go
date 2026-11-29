@@ -33,10 +33,24 @@ func RenameSpace(cfg config.Config, host, old, new string) error {
 	return renameSavedSession(cfg.SessionsDir, session, renamed, old, new)
 }
 
-// AskRenameSpace opens the form that renames the ad hoc space whose kitty session is session, another
+// EditSpace changes host's ad hoc space name, "" for this machine's, that starts in dir: to newDir when it
+// differs, which its host checks, then to the name to when it differs, see RenameSpace.
+func EditSpace(cfg config.Config, host, name, to, dir, newDir string) error {
+	if newDir != dir {
+		if err := EditOn(cfg, host, SpaceEdit{Op: EditSetDir, Key: name, Dir: newDir}); err != nil {
+			return err
+		}
+	}
+	if to != name {
+		return RenameSpace(cfg, host, name, to)
+	}
+	return nil
+}
+
+// AskEditSpace opens the form that changes the ad hoc space whose kitty session is session, another
 // host's copy's too, in a popup as NewWorktree's.
-func AskRenameSpace(cfg config.Config, st kitty.State, session string) error {
-	return launchForm(cfg, st, formPanel, "rename-space", session)
+func AskEditSpace(cfg config.Config, st kitty.State, session string) error {
+	return launchForm(cfg, st, formPanel, "edit-space", session)
 }
 
 // renameSavedSession moves the saved file of the kitty session from to to, in dir, each window's space

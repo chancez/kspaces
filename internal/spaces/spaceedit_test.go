@@ -44,6 +44,8 @@ func TestSpaceEdits(t *testing.T) {
 		{SpaceEdit{Op: EditArrange, Keys: []string{"/src/kitty"}}, start, "/src/kitty: no such space"},
 		{SpaceEdit{Op: EditForget, Key: "notes"}, spacesFile{Spaces: []AdHocSpace{{Name: "scratch", Group: "home"}}, Groups: []string{"home"}}, ""},
 		{SpaceEdit{Op: EditForget, Key: "nope"}, start, "nope: no such space"},
+		{SpaceEdit{Op: EditSetDir, Key: "notes", Dir: "/srv/notes"}, spacesFile{Spaces: []AdHocSpace{{Name: "notes", Dir: "/srv/notes"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home"}}, ""},
+		{SpaceEdit{Op: EditSetDir, Key: "/src/gr", Dir: "/srv"}, start, "/src/gr: no such space"},
 		{SpaceEdit{Op: EditOrderGroups, Names: []string{"work", "home"}}, spacesFile{Spaces: start.Spaces, Groups: []string{"work", "home"}}, ""},
 		{SpaceEdit{Op: EditImport, Keys: []string{"/src/gr", "/src/kitty"}, Groups: map[string]string{"/src/kitty": "work"}, Names: []string{"work", "play"}},
 			spacesFile{Spaces: []AdHocSpace{{Root: "/src/gr"}, {Root: "/src/kitty", Group: "work"}, {Name: "notes"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home", "work", "play"}}, ""},

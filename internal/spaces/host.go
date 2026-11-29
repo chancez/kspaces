@@ -306,8 +306,14 @@ func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 	if err != nil {
 		return err
 	}
-	if e.Op == EditRename {
+	switch e.Op {
+	case EditRename:
 		if err := CheckAdHocName(cfg, e.Name); err != nil {
+			return err
+		}
+	case EditSetDir:
+		// A directory here, as the space's windows start in it here.
+		if e.Dir, err = AdHocDir(e.Dir); err != nil {
 			return err
 		}
 	}

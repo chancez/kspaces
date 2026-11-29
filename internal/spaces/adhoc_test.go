@@ -298,3 +298,35 @@ func TestNewSpaceDetectsRepository(t *testing.T) {
 		t.Errorf("made %+v\nwant %+v", got, want)
 	}
 }
+
+// A host given a new directory for one of its ad hoc spaces checks it as its own, ~/ its home, and keeps it
+// absolute.
+func TestSetDirChecked(t *testing.T) {
+	home, cfgDir := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(home, "notes"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	UseHost(nil)
+	defer UseHost(nil)
+	if _, err := ThisHost().NewSpace(AdHocSpace{Name: "scratch"}); err != nil {
+		t.Fatal(err)
+	}
+	refused := ThisHost().EditSpaces(SpaceEdit{Op: EditSetDir, Key: "scratch", Dir: "~/nope"})
+	if err := ThisHost().EditSpaces(SpaceEdit{Op: EditSetDir, Key: "scratch", Dir: "~/notes"}); err != nil {
+		t.Fatal(err)
+	}
+	hd, _ := ThisHost().Load(false)
+	got := []any{fmt.Sprint(refused), hd.AdHoc}
+	if want := []any{"~/nope is not a directory", []AdHocSpace{{Name: "scratch", Dir: filepath.Join(home, "notes")}}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
