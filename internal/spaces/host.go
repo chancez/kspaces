@@ -323,7 +323,12 @@ func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 			configured[g] = append(configured[g], root)
 		}
 	}
-	err = h.adHoc.edit(func(k *spacesFile) error { return e.apply(k, configured) })
+	err = h.adHoc.edit(func(k *spacesFile) error {
+		if e.Op == EditHide {
+			e = e.byName(k, cfg)
+		}
+		return e.apply(k, configured)
+	})
 	if err == nil && e.Op == EditRename {
 		// Its sessions, its layout and its kitty session's file here follow it.
 		err = errors.Join(moveSpaceOnHost(cfg, e.Key, e.Name), h.layouts.rename(e.Key, e.Name),

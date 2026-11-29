@@ -8,7 +8,8 @@ import (
 
 // Narrow keeps the rows, as BuildRows lists them, that keep says to: a linked or missing worktree when
 // keepLinked says so, and a space's own row when keepHead says so or when any of its rows is kept, so a
-// kept worktree shows under its space. A group's header shows above the first of its spaces kept, and on
+// kept worktree shows under its space, a hidden one under its row, which folded is kept when any of its
+// worktrees is. A group's header shows above the first of its spaces kept, and on
 // its own when it is folded and keepHead says so, as it stands for its spaces. Blank rows go between
 // spaces and above headers as BuildRows puts them.
 func Narrow(rows []Row, keepHead, keepLinked func(Row) bool) []Row {
@@ -34,10 +35,23 @@ func Narrow(rows []Row, keepHead, keepLinked func(Row) bool) []Row {
 			continue
 		}
 		var linked []Row
+		// The space's hidden worktrees' row, unfolded, until one of them is kept.
+		var fold *Row
 		for i+1 < len(rows) && rows[i+1].Space == head.Space && !rows[i+1].Main {
 			i++
-			if keepLinked(rows[i]) {
-				linked = append(linked, rows[i])
+			switch r := rows[i]; {
+			// Folded, it stands for its worktrees.
+			case r.HiddenWorktrees && r.Folded:
+				if slices.ContainsFunc(r.Space.HiddenRows(), keepLinked) {
+					linked = append(linked, r)
+				}
+			case r.HiddenWorktrees:
+				fold = &rows[i]
+			case keepLinked(r):
+				if r.Hidden && fold != nil {
+					linked, fold = append(linked, *fold), nil
+				}
+				linked = append(linked, r)
 			}
 		}
 		if len(linked) == 0 && !keepHead(head) {

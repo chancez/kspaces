@@ -14,6 +14,16 @@ func GroupKey(name string) string {
 	return "group:" + name
 }
 
+// HiddenKey is how the folded spaces name the hidden spaces' header, see BuildRows, which is folded unless
+// it is set, as hidden spaces are out of sight until asked for.
+const HiddenKey = "hidden:"
+
+// HiddenWorktreesKey is how the folded spaces name the row of the hidden worktrees of the space at root,
+// see BuildRows, folded unless it is set, as HiddenKey is.
+func HiddenWorktreesKey(root string) string {
+	return HiddenKey + root
+}
+
 // FoldKey is how the folded spaces name the space at root as host has it, on the hosts tab: its root for
 // this machine's, as the spaces tab has it, and HOST:ROOT for another host's, so folding a space under one
 // host leaves the same root under another as it is.

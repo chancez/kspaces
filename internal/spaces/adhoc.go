@@ -33,6 +33,12 @@ type AdHocSpace struct {
 	Dir    string `json:"dir,omitempty"`
 	Group  string `json:"group,omitempty"`
 	Config bool   `json:"config,omitempty"`
+	// Hidden is listed apart, under the hidden spaces' header, see BuildRows, and keeps its group and its
+	// place for when it is shown again.
+	Hidden bool `json:"hidden,omitempty"`
+	// HiddenWorktrees are a repository's linked worktrees, by directory name, listed folded at the end of
+	// its worktrees, see BuildRows.
+	HiddenWorktrees []string `json:"hidden_worktrees,omitempty"`
 }
 
 // Key names a, as SpaceEdit does: a configured space's or a repository's root, else its name.

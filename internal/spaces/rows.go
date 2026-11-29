@@ -24,8 +24,13 @@ type Row struct {
 	AdHoc bool
 	// A missing worktree of the space, see Space.Missing. Its Worktree has no path.
 	Missing bool
-	// On a space's own row: its linked worktrees are hidden. On a group's header: its spaces are.
+	// On a space's own row: its linked worktrees are hidden. On a group's header: its spaces are. On its
+	// hidden worktrees' row: they are.
 	Folded bool
+	// HiddenWorktrees is the row of the space's hidden worktrees, see Space.HiddenWorktrees, after its
+	// others, which has no Worktree; Hidden is the row of one of them.
+	HiddenWorktrees bool
+	Hidden          bool
 	// A group's header, which has no Space, heading its spaces' rows.
 	Group *Group
 	// Sessions are the provider's sessions no window shows that belong in the row's worktree, see homeOf,
@@ -39,10 +44,12 @@ type Row struct {
 	HostHeader bool
 }
 
-// Group is a group of spaces, as its header has it: its name, and its spaces in the rows' order.
+// Group is a group of spaces, as its header has it: its name, and its spaces in the rows' order. With
+// Hidden it is the hidden spaces, whatever group each is in, and has no name.
 type Group struct {
 	Name   string
 	Spaces []*Space
+	Hidden bool
 }
 
 // Blank reports whether r is the blank line between spaces, which is no entry.
@@ -74,32 +81,49 @@ func (r Row) Dir() string {
 
 // BuildRows lists the sessions that belong to no space first, then the spaces in no group, then each
 // group's header followed by its spaces, each space followed by its linked worktrees and its missing ones,
-// with a blank row between spaces and above each header, all in order's order. A space's own row opens
-// its main worktree. The linked and missing worktrees of a space whose root is in folded are left out, as
-// are the spaces of a group whose GroupKey is; the groups in hidden, by name, are left out whole. The
-// rows point into copies of others and spaces.
+// with a blank row between spaces and above each header, all in order's order, and last the hidden spaces,
+// see Space.Hidden, under a header of their own. A space's own row opens its main worktree. The linked and
+// missing worktrees of a space whose root is in folded are left out, its hidden worktrees go last, under a
+// row of their own, folded unless HiddenWorktreesKey is, and so are the spaces of a group whose
+// GroupKey is, and the hidden spaces unless HiddenKey is, or folded is nil, which folds nothing; the
+// groups in hidden, by name, are left out whole, their hidden spaces too. The rows point into copies of
+// others and spaces.
 func BuildRows(others, spaces []Space, folded, hidden map[string]bool, order Order) []Row {
 	others, spaces = order.arrange(others, spaces)
 	var rows []Row
 	for i := range others {
 		rows = append(rows, Row{Space: &others[i], Worktree: &others[i].Worktrees[0], Main: true, Other: true})
 	}
+	apart := &Group{Hidden: true}
+	var groups []*Group
 	for _, g := range order.grouped(spaces) {
-		if g.Name != "" {
-			if hidden[g.Name] {
-				continue
-			}
+		if hidden[g.Name] && g.Name != "" {
+			continue
+		}
+		shown := *g
+		shown.Spaces = slices.DeleteFunc(slices.Clone(g.Spaces), func(s *Space) bool { return s.Hidden })
+		apart.Spaces = slices.Concat(apart.Spaces, slices.DeleteFunc(slices.Clone(g.Spaces), func(s *Space) bool { return !s.Hidden }))
+		groups = append(groups, &shown)
+	}
+	if len(apart.Spaces) > 0 {
+		groups = append(groups, apart)
+	}
+	for _, g := range groups {
+		if g.Name != "" || g.Hidden {
 			if len(rows) > 0 {
 				rows = append(rows, Row{})
 			}
 			header := Row{Group: g, Folded: folded[GroupKey(g.Name)]}
+			if g.Hidden {
+				header.Folded = folded != nil && !folded[HiddenKey]
+			}
 			if rows = append(rows, header); header.Folded {
 				continue
 			}
 		}
 		for j, s := range g.Spaces {
 			// A group's first space goes right under its header.
-			if len(rows) > 0 && (j > 0 || g.Name == "") {
+			if len(rows) > 0 && (j > 0 || g.Name == "" && !g.Hidden) {
 				rows = append(rows, Row{})
 			}
 			// An ad hoc space, with no root, is a space of its one session, as the sessions in no space are.
@@ -111,15 +135,42 @@ func BuildRows(others, spaces []Space, folded, hidden map[string]bool, order Ord
 			if r.Folded {
 				continue
 			}
+			var hiddenWts []Row
 			for k := 1; k < len(s.Worktrees); k++ {
+				if s.HidesWorktree(s.Worktrees[k]) {
+					hiddenWts = append(hiddenWts, Row{Space: s, Worktree: &s.Worktrees[k], Hidden: true})
+					continue
+				}
 				rows = append(rows, Row{Space: s, Worktree: &s.Worktrees[k]})
 			}
 			for k := range s.Missing {
 				rows = append(rows, Row{Space: s, Worktree: &s.Missing[k], Missing: true})
 			}
+			if len(hiddenWts) > 0 {
+				fold := Row{Space: s, HiddenWorktrees: true, Folded: folded != nil && !folded[HiddenWorktreesKey(s.Root)]}
+				if rows = append(rows, fold); !fold.Folded {
+					rows = append(rows, hiddenWts...)
+				}
+			}
 		}
 	}
 	return rows
+}
+
+// HidesWorktree reports whether wt is one of the space's hidden linked worktrees.
+func (s Space) HidesWorktree(wt Worktree) bool {
+	return wt.Path != "" && len(s.HiddenWorktrees) > 0 && slices.Contains(s.HiddenWorktrees, filepath.Base(wt.Path))
+}
+
+// HiddenRows are the rows of the space's hidden worktrees, as an unfolded HiddenWorktrees row has them.
+func (s *Space) HiddenRows() []Row {
+	var out []Row
+	for k := 1; k < len(s.Worktrees); k++ {
+		if s.HidesWorktree(s.Worktrees[k]) {
+			out = append(out, Row{Space: s, Worktree: &s.Worktrees[k], Hidden: true})
+		}
+	}
+	return out
 }
 
 // SessionCounts is how many of sessions, a row's Sessions, still run and how many are shelved to resume.
@@ -144,7 +195,8 @@ func WithSessions(rows []Row, detached map[string]Detached) []Row {
 	out := slices.Clone(rows)
 	for i, r := range out {
 		d, ok := Detached{}, false
-		if r.Space != nil {
+		// The hidden worktrees' row is none's: each of them has its own.
+		if r.Space != nil && !r.HiddenWorktrees {
 			d, ok = detached[r.Space.Name]
 		}
 		if !ok {

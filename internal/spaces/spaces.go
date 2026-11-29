@@ -36,6 +36,10 @@ type Space struct {
 	Worktrees []Worktree
 	// The group the sidebar lists it under, as kspaces.toml's [space.NAME] says; empty for none.
 	Group string
+	// Hidden is listed apart from its group, see AdHocSpace.Hidden, and HiddenWorktrees are its linked
+	// worktrees folded away, by directory name.
+	Hidden          bool
+	HiddenWorktrees []string
 	// Missing are sessions named after a linked worktree of this space that git no longer lists, as when
 	// one is removed while its session still has windows: open or saved, with no path. See placeSessions.
 	Missing []Worktree

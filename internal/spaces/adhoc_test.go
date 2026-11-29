@@ -66,13 +66,14 @@ func TestAdHocSpaces(t *testing.T) {
 
 // This machine's spaces are listed in the order and the groups it keeps: the configured spaces it holds
 // no place for first, in the config's order and groups, then each it keeps, an ad hoc space as a space of
-// its one session starting in its directory, a configured space where its place is, in its group there.
+// its one session starting in its directory, a configured space where its place is, in its group there,
+// hidden as it is kept.
 func TestKeptSpacesListed(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	cfg := &config.Config{Space: map[string]config.SpaceSettings{"docs": {Group: "work"}, "gr": {Group: "work"}}, Groups: []string{"work"}}
 	sh := Shared{Config: cfg,
 		Spaces: []sharedSpace{{Name: "gr", Root: "/src/gr"}, {Name: "docs", Root: "/src/docs"}},
-		AdHoc:  []AdHocSpace{{Name: "scratch", Dir: "/tmp/scratch", Group: "home"}, {Root: "/src/gr", Config: true}, {Name: "notes"}},
+		AdHoc:  []AdHocSpace{{Name: "scratch", Dir: "/tmp/scratch", Group: "home"}, {Root: "/src/gr", Config: true, Hidden: true, HiddenWorktrees: []string{"old"}}, {Name: "notes", Hidden: true}},
 		Groups: []string{"home"},
 	}
 	snap := sh.View(0)
@@ -80,8 +81,8 @@ func TestKeptSpacesListed(t *testing.T) {
 	want := []any{[]Space{
 		{Name: "docs", Root: "/src/docs", Group: "work"},
 		{Name: "scratch", Group: "home", Worktrees: []Worktree{{Session: "scratch", Path: "/tmp/scratch"}}},
-		{Name: "gr", Root: "/src/gr"},
-		{Name: "notes", Worktrees: []Worktree{{Session: "notes"}}},
+		{Name: "gr", Root: "/src/gr", Hidden: true, HiddenWorktrees: []string{"old"}},
+		{Name: "notes", Hidden: true, Worktrees: []Worktree{{Session: "notes"}}},
 	}, []Space(nil), []string{"home", "work"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)

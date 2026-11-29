@@ -46,6 +46,13 @@ func TestSpaceEdits(t *testing.T) {
 		{SpaceEdit{Op: EditForget, Key: "nope"}, start, "nope: no such space"},
 		{SpaceEdit{Op: EditSetDir, Key: "notes", Dir: "/srv/notes"}, spacesFile{Spaces: []AdHocSpace{{Name: "notes", Dir: "/srv/notes"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home"}}, ""},
 		{SpaceEdit{Op: EditSetDir, Key: "/src/gr", Dir: "/srv"}, start, "/src/gr: no such space"},
+		{SpaceEdit{Op: EditHide, Key: "scratch", Hidden: true}, spacesFile{Spaces: []AdHocSpace{{Name: "notes"}, {Name: "scratch", Group: "home", Hidden: true}}, Groups: []string{"home"}}, ""},
+		{SpaceEdit{Op: EditHide, Key: "/src/gr", Config: true, Group: "work", Hidden: true},
+			spacesFile{Spaces: []AdHocSpace{{Name: "notes"}, {Name: "scratch", Group: "home"}, {Root: "/src/gr", Config: true, Group: "work", Hidden: true}}, Groups: []string{"home", "work"}}, ""},
+		{SpaceEdit{Op: EditHide, Key: "nope", Hidden: true}, start, "nope: no such space"},
+		{SpaceEdit{Op: EditHide, Key: "scratch", Worktree: "dev", Hidden: true},
+			spacesFile{Spaces: []AdHocSpace{{Name: "notes"}, {Name: "scratch", Group: "home", HiddenWorktrees: []string{"dev"}}}, Groups: []string{"home"}}, ""},
+		{SpaceEdit{Op: EditHide, Key: "scratch", Worktree: "dev"}, start, ""},
 		{SpaceEdit{Op: EditOrderGroups, Names: []string{"work", "home"}}, spacesFile{Spaces: start.Spaces, Groups: []string{"work", "home"}}, ""},
 		{SpaceEdit{Op: EditImport, Keys: []string{"/src/gr", "/src/kitty"}, Groups: map[string]string{"/src/kitty": "work"}, Names: []string{"work", "play"}},
 			spacesFile{Spaces: []AdHocSpace{{Root: "/src/gr"}, {Root: "/src/kitty", Group: "work"}, {Name: "notes"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home", "work", "play"}}, ""},
@@ -222,5 +229,26 @@ func TestGoneRecords(t *testing.T) {
 	want := [][]string{nil, {"scratch>"}, {"scratch>"}, {"scratch>", "notes>journal"}, {"notes>journal"}, {"journal>notes"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// A space hidden by its name, as `kspaces hide` names it, is the repository kept or configured of that
+// name, by its root, a configured one placed in the config's group, or the ad hoc space of that name.
+func TestHideByName(t *testing.T) {
+	cfg := config.Config{Spaces: []string{"/src/gr"}, Space: map[string]config.SpaceSettings{"gr": {Group: "work"}}}
+	k := spacesFile{Spaces: []AdHocSpace{{Root: "/src/kitty"}, {Name: "notes"}}}
+	var got []SpaceEdit
+	for _, key := range []string{"gr", "kitty", "notes", "/src/kitty", "nope"} {
+		got = append(got, SpaceEdit{Op: EditHide, Key: key, Hidden: true}.byName(&k, cfg))
+	}
+	want := []SpaceEdit{
+		{Op: EditHide, Key: "/src/gr", Config: true, Group: "work", Hidden: true},
+		{Op: EditHide, Key: "/src/kitty", Hidden: true},
+		{Op: EditHide, Key: "notes", Hidden: true},
+		{Op: EditHide, Key: "/src/kitty", Hidden: true},
+		{Op: EditHide, Key: "nope", Hidden: true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }

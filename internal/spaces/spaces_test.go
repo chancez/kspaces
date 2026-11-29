@@ -67,6 +67,14 @@ func rowNames(rows []Row) []string {
 	var ans []string
 	for _, r := range rows {
 		switch {
+		case r.HiddenWorktrees && r.Folded:
+			ans = append(ans, "[hidden worktrees] (folded)")
+		case r.HiddenWorktrees:
+			ans = append(ans, "[hidden worktrees]")
+		case r.Group != nil && r.Group.Hidden && r.Folded:
+			ans = append(ans, "[hidden] (folded)")
+		case r.Group != nil && r.Group.Hidden:
+			ans = append(ans, "[hidden]")
 		case r.Group != nil && r.Folded:
 			ans = append(ans, "["+r.Group.Name+"] (folded)")
 		case r.Group != nil:
@@ -94,6 +102,58 @@ func TestBuildRows(t *testing.T) {
 	// Folding a space with no linked worktrees changes nothing.
 	got := rowNames(BuildRows(others, spaces, map[string]bool{"/src/docs": true, "/src/kitty": true}, nil, Order{}))
 	want := []string{"default", "", "gr", "gr@dev", "gr@fix", "", "kitty", "", "docs (folded)"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
+// The hidden spaces are listed last, under their header, which is folded until HiddenKey says otherwise
+// or nothing is folded, whatever group each is in, and a group whose spaces are all hidden is left with its header alone. A
+// group left out of the list leaves its hidden spaces out too.
+func TestBuildRowsHidden(t *testing.T) {
+	spaces := []Space{
+		{Name: "gr", Root: "/src/gr", Worktrees: []Worktree{{Session: "gr"}}},
+		{Name: "old", Root: "/src/old", Hidden: true, Worktrees: []Worktree{{Session: "old"}, {Session: "old@dev"}}},
+		{Name: "kitty", Root: "/src/kitty", Group: "work", Worktrees: []Worktree{{Session: "kitty"}}, Hidden: true},
+		{Name: "dune", Root: "/src/dune", Group: "home", Worktrees: []Worktree{{Session: "dune"}}, Hidden: true},
+	}
+	got := [][]string{
+		rowNames(BuildRows(nil, spaces, map[string]bool{}, nil, Order{})),
+		rowNames(BuildRows(nil, spaces, map[string]bool{HiddenKey: true}, map[string]bool{"home": true}, Order{})),
+		rowNames(BuildRows(nil, spaces, nil, map[string]bool{"home": true}, Order{})),
+	}
+	want := [][]string{
+		{"gr", "", "[home]", "", "[work]", "", "[hidden] (folded)"},
+		{"gr", "", "[work]", "", "[hidden]", "old", "old@dev", "", "kitty"},
+		{"gr", "", "[work]", "", "[hidden]", "old", "old@dev", "", "kitty"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
+// A space's hidden worktrees go after its others and its missing ones, under a row of their own, folded
+// until HiddenWorktreesKey says otherwise or nothing is folded; a filter keeps the row when one of them
+// matches, folded, or above the match, unfolded.
+func TestBuildRowsHiddenWorktrees(t *testing.T) {
+	spaces := []Space{{Name: "gr", Root: "/src/gr", HiddenWorktrees: []string{"old", "fix"},
+		Worktrees: []Worktree{{Session: "gr", Path: "/src/gr"}, {Session: "gr@dev", Path: "/w/dev"}, {Session: "gr@fix", Path: "/w/fix"}, {Session: "gr@old", Path: "/w/old"}},
+		Missing:   []Worktree{{Session: "gr@gone"}}}}
+	fixOnly := func(rows []Row) []Row {
+		return Narrow(rows, func(Row) bool { return false }, func(r Row) bool { return r.Worktree.Session == "gr@fix" })
+	}
+	got := [][]string{
+		rowNames(BuildRows(nil, spaces, map[string]bool{}, nil, Order{})),
+		rowNames(BuildRows(nil, spaces, nil, nil, Order{})),
+		rowNames(fixOnly(BuildRows(nil, spaces, map[string]bool{}, nil, Order{}))),
+		rowNames(fixOnly(BuildRows(nil, spaces, map[string]bool{HiddenWorktreesKey("/src/gr"): true}, nil, Order{}))),
+	}
+	want := [][]string{
+		{"gr", "gr@dev", "gr@gone", "[hidden worktrees] (folded)"},
+		{"gr", "gr@dev", "gr@gone", "[hidden worktrees]", "gr@fix", "gr@old"},
+		{"gr", "[hidden worktrees] (folded)"},
+		{"gr", "[hidden worktrees]", "gr@fix"},
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q\nwant %q", got, want)
 	}

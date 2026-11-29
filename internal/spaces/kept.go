@@ -62,12 +62,12 @@ func arrangeSpaces(loaded []Space, kept []AdHocSpace, host string, groupOf func(
 	}
 	for _, a := range kept {
 		if a.Root == "" {
-			out = append(out, Space{Name: a.Name, Group: a.Group, Worktrees: []Worktree{{Session: copyOf(host, a.Name), Host: host, Path: a.Dir}}})
+			out = append(out, Space{Name: a.Name, Group: a.Group, Hidden: a.Hidden, Worktrees: []Worktree{{Session: copyOf(host, a.Name), Host: host, Path: a.Dir}}})
 			continue
 		}
 		if i := slices.IndexFunc(loaded, func(s Space) bool { return s.Root == a.Root }); i >= 0 {
 			s := loaded[i]
-			s.Group = a.Group
+			s.Group, s.Hidden, s.HiddenWorktrees = a.Group, a.Hidden, a.HiddenWorktrees
 			out = append(out, s)
 		}
 	}
