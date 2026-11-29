@@ -106,6 +106,15 @@ func (c *Client) NewSpace(a spaces.AdHocSpace) (spaces.AdHocSpace, error) {
 	return made, err
 }
 
+// CompleteDir are the server's host's directories prefix can be completed to, see spaces.CompleteDir.
+func (c *Client) CompleteDir(prefix string) ([]string, error) {
+	var dirs []string
+	err := c.call(methodCompleteDir, struct {
+		Prefix string `json:"prefix"`
+	}{prefix}, &dirs)
+	return dirs, err
+}
+
 // EditSpaces has the server's host change the spaces and groups it keeps, see spaces.SpaceEdit.
 func (c *Client) EditSpaces(e spaces.SpaceEdit) error {
 	return c.call(methodEditSpaces, e, nil)
@@ -211,7 +220,7 @@ func (c *Client) call(method string, params, result any) error {
 }
 
 // reads are the methods that change nothing the server keeps, which a call can ask again.
-var reads = map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true}
+var reads = map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true, methodCompleteDir: true}
 
 // errUnsent is a request the server never had, as on a connection already gone.
 var errUnsent = errors.New("the request was not sent")

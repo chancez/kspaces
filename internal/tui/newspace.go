@@ -40,10 +40,51 @@ type newSpaceForm struct {
 	groups []string
 	// made is the space made, its host's but not yet opened, so trying again only opens it.
 	made *spaces.AdHocSpace
+	// complete are the host's directories a path typed can be completed to, see spaces.CompleteDir, nil
+	// for none; dirs are those of what the directory field has, asked for asked.
+	complete func(prefix string) ([]string, error)
+	dirs     []string
+	asked    string
 	// newSpace makes it on the host, and is what it made, and open opens what it made for the directory
 	// typed, the host's and kitty's but in tests.
 	newSpace func(a spaces.AdHocSpace) (spaces.AdHocSpace, error)
 	open     func(made spaces.AdHocSpace, dir string) error
+}
+
+// dirsMsg are the directories the path typed, prefix, can be completed to.
+type dirsMsg struct {
+	prefix string
+	dirs   []string
+}
+
+// completeDirs asks the host for the directories what the directory field has can be completed to, when
+// it has not been asked about it yet: in the background, as another host's server is over ssh.
+func (f *newSpaceForm) completeDirs() tea.Cmd {
+	prefix := f.dir.Value()
+	if f.complete == nil || prefix == f.asked {
+		return nil
+	}
+	f.asked = prefix
+	complete := f.complete
+	return func() tea.Msg {
+		dirs, _ := complete(prefix)
+		return dirsMsg{prefix: prefix, dirs: dirs}
+	}
+}
+
+// completeDir completes the directory field as far as its directories agree, and is false when that adds
+// nothing, as tab then goes to the next field.
+func (f *newSpaceForm) completeDir() (tea.Cmd, bool) {
+	value := f.dir.Value()
+	if f.focus != 1 || len(f.dirs) == 0 || f.asked != value {
+		return nil, false
+	}
+	done := spaces.CompletedDir(value, f.dirs)
+	if done == value {
+		return nil, false
+	}
+	f.dir.fill(done)
+	return f.completeDirs(), true
 }
 
 // spaceMadeMsg is what making the space and opening it came to: made when the host made it.
@@ -76,8 +117,17 @@ func (f *newSpaceForm) setGroup(group string, groups []string) *newSpaceForm {
 	return f
 }
 
-func (f *newSpaceForm) nextField() tea.Cmd { return moveFocus(f.fields(), &f.focus, 1) }
-func (f *newSpaceForm) prevField() tea.Cmd { return moveFocus(f.fields(), &f.focus, -1) }
+func (f *newSpaceForm) nextField() tea.Cmd { return f.moveTo(1) }
+func (f *newSpaceForm) prevField() tea.Cmd { return f.moveTo(-1) }
+
+// moveTo moves the focus by delta, asking for the directory field's directories when it lands there.
+func (f *newSpaceForm) moveTo(delta int) tea.Cmd {
+	cmd := moveFocus(f.fields(), &f.focus, delta)
+	if f.focus == 1 {
+		return tea.Batch(cmd, f.completeDirs())
+	}
+	return cmd
+}
 
 // problem is why the space cannot be made as typed, nil when it can: a name that is none, or, on this
 // machine, a configured space's, or a directory that is none. Another host's spaces and directories are
@@ -169,6 +219,11 @@ func (f *newSpaceForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			in.SetWidth(max(f.width-4-labelWidth-1, 1))
 		}
 		return f, nil
+	case dirsMsg:
+		if msg.prefix == f.dir.Value() {
+			f.dirs = msg.dirs
+		}
+		return f, nil
 	case spaceMadeMsg:
 		f.busy, f.err, f.made = false, msg.err, msg.made
 		if msg.err == nil {
@@ -176,6 +231,11 @@ func (f *newSpaceForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return f, nil
 	case tea.KeyPressMsg:
+		if msg.String() == "tab" {
+			if cmd, ok := f.completeDir(); ok {
+				return f, cmd
+			}
+		}
 		on := f.fields()[f.focus]
 		msg = formKey(f.th, on, msg)
 		if keptBy(on, msg) {
@@ -196,7 +256,11 @@ func (f *newSpaceForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if f.busy {
 		return f, nil
 	}
-	return f, f.fields()[f.focus].update(msg)
+	cmd := f.fields()[f.focus].update(msg)
+	if f.focus == 1 {
+		return f, tea.Batch(cmd, f.completeDirs())
+	}
+	return f, cmd
 }
 
 func (f *newSpaceForm) View() tea.View {
@@ -216,9 +280,18 @@ func (f *newSpaceForm) render() string {
 	lines := []string{line(th.Cut(width, look.Heading("New space on "+host))...), ""}
 	lines = append(lines, fieldLines(th, "name", &f.name, width)...)
 	lines = append(lines, fieldLines(th, "directory", &f.dir, width)...)
+	if f.focus == 1 && len(f.dirs) > 0 && f.asked == f.dir.Value() {
+		var names []string
+		for _, d := range f.dirs {
+			names = append(names, filepath.Base(d)+"/")
+		}
+		lines = append(lines, strings.Repeat(" ", labelWidth)+line(th.Cut(max(width-labelWidth, 1), look.Muted(strings.Join(names, "  ")))...))
+	}
 	lines = append(lines, fieldLines(th, "group", &f.group, width)...)
 	if len(f.groups) > 0 {
-		lines = append(lines, wrappedLines(th, width, look.Muted(strings.Repeat(" ", labelWidth)+"groups: "+strings.Join(f.groups, ", ")))...)
+		for _, row := range wrappedLines(th, max(width-labelWidth, 1), look.Muted("groups: "+strings.Join(f.groups, ", "))) {
+			lines = append(lines, strings.Repeat(" ", labelWidth)+row)
+		}
 	}
 	lines = append(lines, "")
 	name, typed := strings.TrimSpace(f.name.Value()), strings.TrimSpace(f.dir.Value())
@@ -278,7 +351,7 @@ func RunNewSpace(ctx context.Context, cfg config.Config, host, dir, group string
 	defer hangUp()
 	f := newNewSpaceForm(cfg, host, dir)
 	f.setGroup(group, groupsOn(cfg, host))
-	f.newSpace = h.NewSpace
+	f.newSpace, f.complete = h.NewSpace, h.CompleteDir
 	f.open = func(made spaces.AdHocSpace, dir string) error {
 		wt, err := spaces.MadeWorktree(cfg, host, made, dir)
 		if err != nil {

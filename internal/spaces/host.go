@@ -60,6 +60,8 @@ type Host interface {
 	RemoveSpace(name string) error
 	// EditSpaces changes the spaces and groups the host keeps, see SpaceEdit.
 	EditSpaces(e SpaceEdit) error
+	// CompleteDir are the host's directories prefix can be completed to, see CompleteDir.
+	CompleteDir(prefix string) ([]string, error)
 }
 
 var (
@@ -324,6 +326,9 @@ func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 	h.Load(true)
 	return err
 }
+
+// CompleteDir are this host's directories prefix can be completed to.
+func (h *LocalHost) CompleteDir(prefix string) ([]string, error) { return CompleteDir(prefix), nil }
 
 // Subscribe calls f with every load that changes the host data.
 func (h *LocalHost) Subscribe(f func(HostData)) (stop func()) {

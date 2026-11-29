@@ -74,6 +74,7 @@ func (h *scriptedHost) LoadLayouts([]CopyLayout) ([]CopyLayout, error)        { 
 func (h *scriptedHost) SaveLayout(string, int64, SharedLayout) (int64, error) { return 0, nil }
 func (h *scriptedHost) NewSpace(a AdHocSpace) (AdHocSpace, error)             { return a, nil }
 func (h *scriptedHost) RemoveSpace(string) error                              { return nil }
+func (h *scriptedHost) CompleteDir(string) ([]string, error)                  { return nil, nil }
 func (h *scriptedHost) EditSpaces(SpaceEdit) error                            { return nil }
 func (h *scriptedHost) Refresh() error                                        { return nil }
 func (h *scriptedHost) Subscribe(func(HostData)) (stop func())                { return func() {} }

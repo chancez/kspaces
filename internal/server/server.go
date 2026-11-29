@@ -286,6 +286,14 @@ func (c *serverConn) answer(msg message) (any, error) {
 			return made, err
 		}
 		return struct{}{}, h.RemoveSpace(p.Name)
+	case methodCompleteDir:
+		var p struct {
+			Prefix string `json:"prefix"`
+		}
+		if err := json.Unmarshal(msg.Params, &p); err != nil {
+			return nil, err
+		}
+		return h.CompleteDir(p.Prefix)
 	case methodEditSpaces:
 		var e spaces.SpaceEdit
 		if err := json.Unmarshal(msg.Params, &e); err != nil {

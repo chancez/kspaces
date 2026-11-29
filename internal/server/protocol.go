@@ -41,6 +41,8 @@ const (
 	methodNewSpace    = "new-space"
 	methodRemoveSpace = "remove-space"
 	methodEditSpaces  = "edit-spaces"
+	// The host's directories a path typed can be completed to, see spaces.CompleteDir.
+	methodCompleteDir = "complete-dir"
 	// methodUpdate is the push of the host data to a client that subscribed.
 	methodUpdate = "update"
 )

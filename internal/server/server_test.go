@@ -113,6 +113,10 @@ func (h *fakeHost) EditSpaces(e spaces.SpaceEdit) error {
 	return nil
 }
 
+func (h *fakeHost) CompleteDir(prefix string) ([]string, error) {
+	return []string{prefix + "src/"}, nil
+}
+
 func (h *fakeHost) Refresh() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -496,6 +500,9 @@ func TestClientWorktrees(t *testing.T) {
 		}
 		if err := c.EditSpaces(spaces.SpaceEdit{Op: spaces.EditPlace, Key: "notes", Group: "work"}); err != nil {
 			t.Fatal(err)
+		}
+		if dirs, err := c.CompleteDir("~/"); err != nil || !reflect.DeepEqual(dirs, []string{"~/src/"}) {
+			t.Errorf("CompleteDir = %q, %v", dirs, err)
 		}
 		want := []string{"new /src/gr dev main", "new /src/gr taken ", "remove /src/gr/.worktrees/dev {Force:true DeleteBranch:true ForceBranch:false}",
 			"new-space scratch /tmp/x", "remove-space scratch", "edit-spaces place notes work"}

@@ -77,6 +77,7 @@ JSON, one message per line, over the socket, or over ssh to another host:
 | `remove-worktree` | `{"path", "delete_branch", "force"}` | the host data without it |
 | `new-space` | `{"name", "dir", "root", "group"}` | `{}`; an ad hoc space by its name, or a repository by its root, the host keeps, in the host data's `ad_hoc`, checked and resolved there |
 | `remove-space` | `{"name"}` | `{}`; ends the provider's sessions in it there, removes the provider's space, and forgets it |
+| `complete-dir` | `{"prefix"}` | the host's directories the path typed completes to, `~/` for its home, as a form completes a directory there |
 | `edit-spaces` | a `SpaceEdit`: `{"op", "key", "group", "name", "keys", ...}` | `{}`; places, arranges and renames the spaces the host keeps, and makes, renames, orders and removes its groups, in the host data's `ad_hoc` and `groups` |
 | `load-layouts` | `{"layouts": [{"key", "revision"}...]}` | `{"layouts": [...]}`: those at another revision, 0 for none |
 | `save-layout` | `{"key", "revision", "layout"}` | `{"revision"}`, or an error when not the latest |

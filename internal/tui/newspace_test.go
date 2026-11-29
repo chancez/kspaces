@@ -195,3 +195,51 @@ func TestNewSpaceFormGroup(t *testing.T) {
 		t.Errorf("said %v, made %+v; the form:\n%s", got, made, says())
 	}
 }
+
+// The directory field lists the host's directories what is typed completes to, as the host says, and tab
+// completes it as far as they agree, then goes on to the next field.
+func TestNewSpaceFormCompletes(t *testing.T) {
+	var asked []string
+	f := newNewSpaceForm(config.Config{}, "white", "")
+	f.complete = func(prefix string) ([]string, error) {
+		asked = append(asked, prefix)
+		if prefix == "~/s" {
+			return []string{"~/src/", "~/srv/"}, nil
+		}
+		if prefix == "~/sr" {
+			return []string{"~/src/", "~/srv/"}, nil
+		}
+		return nil, nil
+	}
+	f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
+	// Only the host's answers, as a field's blink goes on for ever.
+	var drain func(cmd tea.Cmd)
+	drain = func(cmd tea.Cmd) {
+		if cmd == nil {
+			return
+		}
+		switch msg := cmd().(type) {
+		case tea.BatchMsg:
+			for _, c := range msg {
+				drain(c)
+			}
+		case dirsMsg:
+			f.Update(msg)
+		}
+	}
+	_, cmd := f.Update(keyMsg("tab"))
+	drain(cmd)
+	for _, r := range "~/s" {
+		_, cmd = f.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+		drain(cmd)
+	}
+	shown := strings.Contains(strings.Join(formScreen(f), "\n"), "src/  srv/")
+	_, cmd = f.Update(keyMsg("tab"))
+	drain(cmd)
+	completed := f.dir.Value()
+	_, cmd = f.Update(keyMsg("tab"))
+	drain(cmd)
+	if !shown || completed != "~/sr" || f.focus != 2 {
+		t.Errorf("shown %v, completed to %q, focus %d, asked %q", shown, completed, f.focus, asked)
+	}
+}
