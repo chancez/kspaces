@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/sahilm/fuzzy"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/status"
@@ -71,10 +73,19 @@ func (s PickScope) String() string { return scopeNames[s] }
 
 // pickItemsFrom lists what scope has: the windows that report a status first, most urgent first, then
 // every session and worktree in sidebar order, a grouped space's under its group's name, so a query finds
-// them by it; then the windows, see paneItems.
+// them by it, then each other host's, by name, under the host's; then the windows, see paneItems.
 func pickItemsFrom(snap spaces.Snapshot, panes []spaces.Pane, scope PickScope) pickItems {
 	var items pickItems
 	rows := spaces.BuildRows(snap.Others, snap.Spaces, nil, nil, snap.Order)
+	for _, v := range spaces.HostViews(snap.Others, snap.Spaces, snap.Sessions, snap.Detached, snap.Remotes) {
+		if v.Host == "" {
+			continue
+		}
+		for _, r := range spaces.BuildRows(v.Others, v.Spaces, nil, nil, spaces.Order{Groups: v.Groups}) {
+			r.Host = v.Host
+			rows = append(rows, r)
+		}
+	}
 	if scope != ScopeWindows {
 		items = append(items, spaceItems(snap, rows)...)
 	}
@@ -125,12 +136,15 @@ func spaceItems(snap spaces.Snapshot, rows []spaces.Row) pickItems {
 	return items
 }
 
-// rowName is what the picker calls a worktree's row: its space, after its group, and its directory but for
-// the main worktree.
+// rowName is what the picker calls a worktree's row: its space, after its host's name for another host's
+// and its group, and its directory but for the main worktree.
 func rowName(r spaces.Row) string {
 	name := r.Space.Name
 	if r.Space.Group != "" {
 		name = r.Space.Group + " / " + name
+	}
+	if r.Host != "" {
+		name = r.Host + ": " + name
 	}
 	if !r.Main {
 		name += " / " + r.Dir()
@@ -138,8 +152,8 @@ func rowName(r spaces.Row) string {
 	return name
 }
 
-// paneItems are the windows of panes, each named for its worktree's row, else its session, else its tab,
-// with what runs in it and its title. panes are the most recently focused first, so the first is the
+// paneItems are the windows of panes, each named for its worktree's row, else its session, another host's
+// copy's after the host's name as rowName has it, else its tab, with what runs in it and its title. panes are the most recently focused first, so the first is the
 // window the picker is for, which comes last as switching to it does nothing.
 func paneItems(snap spaces.Snapshot, rows []spaces.Row, panes []spaces.Pane) pickItems {
 	names := map[string]string{}
@@ -158,7 +172,11 @@ func paneItems(snap spaces.Snapshot, rows []spaces.Row, panes []spaces.Pane) pic
 	items := make(pickItems, 0, len(panes))
 	for i := range panes {
 		p := &panes[i]
-		name := cmp.Or(names[p.Session], p.Session, p.Tab)
+		session := p.Session
+		if host, s := spaces.SplitCopy(p.Session); host != "" {
+			session = host + ": " + s
+		}
+		name := cmp.Or(names[p.Session], session, p.Tab)
 		detail := p.Program
 		if p.Title != "" && p.Title != p.Program {
 			detail = joinDetail(detail, p.Title)
@@ -184,8 +202,9 @@ type picker struct {
 	self  int
 	scope PickScope
 	snap  spaces.Snapshot
-	// kitty's windows, nil until loaded.
+	// kitty's windows, nil until loaded, and the other hosts, nil until they are.
 	panes   []spaces.Pane
+	remotes *remotesMsg
 	items   pickItems
 	matches fuzzy.Matches
 	input   textinput.Model
@@ -216,6 +235,12 @@ func newPicker(self int, scope PickScope) *picker {
 	return m
 }
 
+// remotesMsg is the other hosts, see spaces.LoadRemotes.
+type remotesMsg struct {
+	views map[string]spaces.RemoteView
+	git   map[string]gitstate.State
+}
+
 // panesMsg is kitty's windows, as the picker lists them.
 type panesMsg struct {
 	panes []spaces.Pane
@@ -237,7 +262,29 @@ func (m *picker) Init() tea.Cmd {
 		}
 		panes, err := spaces.Panes(cfg)
 		return panesMsg{panes: panes, err: err}
+	}, func() tea.Msg {
+		cfg, err := config.Load()
+		if err != nil {
+			return nil
+		}
+		views, git := spaces.LoadRemotes(cfg)
+		return remotesMsg{views: views, git: git}
 	})
+}
+
+// withRemotes is snap with the other hosts the picker has loaded, and their git states.
+func (m *picker) withRemotes(snap spaces.Snapshot) spaces.Snapshot {
+	if m.remotes == nil {
+		return snap
+	}
+	snap.Remotes = m.remotes.views
+	git := maps.Clone(snap.Git)
+	if git == nil {
+		git = map[string]gitstate.State{}
+	}
+	maps.Copy(git, m.remotes.git)
+	snap.Git = git
+	return snap
 }
 
 // setScope lists what scope has, the cursor on its first entry.
@@ -343,7 +390,17 @@ func (m *picker) update(msg tea.Msg) tea.Cmd {
 	case spaces.Snapshot:
 		m.err, m.choosing = msg.Err, false
 		if msg.Config != nil {
-			m.snap, m.items = msg, pickItemsFrom(msg, m.panes, m.scope)
+			m.snap = m.withRemotes(msg)
+			m.items = pickItemsFrom(m.snap, m.panes, m.scope)
+			m.filter()
+		}
+		return nil
+	case remotesMsg:
+		// Listed after this machine's, so the cursor stays on what it was on.
+		m.remotes = &msg
+		if m.snap.Config != nil {
+			m.snap = m.withRemotes(m.snap)
+			m.items = pickItemsFrom(m.snap, m.panes, m.scope)
 			m.filter()
 		}
 		return nil

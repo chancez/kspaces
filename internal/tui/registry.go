@@ -1534,16 +1534,16 @@ func init() {
 
 	// The same forms as the sidebar's rows, in the same order, on the same keys, which the menu takes as
 	// the query does not see them while it is open.
-	pickRows := []*rowAction{rowRunCommand, rowOpenLayout, rowSaveAsLayout, rowCloseSession, rowSuspendSession,
+	pickRowActions = []*rowAction{rowRunCommand, rowOpenLayout, rowSaveAsLayout, rowCloseSession, rowSuspendSession,
 		rowOpenPR, rowRemoveWorktree, rowForgetSession, rowNewWorktree, rowNewWorktreeFromPR, rowNewWorktreeFromIssue,
 		rowCleanup, rowTrustConfig}
 	pickActs := []*interact.Action[*picker, pickRowSubject]{actPickOpen, actPickOpenPlain}
-	for _, r := range pickRows {
+	for _, r := range pickRowActions {
 		pickActs = append(pickActs, onPick(r))
 	}
 	pickRowKind = interact.NewKind(func(s pickRowSubject) string { return s.row.Space.Name }, pickActs...)
 	pickRowKind.Bind(actPickOpenPlain, "o", "open without the default layout", "o")
-	for i, r := range pickRows {
+	for i, r := range pickRowActions {
 		bindRow(pickRowKind, pickActs[2+i], r)
 	}
 	thePickRows = interact.List(pickRowKind)
@@ -1749,6 +1749,9 @@ func init() {
 	listKind.Bind(actListQuit, "ctrl+c", "quit", "ctrl+c")
 	theChoiceList = interact.List(listKind)
 }
+
+// pickRowActions are the forms the picker's rows offer, see init.
+var pickRowActions []*rowAction
 
 // Targets: the subjects on screen, each in its place.
 

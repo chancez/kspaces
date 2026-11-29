@@ -780,11 +780,16 @@ filter's keys.
 button on its SPACES title, left of the funnel, an overlay over the window the key was pressed in, or
 beside the sidebar, or a 120 by 32 panel for it, as `[sidebar] popup` says, lists the status entries and then
 every session and worktree in the sidebar's order, narrowed by a fuzzy query. A space in a group is listed
-after its group's name, `work / gr` and `work / gr / dev`, so the group's name finds its entries.
+after its group's name, `work / gr` and `work / gr / dev`, so the group's name finds its entries. Then
+each host of `[hosts]`, by name, each of its entries after the host's name, `white: lab / homelab`, as
+the list by host has them: the picker asks each host's server when it opens, so they are listed a moment
+after this machine's, and a host that does not answer in five seconds has none. Another host's entry's
+menu offers what the sidebar's does on it.
 
 That is its **Spaces** scope. **Windows** lists every kitty window but kspaces' own, the most recently
 focused first and the one the picker is for last, each named for its worktree's entry, else its session,
-else its tab, with what runs in it and its title: `gr / dev  nvim main.go`. What runs is found as
+else its tab, with what runs in it and its title: `gr / dev  nvim main.go`, another host's copy after the
+host's name, as in the Spaces scope, `white: homelab / dns  nvim`. What runs is found as
 [saving a layout](kitty.md#saving-a-layout) finds it: the command the shell reports running, for a window showing a
 session provider's session what the provider says it runs, else the program in its foreground; nothing for
 the shell at its prompt. **All** lists both. `kspaces pick --scope spaces|windows|all` says which it lists,

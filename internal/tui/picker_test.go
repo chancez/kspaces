@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -641,5 +642,60 @@ func TestPickerWindows(t *testing.T) {
 	wantDetails := []string{"gr", "", "session  gr", "tab      untitled", "title    nvim main.go", "runs     nvim main.go", "cwd      unknown"}
 	if !reflect.DeepEqual(details, wantDetails) || m.screenWindow() != 10 {
 		t.Errorf("preview of gr's nvim: screen of %d,\n%q\nwant\n%q", m.screenWindow(), details, wantDetails)
+	}
+}
+
+// Once the other hosts load, the spaces scope lists their sessions and worktrees after this machine's,
+// each named after its host, a host that did not load having none; the windows scope names another host's
+// copy after its host, as the spaces scope does, whether or not the host loaded. Another host's row offers
+// only what acts on kitty here.
+func TestPickerOtherHosts(t *testing.T) {
+	m := newPicker(0, ScopeSpaces)
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 40})
+	m.Update(fixture(time.Now()))
+	m.Update(remotesMsg{views: remoteFixture().Remotes})
+	m.Update(panesMsg{panes: []spaces.Pane{
+		{Window: 11, Session: "gr@dev", FocusedAt: 9},
+		{Window: 40, Session: "white:homelab@dns", Program: "nvim", FocusedAt: 8},
+		{Window: 41, Session: "dune:far", Program: "htop", FocusedAt: 7},
+	}})
+	texts := func() []string {
+		var out []string
+		for _, it := range m.items {
+			out = append(out, it.text)
+		}
+		return out
+	}
+	spacesGot := texts()
+	m.setScope(ScopeWindows)
+	got := []any{spacesGot[len(spacesGot)-3:], texts()}
+	want := []any{
+		[]string{"white: default", "white: homelab  main", "white: homelab / dns  dns"},
+		[]string{"white: homelab / dns  nvim", "dune: far  htop", "gr / dev"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+
+	// The row's actions, as the sidebar offers them on the same row.
+	m.setScope(ScopeSpaces)
+	typeInto(m, "white: homelab / dns")
+	m.openPickMenu()
+	var picked []string
+	for _, it := range m.menu.items {
+		picked = append(picked, it.Title)
+	}
+	e := newSidebarEnv(t)
+	e.m.Update(remoteFixture())
+	e.m.render()
+	e.click(fmt.Sprintf(entryZone, e.hostRow("white", "white:homelab@dns")), tea.MouseRight)
+	var offered []string
+	for _, it := range e.m.menu.items {
+		if slices.Contains(picked, it.Title) || slices.ContainsFunc(pickRowActions, func(a *rowAction) bool { return a.title == it.Title }) {
+			offered = append(offered, it.Title)
+		}
+	}
+	if !reflect.DeepEqual(picked, offered) {
+		t.Errorf("white's dns offers %q in the picker, %q in the sidebar", picked, offered)
 	}
 }
