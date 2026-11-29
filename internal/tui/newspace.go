@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/textinput"
@@ -33,8 +34,10 @@ type newSpaceForm struct {
 	width   int
 	zones   map[string][]look.Zone
 	buttons controls[*newSpaceForm]
-	// group is the group it goes in, empty for none.
-	group string
+	// group is the group it goes in, empty for none, and groups the host's, which the field lists: a name
+	// of none of them makes a new group.
+	group  lineField
+	groups []string
 	// made is the space made, its host's but not yet opened, so trying again only opens it.
 	made *spaces.AdHocSpace
 	// newSpace makes it on the host, and is what it made, and open opens what it made for the directory
@@ -53,7 +56,7 @@ type spaceMadeMsg struct {
 func newNewSpaceForm(cfg config.Config, host, dir string) *newSpaceForm {
 	th := look.New(true)
 	f := &newSpaceForm{th: th, cfg: cfg, host: host,
-		name: newLineField(th, "the space's name"), dir: newLineField(th, "the home directory")}
+		name: newLineField(th, "the space's name"), dir: newLineField(th, "the home directory"), group: newLineField(th, "no group")}
 	f.dir.fill(dir)
 	moveFocus(f.fields(), &f.focus, 0)
 	return f
@@ -61,7 +64,17 @@ func newNewSpaceForm(cfg config.Config, host, dir string) *newSpaceForm {
 
 func (f *newSpaceForm) Init() tea.Cmd { return textinput.Blink }
 
-func (f *newSpaceForm) fields() []field { return []field{&f.name, &f.dir} }
+func (f *newSpaceForm) fields() []field { return []field{&f.name, &f.dir, &f.group} }
+
+// chosenGroup is the group typed, empty for none.
+func (f *newSpaceForm) chosenGroup() string { return strings.TrimSpace(f.group.Value()) }
+
+// setGroup fills the group in, and is f.
+func (f *newSpaceForm) setGroup(group string, groups []string) *newSpaceForm {
+	f.group.fill(group)
+	f.groups = groups
+	return f
+}
 
 func (f *newSpaceForm) nextField() tea.Cmd { return moveFocus(f.fields(), &f.focus, 1) }
 func (f *newSpaceForm) prevField() tea.Cmd { return moveFocus(f.fields(), &f.focus, -1) }
@@ -70,6 +83,11 @@ func (f *newSpaceForm) prevField() tea.Cmd { return moveFocus(f.fields(), &f.foc
 // machine, a configured space's, or a directory that is none. Another host's spaces and directories are
 // the host's to check, as this machine's config is not its.
 func (f *newSpaceForm) problem() error {
+	if g := f.chosenGroup(); g != "" {
+		if err := spaces.CheckGroupName(g); err != nil {
+			return err
+		}
+	}
 	name, dir := strings.TrimSpace(f.name.Value()), strings.TrimSpace(f.dir.Value())
 	if name == "" && dir == "" {
 		return nil
@@ -125,7 +143,7 @@ func (f *newSpaceForm) ready() bool {
 // create has the host make the space, then opens it.
 func (f *newSpaceForm) create() tea.Cmd {
 	f.busy, f.err = true, nil
-	newSpace, open, host, group := f.newSpace, f.open, f.host, f.group
+	newSpace, open, host, group := f.newSpace, f.open, f.host, f.chosenGroup()
 	name, dir := strings.TrimSpace(f.name.Value()), strings.TrimSpace(f.dir.Value())
 	if host == "" {
 		dir, _ = spaces.AdHocDir(dir)
@@ -147,7 +165,7 @@ func (f *newSpaceForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		f.width = msg.Width
-		for _, in := range []*lineField{&f.name, &f.dir} {
+		for _, in := range []*lineField{&f.name, &f.dir, &f.group} {
 			in.SetWidth(max(f.width-4-labelWidth-1, 1))
 		}
 		return f, nil
@@ -198,11 +216,19 @@ func (f *newSpaceForm) render() string {
 	lines := []string{line(th.Cut(width, look.Heading("New space on "+host))...), ""}
 	lines = append(lines, fieldLines(th, "name", &f.name, width)...)
 	lines = append(lines, fieldLines(th, "directory", &f.dir, width)...)
+	lines = append(lines, fieldLines(th, "group", &f.group, width)...)
+	if len(f.groups) > 0 {
+		lines = append(lines, wrappedLines(th, width, look.Muted(strings.Repeat(" ", labelWidth)+"groups: "+strings.Join(f.groups, ", ")))...)
+	}
 	lines = append(lines, "")
 	name, typed := strings.TrimSpace(f.name.Value()), strings.TrimSpace(f.dir.Value())
 	in := ""
-	if f.group != "" {
-		in = ", in " + f.group
+	switch g := f.chosenGroup(); {
+	case g == "":
+	case slices.Contains(f.groups, g):
+		in = ", in " + g
+	default:
+		in = ", in a new group " + g
 	}
 	repo, isRepo := f.repo()
 	switch {
@@ -251,7 +277,8 @@ func RunNewSpace(ctx context.Context, cfg config.Config, host, dir, group string
 	}
 	defer hangUp()
 	f := newNewSpaceForm(cfg, host, dir)
-	f.group, f.newSpace = group, h.NewSpace
+	f.setGroup(group, groupsOn(cfg, host))
+	f.newSpace = h.NewSpace
 	f.open = func(made spaces.AdHocSpace, dir string) error {
 		wt, err := spaces.MadeWorktree(cfg, host, made, dir)
 		if err != nil {

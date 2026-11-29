@@ -25,7 +25,7 @@ func TestNewSpaceForm(t *testing.T) {
 	f := newNewSpaceForm(cfg, "", "")
 	f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
 	screen := func(name, dir, says, buttons string) []string {
-		return []string{"", "  New space on " + hostName(""), "", "  name       " + name, "  directory  " + dir, "", "  " + says, "", "   " + buttons, ""}
+		return []string{"", "  New space on " + hostName(""), "", "  name       " + name, "  directory  " + dir, "  group      no group", "", "  " + says, "", "   " + buttons, ""}
 	}
 	if got, want := formScreen(f), screen("the space's name", "the home directory", "Name the space, or a directory: one in a repository adds the repository", "Make    Cancel esc   tab next field"); !reflect.DeepEqual(got, want) {
 		t.Errorf("empty:\n%q\nwant\n%q", got, want)
@@ -82,7 +82,7 @@ func TestNewSpaceForm(t *testing.T) {
 		}
 		f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
 		typeInto(f, "scratch")
-		if says := formScreen(f)[6]; says != "  "+c.says {
+		if says := formScreen(f)[7]; says != "  "+c.says {
 			t.Errorf("on %q in %q it says %q, want %q", c.host, c.dir, says, c.says)
 		}
 		_, cmd := f.Update(keyMsg("enter"))
@@ -168,5 +168,30 @@ func TestNewSpaceFormWraps(t *testing.T) {
 		if !strings.Contains(text, want) || strings.Contains(text, "\u2026") {
 			t.Errorf("the form says\n%s\nwant %q in it, uncut", text, want)
 		}
+	}
+}
+
+// The form says the group the space goes in, the one it was opened from at first, which can be changed
+// to another of the host's, or to a name of none, which makes a new group.
+func TestNewSpaceFormGroup(t *testing.T) {
+	var made []spaces.AdHocSpace
+	f := newNewSpaceForm(config.Config{}, "white", "").setGroup("work", []string{"work", "home"})
+	f.newSpace = func(a spaces.AdHocSpace) (spaces.AdHocSpace, error) { made = append(made, a); return a, nil }
+	f.open = func(spaces.AdHocSpace, string) error { return nil }
+	f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
+	typeInto(f, "scratch")
+	says := func() string { return strings.Join(formScreen(f), "\n") }
+	var got []bool
+	got = append(got, strings.Contains(says(), "groups: work, home"), strings.Contains(says(), "on white, in work,"))
+	f.focus = 2
+	f.group.Focus()
+	f.Update(keyMsg("ctrl+u"))
+	typeInto(f, "play")
+	got = append(got, strings.Contains(says(), "on white, in a new group play,"))
+	if _, cmd := f.Update(keyMsg("enter")); cmd != nil {
+		f.Update(cmd())
+	}
+	if !reflect.DeepEqual(got, []bool{true, true, true}) || len(made) != 1 || made[0].Group != "play" {
+		t.Errorf("said %v, made %+v; the form:\n%s", got, made, says())
 	}
 }
