@@ -666,6 +666,57 @@ func TestClientRetriesReadsAlone(t *testing.T) {
 	})
 }
 
+// A call the server never answers, as over an ssh link that died, gives the connection up, so the next
+// call connects again rather than wait on it too.
+func TestClientDropsSilentServer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ln := newPipes()
+		defer ln.Close()
+		conns := 0
+		go func() {
+			for {
+				conn, err := ln.Accept()
+				if err != nil {
+					return
+				}
+				conns++
+				silent := conns == 1
+				go func() {
+					defer conn.Close()
+					dec, enc := json.NewDecoder(conn), json.NewEncoder(conn)
+					for {
+						var msg message
+						if err := dec.Decode(&msg); err != nil {
+							return
+						}
+						switch {
+						case msg.Method == methodHello:
+							res, _ := json.Marshal(Hello{Protocol: Protocol, Version: "v1"})
+							enc.Encode(message{ID: msg.ID, Result: res})
+						case !silent:
+							res, _ := json.Marshal(grData)
+							enc.Encode(message{ID: msg.ID, Result: res})
+						}
+					}
+				}()
+			}
+		}()
+		c := NewClient(ln.dial, "v1")
+		defer c.Close()
+		start := time.Now()
+		_, firstErr := c.Load(true)
+		took := time.Since(start)
+		second, secondErr := c.Load(true)
+		want := fmt.Sprintf("the kspaces server did not answer load in %s", callTimeout)
+		if firstErr == nil || firstErr.Error() != want || took != callTimeout {
+			t.Errorf("first Load = %v after %s, want %q after %s", firstErr, took, want, callTimeout)
+		}
+		if secondErr != nil || !reflect.DeepEqual(second, grData) || time.Since(start) != callTimeout || conns != 2 {
+			t.Errorf("second Load = %+v, %v after %s on %d connections, want it at once on a second", second, secondErr, time.Since(start), conns)
+		}
+	})
+}
+
 // One server keeps a state directory at a time: a second at another socket, as started in another
 // environment, is refused saying which holds it, and a client that would reach it starts none; once the
 // first goes, another may.

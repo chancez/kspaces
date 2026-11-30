@@ -14,7 +14,8 @@ import (
 	"github.com/chancez/kspaces/internal/spaces"
 )
 
-// callTimeout is how long a call waits for its answer: a load runs git for every space.
+// callTimeout is how long a call waits for its answer, a load running git for every space, before the
+// connection is given up.
 const callTimeout = time.Minute
 
 // ErrNewer is a server of a newer protocol than the client's, as when kspaces was installed again under a
@@ -402,9 +403,10 @@ func (cn *clientConn) call(method string, params, result any) error {
 			return cn.err
 		}
 	case <-timer.C:
-		cn.mu.Lock()
-		delete(cn.calls, id)
-		cn.mu.Unlock()
-		return fmt.Errorf("the kspaces server did not answer %s in %s", method, callTimeout)
+		// As over an ssh link that died without a word: the next call connects again rather than wait on it
+		// too.
+		err := fmt.Errorf("the kspaces server did not answer %s in %s", method, callTimeout)
+		cn.close(fmt.Errorf("%w: %w", errGone, err))
+		return err
 	}
 }
