@@ -353,6 +353,12 @@ func fakeServer(t *testing.T, ln *pipes, protocol int, exited *int) {
 					enc.Encode(message{ID: msg.ID, Result: json.RawMessage("{}")})
 					ln.Close()
 					return
+				case methodEditSpaces:
+					var e spaces.SpaceEdit
+					json.Unmarshal(msg.Params, &e)
+					enc.Encode(message{ID: msg.ID, Error: fmt.Sprintf("no edit %q", e.Op)})
+				default:
+					enc.Encode(message{ID: msg.ID, Error: fmt.Sprintf("no method %q", msg.Method)})
 				}
 			}
 		}()
@@ -402,6 +408,49 @@ func TestClientProtocols(t *testing.T) {
 		go fakeServer(t, newer, Protocol+1, &exited)
 		if _, err := NewClient(newer.dial, "v2").Load(false); !errors.Is(err, ErrNewer) {
 			t.Errorf("Load from a newer server = %v, want %v", err, ErrNewer)
+		}
+	})
+}
+
+// Another host's server of an older kspaces is an error naming the host, to update there: of protocol 2,
+// from before complete-dir and the set-dir and hide edits, and of this protocol but built before a method
+// or an edit it is asked. This machine's own is replaced instead, and its errors are as it says.
+func TestClientOlderRemote(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		exited := 0
+		two := newPipes()
+		defer two.Close()
+		go fakeServer(t, two, 2, &exited)
+		remote := NewClient(two.dial, "v3")
+		defer remote.Close()
+		remote.host = "me@white"
+		want := fmt.Sprintf("me@white runs an older kspaces, old, of protocol 2, where this one speaks %d: update it there", Protocol)
+		if _, err := remote.CompleteDir("~/"); err == nil || err.Error() != want {
+			t.Errorf("CompleteDir on protocol 2 = %v, want %q", err, want)
+		}
+
+		same := newPipes()
+		defer same.Close()
+		go fakeServer(t, same, Protocol, &exited)
+		remote = NewClient(same.dial, "v3")
+		defer remote.Close()
+		remote.host = "me@white"
+		_, dirErr := remote.CompleteDir("~/")
+		editErr := remote.EditSpaces(spaces.SpaceEdit{Op: spaces.EditHide, Key: "gr"})
+		got := []string{dirErr.Error(), editErr.Error()}
+		wantErrs := []string{
+			`me@white runs an older kspaces, old, with no method "complete-dir": update it there`,
+			`me@white runs an older kspaces, old, with no edit "hide": update it there`,
+		}
+		if !reflect.DeepEqual(got, wantErrs) {
+			t.Errorf("errors %q, want %q", got, wantErrs)
+		}
+
+		local := NewClient(same.dial, "v3")
+		defer local.Close()
+		local.replace = func(*Client, *clientConn) error { return nil }
+		if _, err := local.CompleteDir("~/"); err == nil || err.Error() != `no method "complete-dir"` {
+			t.Errorf("CompleteDir of this machine's server = %v", err)
 		}
 	})
 }

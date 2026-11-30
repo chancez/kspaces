@@ -12,7 +12,9 @@ import (
 // NewRemote is a client of the server on another machine, reached by `ssh DEST KSPACES server proxy`,
 // kspaces at version. Not its to replace: a server there of another protocol is an error.
 func NewRemote(dest, kspaces, version string) *Client {
-	return NewClient(func() (io.ReadWriteCloser, error) { return dialSSH(dest, kspaces) }, version)
+	c := NewClient(func() (io.ReadWriteCloser, error) { return dialSSH(dest, kspaces) }, version)
+	c.host = dest
+	return c
 }
 
 // sshArgs are ssh's arguments to run kspaces server proxy on dest: without a terminal, and failing rather

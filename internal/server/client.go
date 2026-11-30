@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,6 +30,8 @@ type Client struct {
 	// waits until it has. Nil for a server that is not the client's to replace, as another host's.
 	replace func(c *Client, cn *clientConn) error
 	version string
+	// host is what the errors call the server's host when it does not say, empty for none.
+	host string
 
 	mu   sync.Mutex
 	conn *clientConn
@@ -213,10 +216,28 @@ func (c *Client) call(method string, params, result any) error {
 		}
 		err = cn.call(method, params, result)
 		if !errors.Is(err, errGone) || try > 0 || !reads[method] && !errors.Is(err, errUnsent) {
-			return err
+			return c.older(cn, err)
 		}
 		c.drop(cn)
 	}
+}
+
+// older is err, but for a server that is not the client's to replace saying it has no such method or edit,
+// as one of the same protocol built before it had them: what runs there is to update.
+func (c *Client) older(cn *clientConn, err error) error {
+	if err == nil || c.replace != nil {
+		return err
+	}
+	what, ok := strings.CutPrefix(err.Error(), "no ")
+	if !ok || !strings.HasPrefix(what, `method "`) && !strings.HasPrefix(what, `edit "`) {
+		return err
+	}
+	return fmt.Errorf("%s runs an older kspaces, %s, with no %s: update it there", c.hostName(cn), cmp.Or(cn.hello.Version, "of no version"), what)
+}
+
+// hostName is what the errors call the server's host: as it says, else as the client knows it.
+func (c *Client) hostName(cn *clientConn) string {
+	return cmp.Or(cn.hello.Host, c.host, "the server's host")
 }
 
 // reads are the methods that change nothing the server keeps, which a call can ask again.
@@ -267,7 +288,7 @@ func (c *Client) connected() (*clientConn, error) {
 		cn.close(errGone)
 		// Another host's, which is not this client's to replace: what runs there is to update.
 		return nil, fmt.Errorf("%s runs an older kspaces, %s, of protocol %d, where this one speaks %d: update it there",
-			cmp.Or(cn.hello.Host, "the server's host"), cmp.Or(cn.hello.Version, "of no version"), cn.hello.Protocol, Protocol)
+			c.hostName(cn), cmp.Or(cn.hello.Version, "of no version"), cn.hello.Protocol, Protocol)
 	}
 	c.conn = cn
 	if len(c.subs) > 0 {
