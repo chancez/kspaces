@@ -358,6 +358,24 @@ func TestCycleIndex(t *testing.T) {
 	}
 }
 
+// next and prev step through this machine's open sessions in the sidebar's order, then the other hosts'
+// open copies, by host and session; a session not open is passed over.
+func TestOpenInOrder(t *testing.T) {
+	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}, "nas": {}}}
+	snap := Snapshot{Config: &cfg,
+		Spaces: []Space{{Name: "gr", Root: "/src/gr", Worktrees: []Worktree{{Path: "/src/gr", Session: "gr"}, {Path: "/src/gr/.worktrees/dev", Session: "gr@dev"}}}},
+		Kitty:  kitty.State{Sessions: map[string]int{"gr@dev": 1, "white:x@y": 1, "nas:a": 2, "white:b": 1}}}
+	want := []Worktree{
+		{Path: "/src/gr/.worktrees/dev", Session: "gr@dev"},
+		{Session: "nas:a", Host: "nas"},
+		{Session: "white:b", Host: "white"},
+		{Session: "white:x@y", Host: "white"},
+	}
+	if got := openInOrder(snap); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+}
+
 // Stepping through what needs me goes blocked, failed, then done, the most recent change first in each,
 // past working and idle, wrapping around; from a window that is none of them it starts at either end.
 func TestAttentionStep(t *testing.T) {

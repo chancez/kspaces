@@ -2,6 +2,8 @@ package spaces
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/chancez/kspaces/internal/kitty"
 )
@@ -14,24 +16,38 @@ func Cycle(delta int) error {
 	if snap.Config == nil || snap.Err != nil {
 		return snap.Err
 	}
+	open := openInOrder(snap)
+	if len(open) == 0 {
+		return fmt.Errorf("no session has windows open")
+	}
+	current := slices.IndexFunc(open, func(wt Worktree) bool { return wt.Session == snap.Kitty.Current })
+	return OpenWorktree(*snap.Config, snap.Kitty, open[cycleIndex(len(open), current, delta)], OpenOptions{})
+}
+
+// openInOrder are the worktrees of snap whose sessions have windows open: this machine's in the sidebar's
+// order, then the other hosts' copies, by host and session, which needs no host asked, as kitty has their
+// sessions.
+func openInOrder(snap Snapshot) []Worktree {
 	var open []Worktree
-	current := -1
 	for _, r := range BuildRows(snap.Others, snap.Spaces, nil, nil, snap.Order) {
 		if r.Worktree == nil {
 			continue
 		}
-		if _, ok := snap.Kitty.Sessions[r.Worktree.Session]; !ok {
-			continue
+		if _, ok := snap.Kitty.Sessions[r.Worktree.Session]; ok {
+			open = append(open, *r.Worktree)
 		}
-		if r.Worktree.Session == snap.Kitty.Current {
-			current = len(open)
+	}
+	var copies []Worktree
+	for name := range snap.Kitty.Sessions {
+		if snap.Config != nil && isCopy(snap.Config, name) {
+			host, _ := SplitCopy(name)
+			copies = append(copies, Worktree{Session: name, Host: host})
 		}
-		open = append(open, *r.Worktree)
 	}
-	if len(open) == 0 {
-		return fmt.Errorf("no session has windows open")
-	}
-	return OpenWorktree(*snap.Config, snap.Kitty, open[cycleIndex(len(open), current, delta)], OpenOptions{})
+	slices.SortFunc(copies, func(a, b Worktree) int {
+		return strings.Compare(a.Host+"\x00"+a.Session, b.Host+"\x00"+b.Session)
+	})
+	return append(open, copies...)
 }
 
 // cycleIndex steps delta places from current among n, wrapping around. From outside the list, current -1,
