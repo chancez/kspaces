@@ -173,13 +173,11 @@ func (m *sidebar) box(i int) []look.Span {
 // hostRows has them: the hidden groups' are left out, as what is ticked is what I can see.
 func (m *sidebar) allRows() []spaces.Row {
 	if !m.byHost() {
-		return spaces.BuildRows(m.others, m.spaces, nil, m.hiddenOn(""), m.rowOrder())
+		return spaces.BuildRows(m.others, m.spaces, nil, m.hiddenOn(""), m.orderOn(""))
 	}
 	var out []spaces.Row
 	for _, v := range spaces.HostViews(m.others, m.spaces, m.sessions, m.detached, m.remotes) {
-		order := m.rowOrder()
-		order.Groups = m.groupOrderOn(v.Host)
-		for _, r := range spaces.BuildRows(v.Others, v.Spaces, nil, m.hiddenOn(v.Host), order) {
+		for _, r := range spaces.BuildRows(v.Others, v.Spaces, nil, m.hiddenOn(v.Host), m.orderOn(v.Host)) {
 			r.ByHost, r.Host = true, v.Host
 			out = append(out, r)
 		}

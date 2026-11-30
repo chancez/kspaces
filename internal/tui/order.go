@@ -13,10 +13,15 @@ import (
 
 // The spaces list's order: the sort mode every sidebar shares, and moving rows by hand.
 
-// rowOrder is the order the rows are built in: the snapshot's, with what is held kept where it is.
-func (m *sidebar) rowOrder() spaces.Order {
+// orderOn is the order host's rows are built in, "" for this machine's: the snapshot's, with host's
+// groups and what is held of host's rows kept where it is. Another host's spaces leave out this machine's
+// order of linked worktrees, which is by root, and another host can have a space at the same root.
+func (m *sidebar) orderOn(host string) spaces.Order {
 	o := m.order
-	o.Held = m.held
+	o.Held, o.Groups = m.held[host], m.groupOrderOn(host)
+	if host != "" {
+		o.Worktrees = nil
+	}
 	return o
 }
 
@@ -87,14 +92,12 @@ type arrangement struct {
 	linked map[string][]spaces.Worktree
 }
 
-// shown is the order this machine's rows are in, see shownOn.
-func (m *sidebar) shown() arrangement { return m.shownOn("") }
-
 // shownOn is the order host's rows are in, "" for this machine's, folded spaces' worktrees too, and
 // folded and hidden groups' spaces.
 func (m *sidebar) shownOn(host string) arrangement {
 	a := arrangement{host: host, groups: map[string]string{}, linked: map[string][]spaces.Worktree{}}
-	o := m.rowOrder()
+	o := m.orderOn(host)
+	o.Groups = m.order.Groups
 	others := m.others
 	if host != "" {
 		o.Groups, others = m.remotes[host].Groups, nil
@@ -369,11 +372,30 @@ func (m *sidebar) keepOrder() {
 	switch {
 	case m.press != nil || m.menu != nil:
 		if m.held == nil {
-			m.held = m.shown().held()
+			m.held = map[string]map[string]int{}
+			for _, host := range m.hostNames() {
+				m.held[host] = m.shownOn(host).held()
+			}
 		}
 	default:
 		m.held = nil
 	}
+}
+
+// hostNames are the hosts the rows are of: this machine, "", then each other host the config names.
+func (m *sidebar) hostNames() []string {
+	return append([]string{""}, slices.Sorted(maps.Keys(m.remotes))...)
+}
+
+// holding is what is held with a, which a drag moves to: a's host's rows as a has them, the other hosts'
+// as they are held now.
+func (m *sidebar) holding(a arrangement) map[string]map[string]int {
+	held := maps.Clone(m.held)
+	if held == nil {
+		held = map[string]map[string]int{}
+	}
+	held[a.host] = a.held()
+	return held
 }
 
 // hostAt is the host whose part of the list screen row y is in, on the list by host: the host of the row

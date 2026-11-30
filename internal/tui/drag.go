@@ -131,7 +131,7 @@ func (m *sidebar) dragTo(y int) {
 	// dragged one back: wait for the mouse to go further.
 	if on != "" {
 		was, held := *p.drag, m.held
-		*p.drag, m.held = next, next.held()
+		*p.drag, m.held = next, m.holding(next)
 		rows := m.computeRows()
 		*p.drag, m.held = was, held
 		if i >= 0 && i < len(rows) && dragItem(rows[i], p.row) == on {
@@ -139,7 +139,7 @@ func (m *sidebar) dragTo(y int) {
 		}
 	}
 	*p.drag = next
-	m.held = next.held()
+	m.held = m.holding(next)
 	m.setRows()
 }
 

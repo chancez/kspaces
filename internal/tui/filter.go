@@ -248,8 +248,7 @@ func (m *sidebar) rebuildRows(at cursorPos) {
 // detached after their spaces' rows, those of the spaces in open under their head, while no filter
 // narrows the rows.
 func (m *sidebar) listRows(host string, others, list []spaces.Space, detached map[string]spaces.Detached) []spaces.Row {
-	order := m.rowOrder()
-	order.Groups = m.groupOrderOn(host)
+	order := m.orderOn(host)
 	var rows []spaces.Row
 	if m.filtering {
 		rows = filterRows(spaces.BuildRows(others, list, nil, m.hiddenOn(host), order), m.filter.Value())

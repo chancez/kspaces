@@ -73,10 +73,10 @@ type sidebar struct {
 	// hiding are the spaces hidden or shown here, by host and key, that the host has not yet said are, so
 	// a load from before does not undo them, see keepHiding.
 	hiding map[hideKey]bool
-	// How the rows are ordered, see spaces.Snapshot, and the order held while the mouse is on them, see
-	// keepOrder.
+	// How the rows are ordered, see spaces.Snapshot, and the order held while the mouse is on them, by
+	// host, see keepOrder: two hosts can have a space at one root.
 	order spaces.Order
-	held  map[string]int
+	held  map[string]map[string]int
 	// Sessions with a saved file, see spaces.Snapshot.
 	saved map[string]bool
 	// Saved sessions that were suspended, see spaces.Snapshot.

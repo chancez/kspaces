@@ -502,3 +502,48 @@ func TestByHostForgetsCopy(t *testing.T) {
 		t.Errorf("x launched %q, want it to end in %q", got, want)
 	}
 }
+
+// twoWhiteSpacesFixture is remoteFixture with white keeping lab after homelab, at gr's root here, with
+// linked worktrees a and b, in git's order.
+func twoWhiteSpacesFixture() spaces.Snapshot {
+	snap := remoteFixture()
+	rv := snap.Remotes["white"]
+	rv.Spaces = append(rv.Spaces, spaces.Space{Name: "lab", Root: "/src/gr", Worktrees: []spaces.Worktree{
+		{Path: "/src/gr", Branch: "main", Session: "white:lab", Host: "white"},
+		{Path: "/src/gr/.worktrees/a", Branch: "a", Session: "white:lab@a", Host: "white"},
+		{Path: "/src/gr/.worktrees/b", Branch: "b", Session: "white:lab@b", Host: "white"},
+	}})
+	snap.Remotes["white"] = rv
+	return snap
+}
+
+// whiteSessions are the sessions of white's rows, in order.
+func (e *sidebarEnv) whiteSessions() []string {
+	var out []string
+	for _, r := range e.m.rows {
+		if r.Host == "white" && r.Worktree != nil {
+			out = append(out, r.Worktree.Session)
+		}
+	}
+	return out
+}
+
+// This machine's order of a space's linked worktrees, and what it holds while the mouse is pressed, are
+// its own spaces': another host's space at the same root keeps its own order.
+func TestByHostOrderIsPerHost(t *testing.T) {
+	e := newSidebarEnv(t)
+	snap := twoWhiteSpacesFixture()
+	snap.Order.Worktrees = map[string][]string{"/src/gr": {"b", "a"}}
+	e.m.Update(snap)
+	want := []string{"white:default", "white:homelab", "white:homelab@dns", "white:lab", "white:lab@a", "white:lab@b"}
+	if got := e.whiteSessions(); !reflect.DeepEqual(got, want) {
+		t.Errorf("white's rows %q, want %q", got, want)
+	}
+	gr := e.m.rows[e.hostRow("", "gr")]
+	e.m.press = &press{row: gr, key: rowKey(gr)}
+	e.m.keepOrder()
+	e.m.setRows()
+	if got := e.whiteSessions(); !reflect.DeepEqual(got, want) {
+		t.Errorf("held, white's rows %q, want %q", got, want)
+	}
+}
