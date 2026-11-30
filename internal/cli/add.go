@@ -17,7 +17,7 @@ func (a *app) addCommand() *cobra.Command {
 	var window int
 	cmd := &cobra.Command{
 		Use:   "add [PATH]",
-		Short: "Add the git repository PATH is in to this machine's spaces, in a form with PATH filled in",
+		Short: "Add the git repository PATH is in to this machine's spaces, or with --host another host's, in a form with PATH filled in",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path := ""

@@ -269,7 +269,7 @@ kspaces close [SESSION...]  close every window of the sessions, after confirming
 kspaces suspend [SESSION...]  stop what runs in the sessions and close them, keeping them, and with a
                          provider what ran in them, to resume, after confirming
 kspaces forget SESSION...   delete the saved files of sessions with no windows, after confirming
-kspaces resume SESSION   open a suspended session again, after confirming
+kspaces resume SESSION   open a suspended session again, after confirming; HOST:SESSION another host's
 kspaces sessions kill|remove ID...  kill or remove the session provider's sessions, after confirming;
 kspaces sessions move ID...  move them to another space, in a form; cleanup SPACE: the ones of a space no window shows
 kspaces trust [PATH]     trust the .kspaces.toml of the space PATH is in, after seeing what it adds in a
@@ -283,8 +283,8 @@ kspaces remove PATH      close a linked worktree's session and remove the worktr
   --host HOST            HOST:SESSION or --host HOST with its PATH or SESSION there: another host's
 kspaces cleanup SPACE    remove the worktrees whose PR is merged, upstream gone or branch merged, and the
   --session SESSION      missing ones, in a form; --session, repeated, lists those sessions in place of SPACE
-kspaces add [PATH]       add the repository at PATH to this machine's spaces, in a form; --yes without
-  --yes, --group NAME    asking, --group in a group, --host another host's, PATH a path there
+kspaces add [PATH]       add the repository at PATH to this machine's spaces, or --host HOST's, in a form;
+  --yes, --group NAME    --yes without asking, --group in a group, PATH with --host a path there
   --host HOST
 kspaces edit-space [HOST:]NAME  change an ad hoc space's --name, with its sessions and layout, once
   --name NEW, --dir DIR  closed here, or the --dir it starts in; without either, in a form
