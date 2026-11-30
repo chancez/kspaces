@@ -430,3 +430,23 @@ func TestSharedCopies(t *testing.T) {
 		t.Errorf("shared %+v\nwant   %+v", got, want)
 	}
 }
+
+// A pane to open in a split of one that closed since the windows were listed opens in a tab of its own,
+// rather than not at all.
+func TestApplySplitOfClosedPane(t *testing.T) {
+	k := newFakeShareKitty("gr", []string{"@a"})
+	ls := &layoutSync{
+		open: func(_ []string, s ProviderSession) ([]string, string, error) {
+			return []string{"attach", s.ID}, "", nil
+		},
+		k: k,
+	}
+	// @a's window, 101, as listed, then closed.
+	c := sharedCopy{at: sharedLocal{Window: map[string]int{"@a": 101}}}
+	k.tabs[0], k.ids = nil, map[string]int{}
+	change := sharedChange{Open: []sharedAdd{{Session: "@b", SplitOf: "@a", Split: "right"}}}
+	err := ls.apply(config.Config{}, "gr", c, change, nil, "/src/gr", 0)
+	if got, want := []any{err, k.tabs}, []any{error(nil), [][]string{nil, {"@b"}}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
