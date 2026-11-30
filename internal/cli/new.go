@@ -59,7 +59,7 @@ func (a *app) newCommand() *cobra.Command {
 						}
 						// The copy's space, by its name there.
 						name, _, _ := strings.Cut(session, "@")
-						return spaces.AskNewCopyWorktree(cfg, st, h, name)
+						return spaces.AskNewCopyWorktree(cfg, st, h, name, "")
 					}
 					if query == "" {
 						space, _, err = spaces.Current(cfg, st)

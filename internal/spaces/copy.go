@@ -194,9 +194,13 @@ func isCopy(cfg *config.Config, name string) bool {
 }
 
 // AskNewCopyWorktree opens the form that creates a worktree in host's copy of the space at root, or of
-// that name, there, in a popup as NewWorktree's.
-func AskNewCopyWorktree(cfg config.Config, st kitty.State, host, root string) error {
-	return launchForm(cfg, st, formPanel, "new", "--host", host, root)
+// that name, there, a new branch starting from base when not empty, in a popup as NewWorktree's.
+func AskNewCopyWorktree(cfg config.Config, st kitty.State, host, root, base string) error {
+	args := []string{"new", "--host", host}
+	if base != "" {
+		args = append(args, "--base", base)
+	}
+	return launchForm(cfg, st, formPanel, append(args, root)...)
 }
 
 // AskRemoveCopyWorktree opens the form that removes host's worktree at path, or whose session there path

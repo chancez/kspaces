@@ -192,7 +192,7 @@ func TestByHostCopies(t *testing.T) {
 		}
 	}
 	for key, form := range map[string][]string{
-		"n": {"new", "--host", "white", "/home/me/homelab"},
+		"n": {"new", "--host", "white", "--base", "dns", "/home/me/homelab"},
 		"x": {"remove", "--host", "white", "/home/me/homelab/.worktrees/dns"},
 	} {
 		cmd := e.press(key)

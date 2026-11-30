@@ -98,7 +98,7 @@ func newWorktreeFrom(from spaces.From, title, key, desc string) *rowAction {
 		applies: newWorktreeApplies,
 		ask: func(snap spaces.Snapshot, r spaces.Row) error {
 			if r.Remote() {
-				return spaces.AskNewCopyWorktree(*snap.Config, snap.Kitty, r.Worktree.Host, r.Space.Root)
+				return spaces.AskNewCopyWorktree(*snap.Config, snap.Kitty, r.Worktree.Host, r.Space.Root, rowBranch(r))
 			}
 			base := rowBranch(r)
 			if from == spaces.FromPR {

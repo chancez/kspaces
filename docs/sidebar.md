@@ -259,7 +259,8 @@ stay as it last said.
 
 `enter` on another host's copy opens it, in a kitty session of its own on that host, and `o` on the host's
 row opens a shell there, see [Opening a copy](kitty.md#other-hosts). `n` on a copy opens a form for a new
-worktree there, its branch typed, which the host creates and the form opens; `x` on a linked worktree's
+worktree there, its branch typed, starting from a linked worktree's branch on its row, which the host
+creates and the form opens; `x` on a linked worktree's
 copy confirms removing it, which closes its kitty session here and has the host remove it, ending its
 sessions there, and its branch with `d`, or its changes with `f`. Nothing else that works in a directory
 here applies to a copy: its menu offers those, opening, closing its session, forgetting its saved file
