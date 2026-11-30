@@ -83,6 +83,7 @@ JSON, one message per line, over the socket, or over ssh to another host:
 | `list-prs`, `list-issues` | `{"root"}` | the space's open PRs or issues, as gh lists them there |
 | `look-up-pr` | `{"root", "ref", "view"}` | how the space checks out the PR `ref` names, looked up with gh there, or `view`, one `list-prs` listed |
 | `look-up-issue` | `{"root", "ref"}` | the issue `ref` names, looked up with gh there |
+| `cleanups` | `{"root", "sessions"}` | the space's linked worktrees that look done with, or the host's `sessions` given, each with why, its changes, its branch and why it cannot be removed, as the clean up form lists them |
 | `new-space` | `{"name", "dir", "root", "group"}` | the space kept, `{"name", "dir", "root", "group", ...}`: an ad hoc space by its name, or a repository by its root, in the host data's `ad_hoc` too, checked and resolved there |
 | `remove-space` | `{"name"}` | `{}`; ends the provider's sessions in it there, removes the provider's space, and forgets it |
 | `complete-dir` | `{"prefix"}` | the host's directories the path typed completes to, `~/` for its home, as a form completes a directory there |

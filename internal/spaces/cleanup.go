@@ -1,12 +1,14 @@
 package spaces
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/git"
+	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/kitty"
 )
 
@@ -30,6 +32,66 @@ type Cleanup struct {
 	Missing bool
 	// Windows is how many windows a missing worktree's session has open, which removing it closes.
 	Windows int
+}
+
+// cleanupJSON is a Cleanup as a host's server says it, its refusal as text.
+type cleanupJSON struct {
+	Space    string   `json:"space,omitempty"`
+	Worktree Worktree `json:"worktree"`
+	Reasons  []string `json:"reasons,omitempty"`
+	Changes  int      `json:"changes,omitempty"`
+	Refused  string   `json:"refused,omitempty"`
+	Branch   Branch   `json:"branch"`
+	Missing  bool     `json:"missing,omitempty"`
+	Windows  int      `json:"windows,omitempty"`
+}
+
+// MarshalJSON writes c as cleanupJSON, so its refusal goes over the wire.
+func (c Cleanup) MarshalJSON() ([]byte, error) {
+	j := cleanupJSON{Space: c.Space, Worktree: c.Worktree, Reasons: c.Reasons, Changes: c.Changes, Branch: c.Branch, Missing: c.Missing, Windows: c.Windows}
+	if c.Refused != nil {
+		j.Refused = c.Refused.Error()
+	}
+	return json.Marshal(j)
+}
+
+// UnmarshalJSON reads c from cleanupJSON.
+func (c *Cleanup) UnmarshalJSON(data []byte) error {
+	var j cleanupJSON
+	if err := json.Unmarshal(data, &j); err != nil {
+		return err
+	}
+	*c = Cleanup{Space: j.Space, Worktree: j.Worktree, Reasons: j.Reasons, Changes: j.Changes, Branch: j.Branch, Missing: j.Missing, Windows: j.Windows}
+	if j.Refused != "" {
+		c.Refused = errors.New(j.Refused)
+	}
+	return nil
+}
+
+// CleanupsOnHost are, for another machine's clean up form, the cleanups of the space at root, see
+// Cleanups, or, when sessions are given, of those, see SessionCleanups: by this host's git and gh, a
+// branch's PR as known says, else asked of gh. There are no missing worktrees, which are another
+// machine's kitty sessions.
+func CleanupsOnHost(cfg config.Config, root string, sessions []string, known map[string]gitstate.State) ([]Cleanup, error) {
+	pr := func(wt Worktree) *gh.PR {
+		if p, ok := known[wt.Path].KnownPR(wt.Branch); ok {
+			return p
+		}
+		p, _ := gh.BranchPR(wt.Path, wt.Branch)
+		return p
+	}
+	if len(sessions) == 0 {
+		space, err := Find(cfg, root)
+		if err != nil {
+			return nil, err
+		}
+		return Cleanups(space, nil, pr)
+	}
+	var snap Snapshot
+	for _, r := range cfg.Spaces {
+		snap.Spaces = append(snap.Spaces, ReadSpace(cfg, r))
+	}
+	return SessionCleanups(snap, sessions, pr), nil
 }
 
 // doneWith says why the linked worktrees of a space look done with, from what git says of all its

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gh"
+	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/spaces"
 )
@@ -122,6 +124,14 @@ func (h *fakeHost) LookUpPR(root string, ref spaces.Ref, view *gh.PRView) (space
 
 func (h *fakeHost) LookUpIssue(root string, ref spaces.Ref) (gh.IssueView, error) {
 	return gh.IssueView{Number: ref.Number, Title: "Issue " + ref.Arg}, nil
+}
+
+func (h *fakeHost) Cleanups(root string, sessions []string) ([]spaces.Cleanup, error) {
+	return []spaces.Cleanup{
+		{Space: "gr", Worktree: spaces.Worktree{Path: root + "/.worktrees/dev", Branch: "dev", Session: "gr@dev"}, Reasons: []string{"upstream gone"}, Changes: 2,
+			Branch: spaces.Branch{Name: "dev", Merge: git.Merge{Unmerged: 1, Into: "main"}, PR: 4}},
+		{Space: "gr", Worktree: spaces.Worktree{Path: root, Branch: "main", Session: "gr"}, Refused: errors.New(strings.Join(sessions, ","))},
+	}, nil
 }
 
 func (h *fakeHost) LoadLayouts(known []spaces.CopyLayout) ([]spaces.CopyLayout, error) {
@@ -665,6 +675,16 @@ func TestClientNewWorktreeForms(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("got\n%+v\nwant\n%+v", got, want)
 		}
+		cleanups, err := c.Cleanups("/src/gr", []string{"gr", "gr@dev"})
+		must(err)
+		wantCleanups := []spaces.Cleanup{
+			{Space: "gr", Worktree: spaces.Worktree{Path: "/src/gr/.worktrees/dev", Branch: "dev", Session: "gr@dev"}, Reasons: []string{"upstream gone"}, Changes: 2,
+				Branch: spaces.Branch{Name: "dev", Merge: git.Merge{Unmerged: 1, Into: "main"}, PR: 4}},
+			{Space: "gr", Worktree: spaces.Worktree{Path: "/src/gr", Branch: "main", Session: "gr"}, Refused: errors.New("gr,gr@dev")},
+		}
+		if !reflect.DeepEqual(cleanups, wantCleanups) {
+			t.Errorf("cleanups\n%+v\nwant\n%+v", cleanups, wantCleanups)
+		}
 		wantAsked := []string{"new-pr /src/gr {Number:8 Title:Feat HeadRef:feat Owner:fork Cross:true Remote:origin Branch:feat Exists:false}",
 			"new-issue /src/gr 3 me/3-crash dev"}
 		if !reflect.DeepEqual(h.asked, wantAsked) {
@@ -939,7 +959,7 @@ func TestClientNewerRemote(t *testing.T) {
 func TestReads(t *testing.T) {
 	want := map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true,
 		methodCompleteDir: true, methodListBranches: true, methodListPRs: true, methodListIssues: true, methodLookUpPR: true,
-		methodLookUpIssue: true}
+		methodLookUpIssue: true, methodCleanups: true}
 	if !reflect.DeepEqual(reads, want) {
 		t.Errorf("reads %v, want %v", reads, want)
 	}

@@ -134,6 +134,14 @@ func (c *Client) LookUpIssue(root string, ref spaces.Ref) (gh.IssueView, error) 
 	return got, err
 }
 
+// Cleanups are the cleanups of the server's host's space at root, or of its sessions, see
+// spaces.CleanupsOnHost.
+func (c *Client) Cleanups(root string, sessions []string) ([]spaces.Cleanup, error) {
+	var got []spaces.Cleanup
+	err := c.call(methodCleanups, cleanupsParams{Root: root, Sessions: sessions}, &got)
+	return got, err
+}
+
 // RemoveWorktree has the server's host remove a worktree, see spaces.RemoveOnHost.
 func (c *Client) RemoveWorktree(path string, opts spaces.RemoveOptions) error {
 	return c.call(methodRemoveWorktree, removeWorktreeParams{Path: path, Force: opts.Force, DeleteBranch: opts.DeleteBranch, ForceBranch: opts.ForceBranch}, nil)
@@ -302,7 +310,8 @@ func (c *Client) hostName(cn *clientConn) string {
 
 // reads are the methods that change nothing the server keeps, which a call can ask again.
 var reads = map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true, methodCompleteDir: true,
-	methodListBranches: true, methodListPRs: true, methodListIssues: true, methodLookUpPR: true, methodLookUpIssue: true}
+	methodListBranches: true, methodListPRs: true, methodListIssues: true, methodLookUpPR: true, methodLookUpIssue: true,
+	methodCleanups: true}
 
 // errUnsent is a request the server never had, as on a connection already gone.
 var errUnsent = errors.New("the request was not sent")

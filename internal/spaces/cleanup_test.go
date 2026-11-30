@@ -1,13 +1,17 @@
 package spaces
 
 import (
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
+	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/git"
+	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/kitty"
 )
@@ -90,5 +94,74 @@ func TestCleanups(t *testing.T) {
 	broken := errors.New("not a git repository")
 	if _, err := Cleanups(Space{Err: broken}, nil, nil); err != broken {
 		t.Errorf("broken space: %v", err)
+	}
+}
+
+// A host's server offers its space's worktrees that look done with, or the sessions given, a branch's PR
+// as its git states know it, and gh never asked for one they know.
+func TestCleanupsOnHost(t *testing.T) {
+	fakeGH(t, nil)
+	r := gittest.New(t)
+	root := r.Dir
+	r.Commit("first")
+	wt := func(name string) string { return filepath.Join(root, ".worktrees", name) }
+	for _, name := range []string{"merged", "pr", "fresh"} {
+		w := r.Worktree(name, wt(name))
+		if name != "fresh" {
+			w.Commit(name)
+		}
+	}
+	r.Git("merge", "-q", "--no-edit", "merged")
+	at := time.Now()
+	known := map[string]gitstate.State{
+		wt("merged"): {PRAt: at, PRBranch: "merged"},
+		wt("pr"):     {PR: &gh.PR{Number: 12, State: "merged"}, PRAt: at, PRBranch: "pr"},
+		wt("fresh"):  {PRAt: at, PRBranch: "fresh"},
+	}
+	cfg := config.Config{Spaces: []string{root}}
+	space := LoadSpace(root)
+	n := space.Name
+	byBranch := map[string]Worktree{}
+	for _, w := range space.Worktrees {
+		byBranch[w.Branch] = w
+	}
+	done, err := CleanupsOnHost(cfg, root, nil, known)
+	if err != nil {
+		t.Fatal(err)
+	}
+	given, err := CleanupsOnHost(cfg, "", []string{n + "@fresh", n}, known)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := [][]Cleanup{done, given}
+	want := [][]Cleanup{{
+		{Space: n, Worktree: byBranch["merged"], Reasons: []string{"merged into main"}, Branch: Branch{Name: "merged", Merge: git.Merge{Into: "main"}}},
+		{Space: n, Worktree: byBranch["pr"], Reasons: []string{"PR #12 merged"}, Branch: Branch{Name: "pr", Merge: git.Merge{Unmerged: 1}, PR: 12}},
+	}, {
+		{Space: n, Worktree: byBranch["fresh"], Branch: Branch{Name: "fresh", Merge: git.Merge{Into: "main"}}},
+		{Space: n, Worktree: space.Worktrees[0], Refused: errors.New(space.Worktrees[0].Path + " is the main worktree of " + n + ", which cannot be removed")},
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%#v\nwant\n%#v", got, want)
+	}
+}
+
+// A cleanup goes over the wire as it is, its refusal as its text.
+func TestCleanupJSON(t *testing.T) {
+	in := []Cleanup{
+		{Space: "gr", Worktree: Worktree{Path: "/src/gr/.worktrees/dev", Branch: "dev", Session: "gr@dev"}, Reasons: []string{"upstream gone"}, Changes: 1,
+			Branch: Branch{Name: "dev", Merge: git.Merge{Unmerged: 2}, PR: 3}},
+		{Space: "gr", Worktree: Worktree{Path: "/src/gr", Session: "gr"}, Refused: errors.New("the main worktree")},
+	}
+	data, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []Cleanup
+	if err := json.Unmarshal(data, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(out, in) {
+		t.Errorf("got\n%#v\nwant\n%#v", out, in)
 	}
 }

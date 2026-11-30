@@ -64,6 +64,9 @@ type Host interface {
 	LookUpPR(root string, ref Ref, view *gh.PRView) (PR, error)
 	// LookUpIssue is the issue ref names, of the space at root, see ResolveIssue.
 	LookUpIssue(root string, ref Ref) (gh.IssueView, error)
+	// Cleanups are the worktrees of the space at root that look done with, or of the host's sessions when
+	// given, see CleanupsOnHost.
+	Cleanups(root string, sessions []string) ([]Cleanup, error)
 	// LoadLayouts are the layouts of the host's copies known names at another revision than it gives, see
 	// CopyLayout.
 	LoadLayouts(known []CopyLayout) ([]CopyLayout, error)
@@ -278,6 +281,19 @@ func (h *LocalHost) LookUpIssue(root string, ref Ref) (gh.IssueView, error) {
 		return gh.IssueView{}, err
 	}
 	return ResolveIssue(space, ref)
+}
+
+// Cleanups are the cleanups of the space at root here, or of sessions, by the git states last loaded.
+func (h *LocalHost) Cleanups(root string, sessions []string) ([]Cleanup, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return nil, err
+	}
+	hd, err := h.Load(false)
+	if err != nil {
+		return nil, err
+	}
+	return CleanupsOnHost(cfg, root, sessions, hd.Git)
 }
 
 // spaceHere is the space at root, one this host's config has.

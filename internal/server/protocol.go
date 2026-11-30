@@ -13,7 +13,7 @@ import (
 // server; a client of an older one refuses a newer server, see Client. 2 added the spaces a host keeps,
 // with groups: new-space's root and group, and edit-spaces. 3 added complete-dir, the set-dir and hide
 // edits, and the host data's gone. 4 added what another machine's forms ask of the host's spaces: their
-// branches, PRs and issues and the worktrees made of them.
+// branches, PRs and issues and the worktrees made of them, and the worktrees to clean up.
 const Protocol = 4
 
 // message is one line of the protocol: a request, with an id and a method, its response, with the id and
@@ -46,6 +46,8 @@ const (
 	methodListIssues       = "list-issues"
 	methodLookUpPR         = "look-up-pr"
 	methodLookUpIssue      = "look-up-issue"
+	// The clean up form of another machine's copy, see spaces.CleanupsOnHost.
+	methodCleanups = "cleanups"
 	// The layouts of the host's copies, see spaces.CopyLayout.
 	methodLoadLayouts = "load-layouts"
 	methodSaveLayout  = "save-layout"
@@ -105,6 +107,12 @@ type lookUpParams struct {
 	Root string     `json:"root"`
 	Ref  spaces.Ref `json:"ref"`
 	View *gh.PRView `json:"view,omitempty"`
+}
+
+// cleanupsParams are a cleanups': the space's root, or the host's sessions.
+type cleanupsParams struct {
+	Root     string   `json:"root,omitempty"`
+	Sessions []string `json:"sessions,omitempty"`
 }
 
 // removeWorktreeParams are a remove-worktree's: the worktree's path and how to remove it, see

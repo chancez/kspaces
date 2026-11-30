@@ -289,6 +289,12 @@ func (c *serverConn) answer(msg message) (any, error) {
 			return h.LookUpPR(p.Root, p.Ref, p.View)
 		}
 		return h.LookUpIssue(p.Root, p.Ref)
+	case methodCleanups:
+		var p cleanupsParams
+		if err := json.Unmarshal(msg.Params, &p); err != nil {
+			return nil, err
+		}
+		return h.Cleanups(p.Root, p.Sessions)
 	case methodRemoveWorktree:
 		var p removeWorktreeParams
 		if err := json.Unmarshal(msg.Params, &p); err != nil {
