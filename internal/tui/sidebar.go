@@ -25,7 +25,11 @@ import (
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
-const refreshEvery = 2 * time.Second
+const refreshEvery = 5 * time.Second
+
+// fullEvery is how many refreshes in a row poll with the host data pushed last, see spaces.Poller.Sessions,
+// before one loads it, for what a push may have missed: one in six, about every 30 seconds.
+const fullEvery = 6
 
 // headerRows is how many rows the title takes above the list.
 const headerRows = 2
@@ -166,6 +170,8 @@ type sidebar struct {
 	// which it may have missed.
 	relisting   bool
 	relistAgain bool
+	// ticks counts the refreshes, see fullEvery.
+	ticks int
 	// What git and gh say of each worktree, by path, from the poller.
 	git map[string]gitstate.State
 	// The provider's sessions no window shows, by space, see spaces.Snapshot, and what the provider does.
@@ -245,6 +251,15 @@ func (m *sidebar) pushed(hd spaces.HostData) tea.Cmd {
 	return func() tea.Msg {
 		defer logPanic("sidebar poll")
 		return p.Pushed(hd).View(self)
+	}
+}
+
+// sessionsPoll polls, on the timer, with the host data pushed last, see spaces.Poller.Sessions.
+func (m *sidebar) sessionsPoll() tea.Cmd {
+	p, self := m.poller, m.self
+	return func() tea.Msg {
+		defer logPanic("sidebar poll")
+		return p.Sessions().View(self)
 	}
 }
 
@@ -415,7 +430,11 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if (m.hover != 0 || m.hoverRow != "" || m.hoverError) && time.Since(m.hoverAt) > hoverIdle {
 			m.unhover()
 		}
-		return m, tea.Batch(m.poll(), tick())
+		m.ticks++
+		if m.ticks%fullEvery == 0 {
+			return m, tea.Batch(m.poll(), tick())
+		}
+		return m, tea.Batch(m.sessionsPoll(), tick())
 	case kittyFocusMsg:
 		return m, m.relist()
 	case relistedMsg:

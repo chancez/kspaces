@@ -307,8 +307,9 @@ kspaces = "~/.local/bin/kspaces"   # the kspaces to run there, for a PATH withou
 The sidebar reaches each with `ssh -T -o BatchMode=yes DEST KSPACES server proxy`, which connects to the
 [server](server.md) there, starting it as kspaces does here. The other machine needs kspaces and a config
 of its own, not kitty. ssh must get in without asking, by a key or an agent: there is no one to type a
-password. Every two seconds the sidebar asks each host to load, in the background, so a slow one holds
-nothing up; one that fails is asked less and less often, up to once a minute, and keeps what it last said.
+password. The sidebar subscribes to each host's server, which pushes its host data as it changes, and asks
+it for what it has every 30 seconds, in the background, so a slow one holds nothing up; one that fails is
+asked again sooner, less and less often, up to once a minute, and keeps what it last said.
 A host is defined in one file; an overlay's takes its place. `hosts` is kspaces.toml's only, not a space's
 own config.
 
@@ -793,11 +794,15 @@ status records without focusing them, for the status list's clear buttons; the s
 the `kspaces_clear_status` action. `kspaces_screen.py` says how many cells fit a window's screen, for a
 popup sized as a percentage of it; kspaces runs it with `kitten @ kitten`.
 
-Every two seconds the sidebar runs `kitten @ ls`, and asks this host's [server](server.md) to load: it
-runs `git worktree list` for each space, and in the background `git status` and `gh` for the
-[rows' git state](sidebar.md#spaces), once for every kspaces process on the host. The picker and the forms
-ask the server too, and what one of them changes shows in the sidebar as soon as the server loads it. `r`
-loads at once, and has git and gh asked again.
+The sidebar runs `kitten @ ls` whenever kitty says something it shows changed: `kspaces_watcher.py` sends
+it a datagram as focus moves, a title, directory, command, user variable or status changes, or a tab or
+window comes or goes, a burst of them as one. It subscribes to this host's [server](server.md), which
+loads every two seconds while a client is subscribed: it runs `git worktree list` for each space, and in
+the background `git status` and `gh` for the [rows' git state](sidebar.md#spaces), once for every kspaces
+process on the host, and pushes what changed. Every five seconds the sidebar asks the session provider for
+its sessions, which say nothing as they change, and every 30 it loads, for anything a datagram or a push
+missed. The picker and the forms ask the server too, and what one of them changes shows in the sidebar as
+soon as the server loads it. `r` loads at once, and has git and gh asked again.
 
 The server is `kspaces server`, which kspaces starts when it finds none, listening on a socket in
 `$XDG_RUNTIME_DIR/kspaces/`, or `kspaces-UID/` in the temporary directory. It keeps what git and gh said in

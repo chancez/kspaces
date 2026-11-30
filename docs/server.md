@@ -112,8 +112,9 @@ kspaces = "kspaces"      # the kspaces to run there
 
 A client reaches another host by `ssh DEST KSPACES server proxy`, which connects its stdin and stdout to
 that host's server, starting it as a local client would. ssh does the authentication; the remote host needs
-kspaces installed, not kitty. A host that does not answer keeps its last host data, marked stale on the hosts
-tab, and is asked again with a backoff. ssh's keepalives hang up on a link that stops answering, as when
+kspaces installed, not kitty. A client subscribes to each other host's server, which pushes what changes, and
+asks it for its host data every 30 seconds, which connects again to one lost. A host that does not answer
+keeps its last host data, marked stale on the hosts tab, and is asked again with a backoff. ssh's keepalives hang up on a link that stops answering, as when
 the laptop sleeps, within 30 seconds; a call not answered in a minute gives its connection up, and the
 next connects again. A refresh in the sidebar has each host that answers `refresh` and load again too.
 

@@ -214,3 +214,24 @@ func TestPollerWindowsDuringPoll(t *testing.T) {
 		t.Errorf("provider during the polls\n%+v\nwant\n%+v", during, want)
 	}
 }
+
+// Sessions polls with the host data pushed last rather than loading it, and loads before anything was
+// pushed.
+func TestPollerSessionsUsesPushed(t *testing.T) {
+	var asked []string
+	p := newPoller(func(pushed *HostData) Shared {
+		if pushed == nil {
+			asked = append(asked, "load")
+			return Shared{}
+		}
+		asked = append(asked, "pushed "+pushed.Err)
+		return Shared{}
+	})
+	p.Sessions()
+	p.Pushed(HostData{Err: "a"})
+	p.Sessions()
+	p.Sessions()
+	if want := []string{"load", "pushed a", "pushed a", "pushed a"}; !reflect.DeepEqual(asked, want) {
+		t.Errorf("asked %q, want %q", asked, want)
+	}
+}

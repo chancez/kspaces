@@ -93,8 +93,8 @@ func stampOf(info fs.FileInfo) stamp {
 	return st
 }
 
-// statCache keeps what was made of each file it has read, by path, so the sidebars' poll every two seconds
-// stats the space files and the trust file rather than reading and parsing them again.
+// statCache keeps what was made of each file it has read, by path, so the server's loads every two seconds
+// stat the space files and the trust file rather than reading and parsing them again.
 type statCache[T any] struct {
 	mu      sync.Mutex
 	entries map[string]statEntry[T]

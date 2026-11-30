@@ -174,6 +174,8 @@ type Poller struct {
 	// load is all of a poll's Shared but kitty's windows, which list lists after it, nil to keep load's:
 	// with the host data pushed, as a subscription has it, else loaded now.
 	load func(pushed *HostData) Shared
+	// pushedLast is the host data a subscription pushed last, which Sessions polls with; nil before one.
+	pushedLast *HostData
 	// refresh has git and gh asked again at the next load, nil for nothing to ask.
 	refresh func() error
 	list    func() ([]kitty.OSWindow, error)
@@ -300,10 +302,26 @@ func (p *Poller) Pushed(hd HostData) Shared {
 	return p.poll(&hd)
 }
 
+// Sessions polls with the host data pushed last rather than loading it, which its server pushes as it
+// changes: for the session provider's sessions and kitty's windows, which have no pushes of their own.
+// Before anything was pushed it polls.
+func (p *Poller) Sessions() Shared {
+	p.mu.Lock()
+	last := p.pushedLast
+	p.mu.Unlock()
+	if last == nil {
+		return p.Poll()
+	}
+	return p.poll(last)
+}
+
 func (p *Poller) poll(pushed *HostData) Shared {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	defer logs.Took("poll", time.Now())
+	if pushed != nil {
+		p.pushedLast = pushed
+	}
 	sh := p.load(pushed)
 	if p.remotes != nil && sh.Config != nil {
 		sh.Remotes = p.remotes.update(sh.Config.Hosts)

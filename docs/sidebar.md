@@ -799,7 +799,7 @@ sidebar's own session and goes after `enter`, `esc` or ten seconds without a key
 | `v` | select rows to act on; see [Selecting](#selecting) |
 | `space`, `A` | in the select mode, tick the cursor's row, every row shown |
 | `x`, `c`, `z`, `F`, `R`, `M` | in the select mode, remove, close, suspend, forget, run in, move what is ticked |
-| `r` | refresh, which also happens every two seconds |
+| `r` | refresh: load at once, and have git and gh asked again |
 | `esc` / `q` | give focus back to the window it came from; `esc` in the select mode leaves it |
 
 Each list scrolls on its own. A list with entries out of view says how many on its first or last row;
