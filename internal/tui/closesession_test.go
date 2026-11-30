@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,5 +99,86 @@ func TestFateAlone(t *testing.T) {
 	}
 	if c.cycle(1); c.chosen() != "" || c.at != 0 {
 		t.Errorf("a fate alone changed: %v", c)
+	}
+}
+
+// endingHost is a host whose provider can end its sessions but not shelve them, the one of each kitty
+// session asked a build, recording what it is asked to end.
+type endingHost struct {
+	spaces.Host
+	ended *[]string
+}
+
+func (h endingHost) Closing(session string) (spaces.Closing, error) {
+	return spaces.Closing{Caps: spaces.Capabilities{spaces.CapList: true, spaces.CapKill: true}, Fates: []spaces.Fate{spaces.FateEnd},
+		Sessions: map[string][]spaces.ProviderSession{session: {{ID: "@" + session, Name: "build", State: "running"}}}}, nil
+}
+
+func (h endingHost) EndSessions(session string, fate spaces.Fate) error {
+	*h.ended = append(*h.ended, session+" "+string(fate))
+	return nil
+}
+
+// Another host's copy with no window here is closed by its host ending what runs of it there, only as
+// that host and this machine's provider, for the sessions with windows here, both allow; a copy with
+// windows here is closed here.
+func TestCloseCopyWithNoWindows(t *testing.T) {
+	ended := new([]string)
+	spaces.UseRemotes(func(string, config.HostSettings) spaces.Host { return endingHost{ended: ended} })
+	t.Cleanup(func() { spaces.UseRemotes(nil) })
+	hosts := copyHosts{cfg: config.Config{Hosts: map[string]config.HostSettings{"white": {}}}, open: map[string]spaces.Host{}}
+	defer hosts.hangUp()
+	c := spaces.Closing{Fates: []spaces.Fate{spaces.FateEnd, spaces.FateShelve, spaces.FateLeave},
+		Sessions: map[string][]spaces.ProviderSession{"gr@dev": {{ID: "a", Name: "make", State: "running"}}}}
+	ends, err := hosts.closing(&c, []string{"gr@dev", "white:homelab@dns", "white:homelab@dhcp"}, map[string]int{"gr@dev": 1, "white:homelab@dhcp": 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &closeSessionForm{th: look.New(true), sessions: []string{"white:homelab@dns"}, windows: []int{0}, closing: c.Sessions,
+		fate: fateChoice{fates: c.Fates}, ends: ends}
+	f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
+	screen := formScreen(f)
+	_, cmd := f.Update(keyMsg("y"))
+	type result struct {
+		Closing spaces.Closing
+		Ends    []string
+		Screen  []string
+		Msg     tea.Msg
+		Ended   []string
+	}
+	got := result{c, slices.Sorted(maps.Keys(ends)), screen, cmd(), *ended}
+	want := result{
+		Closing: spaces.Closing{Fates: []spaces.Fate{spaces.FateEnd}, Sessions: map[string][]spaces.ProviderSession{
+			"gr@dev":            {{ID: "a", Name: "make", State: "running"}},
+			"white:homelab@dns": {{ID: "@homelab@dns", Name: "build", State: "running"}},
+		}},
+		Ends: []string{"white:homelab@dns"},
+		Screen: []string{
+			"", "  Close session white:homelab@dns", "",
+			"  sessions   end", "             Ends 1 session", "",
+			"  It has no windows open: closing it is what becomes of what runs in it.", "",
+			"   Close y    Cancel n", "",
+		},
+		Msg:   closedMsg{},
+		Ended: []string{"homelab@dns end"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// Close session applies to another host's copy whose sessions run with no window here, as to this
+// machine's, and not to one folded away or with nothing running.
+func TestCloseSessionAppliesToCopy(t *testing.T) {
+	row := func(state string, folded bool) spaces.Row {
+		return spaces.Row{Worktree: &spaces.Worktree{Path: "/home/me/homelab/.worktrees/dns", Session: "white:homelab@dns", Host: "white"},
+			Sessions: []spaces.ProviderSession{{State: state}}, Folded: folded}
+	}
+	var got []bool
+	for _, r := range []spaces.Row{row("running", false), row("running", true), row("shelved", false)} {
+		got = append(got, rowCloseSession.applies(spaces.Snapshot{}, r))
+	}
+	if want := []bool{true, false, false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

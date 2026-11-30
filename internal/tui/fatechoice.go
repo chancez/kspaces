@@ -33,6 +33,14 @@ func (c *fateChoice) chosen() spaces.Fate {
 	return c.fates[c.at]
 }
 
+// is the fate shown, chosen or alone, empty for none.
+func (c *fateChoice) is() spaces.Fate {
+	if len(c.fates) == 0 {
+		return ""
+	}
+	return c.fates[c.at]
+}
+
 // cycle chooses the next fate, or the one before, round.
 func (c *fateChoice) cycle(delta int) {
 	if c.offered() {

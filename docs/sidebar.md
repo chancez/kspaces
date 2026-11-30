@@ -606,7 +606,8 @@ shows, see [Session states](#session-states): **end**, at first, which kills the
 the ended and shelved ones; **suspend**, which for Close suspends the session, exactly as Suspend session
 does, so opening it again brings them back, and otherwise is the provider's shelve; or **keep running**,
 which only closes the windows, leaving the worktree running. A running worktree, with no windows, closes
-by ending or suspending its sessions alone. It sits above what the form says the choice changes,
+by ending or suspending its sessions alone; another host's copy with none here has its host end or shelve
+the provider's sessions there that are its worktree's, as that host's provider allows. It sits above what the form says the choice changes,
 each name padded to the widest, so its arrows stay where they are as it changes. The line under it says
 how many sessions it does that to, and what a busy one runs, in the error
 color when ending or shelving stops it. Only what the provider allows is offered, and without a provider

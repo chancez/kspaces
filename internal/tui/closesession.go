@@ -36,6 +36,9 @@ type closeSessionForm struct {
 	// zones and buttons are where the last frame drew its buttons, and what each runs, for a click.
 	zones   map[string][]look.Zone
 	buttons controls[*closeSessionForm]
+	// ends are the sessions of other hosts' copies with no window here, by session, each closed by its
+	// host doing the fate chosen to the provider's sessions there that are its.
+	ends map[string]func(fate spaces.Fate) error
 }
 
 type closedMsg struct{ err error }
@@ -47,11 +50,17 @@ func (f *closeSessionForm) Init() tea.Cmd { return nil }
 // the rest.
 func (f *closeSessionForm) closeSession() tea.Cmd {
 	f.busy, f.err = true, nil
-	cfg, mode, sessions, fate := f.cfg, f.mode, f.sessions, f.fate.chosen()
+	cfg, mode, sessions, fate, shown, ends := f.cfg, f.mode, f.sessions, f.fate.chosen(), f.fate.is(), f.ends
 	return func() tea.Msg {
 		var errs []error
 		for _, s := range sessions {
-			if err := spaces.CloseSessionAs(cfg, s, mode, fate); err != nil {
+			var err error
+			if end, ok := ends[s]; ok {
+				err = end(shown)
+			} else {
+				err = spaces.CloseSessionAs(cfg, s, mode, fate)
+			}
+			if err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", s, err))
 			}
 		}
@@ -172,6 +181,9 @@ func (f *closeSessionForm) render() string {
 // closesWhat says what closing a session with n windows does, keeping it as mode says, what runs in them
 // too when kept says a keeper keeps it.
 func closesWhat(mode spaces.KeepMode, n int, kept bool) string {
+	if n == 0 {
+		return "It has no windows open: closing it is what becomes of what runs in it."
+	}
 	windows, them, asWas := "its window", "it", "as it was"
 	if n != 1 {
 		windows, them, asWas = fmt.Sprintf("its %d windows", n), "them", "as they were"
@@ -233,8 +245,16 @@ func RunCloseSession(ctx context.Context, cfg config.Config, sessions []string, 
 		sessions = []string{st.Current}
 	}
 	var closing spaces.Closing
+	hosts := copyHosts{cfg: cfg, open: map[string]spaces.Host{}}
+	defer hosts.hangUp()
+	ends := map[string]func(spaces.Fate) error{}
 	if !suspend {
 		closing = spaces.ClosingNow(cfg, sessions, mode != "", false)
+		// Another host's copy with no window here: its host says what runs of it there, and ends it.
+		var err error
+		if ends, err = hosts.closing(&closing, sessions, st.Windows); err != nil {
+			return err
+		}
 	}
 	// A running session, with no windows, is closed by ending or shelving its sessions: leaving them
 	// running would leave it as it is.
@@ -262,8 +282,10 @@ func RunCloseSession(ctx context.Context, cfg config.Config, sessions []string, 
 	if yes {
 		var errs []error
 		for _, s := range sessions {
-			err := spaces.CloseSessionAs(cfg, s, mode, choice.chosen())
-			if err == nil {
+			var err error
+			if end, ok := ends[s]; ok {
+				err = end(choice.is())
+			} else if err = spaces.CloseSessionAs(cfg, s, mode, choice.chosen()); err == nil {
 				err = spaces.WaitClosed(s)
 			}
 			if err != nil {
@@ -272,9 +294,52 @@ func RunCloseSession(ctx context.Context, cfg config.Config, sessions []string, 
 		}
 		return errors.Join(errs...)
 	}
-	f := &closeSessionForm{th: look.New(true), cfg: cfg, mode: mode, sessions: sessions, windows: windows, closing: closing.Sessions, fate: choice}
+	f := &closeSessionForm{th: look.New(true), cfg: cfg, mode: mode, sessions: sessions, windows: windows, closing: closing.Sessions, fate: choice, ends: ends}
 	if err := runPopup(ctx, f); err != nil {
 		return fmt.Errorf("running the close session form: %w", err)
 	}
 	return nil
+}
+
+// closing puts in c, Closing of sessions, what their hosts say closing those of other hosts' copies with no
+// window here, by windows, comes to: the provider's sessions there that are theirs, and the fates the hosts
+// allow, which this machine's provider, for the rest, has to allow too when it offers any. They are what
+// the hosts end, by session.
+func (h *copyHosts) closing(c *spaces.Closing, sessions []string, windows map[string]int) (map[string]func(spaces.Fate) error, error) {
+	ends := map[string]func(spaces.Fate) error{}
+	var allowed [][]spaces.Fate
+	here := false
+	for _, s := range sessions {
+		host, there, ok := spaces.HostCopy(h.cfg, s)
+		if !ok || windows[s] > 0 {
+			here = true
+			continue
+		}
+		server, err := h.of(host)
+		if err != nil {
+			return nil, err
+		}
+		theirs, err := server.Closing(there)
+		if err != nil {
+			return nil, fmt.Errorf("asking %s: %w", host, err)
+		}
+		if c.Sessions == nil {
+			c.Sessions = map[string][]spaces.ProviderSession{}
+		}
+		c.Sessions[s] = theirs.Sessions[there]
+		allowed = append(allowed, theirs.Fates)
+		ends[s] = func(fate spaces.Fate) error { return server.EndSessions(there, fate) }
+	}
+	if len(ends) == 0 {
+		return ends, nil
+	}
+	if here && len(c.Fates) > 0 {
+		allowed = append(allowed, c.Fates)
+	}
+	fates := slices.Clone(allowed[0])
+	for _, a := range allowed[1:] {
+		fates = slices.DeleteFunc(fates, func(f spaces.Fate) bool { return !slices.Contains(a, f) })
+	}
+	c.Fates = fates
+	return ends, nil
 }
