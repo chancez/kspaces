@@ -30,9 +30,13 @@ type Server struct {
 	changed func() bool
 	// every is how often changed is asked.
 	every time.Duration
+	// loadEvery is how often the server loads while a client is subscribed, so what changes is pushed to
+	// them without each asking for a load.
+	loadEvery time.Duration
 
-	mu      sync.Mutex
-	clients int
+	mu          sync.Mutex
+	clients     int
+	subscribers int
 	// activity is sent to when a client comes or goes.
 	activity chan struct{}
 	// exit is closed when a client asks the server to exit.
@@ -42,8 +46,11 @@ type Server struct {
 
 // New is a server of host's data, kspaces at version, on the host named name.
 func New(host spaces.Host, version, name string) *Server {
-	return &Server{host: host, version: version, name: name, idle: Idle, every: 10 * time.Second, activity: make(chan struct{}, 1), exit: make(chan struct{})}
+	return &Server{host: host, version: version, name: name, idle: Idle, every: 10 * time.Second, loadEvery: LoadEvery, activity: make(chan struct{}, 1), exit: make(chan struct{})}
 }
+
+// LoadEvery is how often a server loads while a client is subscribed to it.
+const LoadEvery = 2 * time.Second
 
 // Serve accepts clients from ln until ctx is done, a client asks it to exit, it has had none for its idle
 // time, or kspaces' binary changed. It closes ln.
@@ -55,6 +62,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 		ln.Close()
 	}()
 	go s.watch(ctx, cancel)
+	go s.loads(ctx)
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
@@ -105,6 +113,33 @@ func (s *Server) watch(ctx context.Context, cancel func()) {
 			}
 		}
 	}
+}
+
+// loads loads the host every loadEvery while a client is subscribed, which pushes what changed to every
+// subscribed client: one load for all of them, however many there are, rather than one each.
+func (s *Server) loads(ctx context.Context) {
+	t := time.NewTicker(s.loadEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			s.mu.Lock()
+			subscribed := s.subscribers > 0
+			s.mu.Unlock()
+			if subscribed {
+				s.host.Load(true)
+			}
+		}
+	}
+}
+
+// subscribed counts a client subscribing, or with by -1 one that no longer is.
+func (s *Server) subscribed(by int) {
+	s.mu.Lock()
+	s.subscribers += by
+	s.mu.Unlock()
 }
 
 func (s *Server) clientsChanged(by int) {
@@ -205,6 +240,7 @@ func (c *serverConn) unsubscribe() {
 	if c.stop != nil {
 		c.stop()
 		c.stop = nil
+		c.s.subscribed(-1)
 	}
 }
 
@@ -245,6 +281,7 @@ func (c *serverConn) answer(msg message) (any, error) {
 		c.subMu.Lock()
 		if c.stop == nil {
 			c.stop = h.Subscribe(c.pushLatest)
+			c.s.subscribed(1)
 		}
 		c.subMu.Unlock()
 		return h.Load(false)

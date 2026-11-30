@@ -1020,3 +1020,52 @@ func TestReads(t *testing.T) {
 		t.Errorf("reads %v, want %v", reads, want)
 	}
 }
+
+// A server loads its host every LoadEvery while a client is subscribed, pushing what changed, and stops
+// once none is: the clients no longer ask for loads themselves.
+func TestServerLoadsWhileSubscribed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		host := &fakeHost{data: grData}
+		ln := newPipes()
+		defer ln.Close()
+		go New(host, "v1", "laptop").Serve(t.Context(), ln)
+		loads := func() int {
+			host.mu.Lock()
+			defer host.mu.Unlock()
+			return host.loads
+		}
+		time.Sleep(3 * LoadEvery)
+		synctest.Wait()
+		before := loads()
+
+		c := NewClient(ln.dial, "v1")
+		var mu sync.Mutex
+		// How many pending worktrees each push has: one, then none once the host has none.
+		var pushed []int
+		c.Subscribe(func(hd spaces.HostData) {
+			mu.Lock()
+			defer mu.Unlock()
+			pushed = append(pushed, len(hd.Pending))
+		})
+		synctest.Wait()
+		time.Sleep(3*LoadEvery + time.Millisecond)
+		synctest.Wait()
+		subscribed := loads() - before
+		host.set(spaces.HostData{})
+		time.Sleep(LoadEvery)
+		synctest.Wait()
+		c.Close()
+		synctest.Wait()
+		closed := loads()
+		time.Sleep(3 * LoadEvery)
+		synctest.Wait()
+		mu.Lock()
+		got := []any{before, subscribed, loads() - closed, pushed}
+		mu.Unlock()
+		// The subscription's answer, the first load, which is new to the host, and the change.
+		want := []any{0, 3, 0, []int{1, 1, 0}}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("loads before, while subscribed, after; pushed: %v, want %v", got, want)
+		}
+	})
+}
