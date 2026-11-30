@@ -278,7 +278,8 @@ kspaces reply WINDOW_ID [TEXT]  type TEXT and Enter into a window without switch
 kspaces remove-space NAME   take a space out of the config, or a topic space out of the provider, closing
                          its sessions, after confirming
 kspaces remove PATH      close a linked worktree's session and remove the worktree, after confirming
-  --delete-branch        and then its branch, if merged; --force-branch even if not, losing its commits
+  --delete-branch        and then its branch, if merged; --force-branch even if not, losing its commits;
+  --host HOST            HOST:SESSION or --host HOST with its PATH or SESSION there: another host's
 kspaces cleanup SPACE    remove the worktrees whose PR is merged, upstream gone or branch merged, and the
   --session SESSION      missing ones, in a form; --session, repeated, lists those sessions in place of SPACE
 kspaces add [PATH]       add the repository at PATH to this machine's spaces, in a form; --yes without

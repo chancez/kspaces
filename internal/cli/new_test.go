@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -39,19 +40,24 @@ func TestNewNeedsYes(t *testing.T) {
 	}
 }
 
-// creatingHost is a remoteHost that records the worktrees it is asked to create.
-type creatingHost struct {
+// recordingHost is a remoteHost that records the worktrees it is asked to create and remove.
+type recordingHost struct {
 	remoteHost
 	asked *[]string
 }
 
-func (h creatingHost) NewWorktree(root, branch, base string) (spaces.Worktree, error) {
+func (h recordingHost) RemoveWorktree(path string, opts spaces.RemoveOptions) error {
+	*h.asked = append(*h.asked, fmt.Sprintf("remove %s %+v", path, opts))
+	return nil
+}
+
+func (h recordingHost) NewWorktree(root, branch, base string) (spaces.Worktree, error) {
 	*h.asked = append(*h.asked, root+" "+branch+" "+base)
 	return spaces.Worktree{Path: root + "/.worktrees/dns", Branch: branch, Session: "homelab@dns"}, nil
 }
 
 // useHomelab writes a config naming the host white, whose server has the space homelab, its branch
-// prefix me, and is where the worktrees white is asked to create are recorded.
+// prefix me, and is where what white is asked to do is recorded.
 func useHomelab(t *testing.T) *[]string {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)
@@ -68,7 +74,7 @@ func useHomelab(t *testing.T) *[]string {
 		t.Fatal(err)
 	}
 	asked := new([]string)
-	spaces.UseRemotes(func(string, config.HostSettings) spaces.Host { return creatingHost{remoteHost{data: data}, asked} })
+	spaces.UseRemotes(func(string, config.HostSettings) spaces.Host { return recordingHost{remoteHost{data: data}, asked} })
 	t.Cleanup(func() { spaces.UseRemotes(nil) })
 	return asked
 }

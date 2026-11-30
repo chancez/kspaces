@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -17,18 +18,22 @@ func (a *app) removeCommand() *cobra.Command {
 	var window int
 	var host string
 	cmd := &cobra.Command{
-		Use:   "remove [PATH...]",
+		Use:   "remove [PATH... | HOST:SESSION]",
 		Short: "Close the session of the linked worktree at PATH and remove the worktree, after confirming in a form",
+		Long: `Close the session of the linked worktree at PATH and remove the worktree, after confirming in a form.
+
+HOST:SESSION, such as white:gr@dev, or --host HOST with the worktree's PATH or SESSION there, removes another
+host's worktree, closing its copy here first. HOST is one of [hosts] in the config.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			switch {
 			case host != "" && len(args) != 1:
-				return fmt.Errorf("--host removes one worktree, at the PATH it has there")
+				return fmt.Errorf("--host removes one worktree, at the PATH or by the SESSION it has there")
 			case host != "":
 				cfg, err := config.Load()
 				if err != nil {
 					return err
 				}
-				return tui.RunRemoveCopyWorktree(cmd.Context(), cfg, host, args[0])
+				return removeCopy(cmd.Context(), cfg, host, args[0], yes, spaces.RemoveOptions{Force: force, DeleteBranch: deleteBranch, ForceBranch: forceBranch})
 			case window != 0 && len(args) > 0:
 				return fmt.Errorf("--from removes the window's worktree; give no PATH")
 			case window != 0:
@@ -46,6 +51,13 @@ func (a *app) removeCommand() *cobra.Command {
 			cfg, err := config.Load()
 			if err != nil {
 				return err
+			}
+			if len(args) == 1 && len(forgetSessions) == 0 {
+				if h, session := spaces.SplitCopy(args[0]); h != "" {
+					if _, ok := cfg.Hosts[h]; ok {
+						return removeCopy(cmd.Context(), cfg, h, session, yes, spaces.RemoveOptions{Force: force, DeleteBranch: deleteBranch, ForceBranch: forceBranch})
+					}
+				}
 			}
 			if yes {
 				opts := removeOptions(args, force, deleteBranch, forceBranch, forcePaths, deletePaths, forceBranchPaths)
@@ -65,14 +77,26 @@ func (a *app) removeCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&deletePaths, "delete-branch-path", nil, "with --yes, delete the branch of the worktree at this path, as --delete-branch does; repeatable")
 	cmd.Flags().BoolVar(&forceBranch, "force-branch", false, "with --yes and --delete-branch, delete the branches even with commits not merged, losing them")
 	cmd.Flags().StringArrayVar(&forceBranchPaths, "force-branch-path", nil, "with --yes, delete the branch of the worktree at this path even with commits not merged, as --force-branch does; repeatable")
-	cmd.Flags().StringVar(&host, "host", "", "remove this host's worktree at PATH, one of [hosts], in a form")
+	cmd.Flags().StringVar(&host, "host", "", "remove this host's worktree at PATH or whose SESSION is given, one of [hosts], in a form; with --yes as --force, --delete-branch and --force-branch say")
 	a.fromFlag(cmd, &window, "the worktree of its session")
-	for _, f := range []string{"yes", "from", "delete-branch"} {
+	for _, f := range []string{"from", "force-path", "delete-branch-path", "force-branch-path", "forget-session"} {
 		cmd.MarkFlagsMutuallyExclusive("host", f)
 	}
 	cmd.MarkFlagsMutuallyExclusive("from", "yes")
 	cmd.MarkFlagsMutuallyExclusive("from", "delete-branch")
 	return cmd
+}
+
+// removeCopy removes host's worktree query names, its path or session there, in the form, or with yes as
+// opts says without it.
+func removeCopy(ctx context.Context, cfg config.Config, host, query string, yes bool, opts spaces.RemoveOptions) error {
+	if yes {
+		return tui.RemoveCopyWorktreeNow(cfg, host, query, opts)
+	}
+	if opts != (spaces.RemoveOptions{}) {
+		return fmt.Errorf("--force, --delete-branch and --force-branch on another host need --yes; the form asks")
+	}
+	return tui.RunRemoveCopyWorktree(ctx, cfg, host, query)
 }
 
 // removeOptions are how to remove each of paths, from the remove command's flags: the ones for all of them,

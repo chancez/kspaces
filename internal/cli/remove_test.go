@@ -195,3 +195,54 @@ func fakeRemoval(t *testing.T, root string) (func() []string, string) {
 		return strings.Split(strings.TrimSpace(string(data)), "\n")
 	}, sessions
 }
+
+// fakeKitten puts a kitten on PATH that lists no windows, so closing a session here closes nothing.
+func fakeKitten(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "kitten"), []byte("#!/bin/sh\n[ \"$2\" = ls ] && echo '[]'\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("KITTY_INSTALLATION_DIR", "")
+}
+
+// remove --yes has another host remove its worktree, given by --host and its path or session there, or
+// as HOST:SESSION, as its flags say; its main worktree, or one it has not, is refused.
+func TestRemoveOnHost(t *testing.T) {
+	asked := useHomelab(t)
+	fakeKitten(t)
+	var got []string
+	for _, args := range [][]string{
+		{"remove", "--yes", "--host", "white", "/home/me/homelab/.worktrees/dhcp"},
+		{"remove", "--yes", "--force", "--delete-branch", "--force-branch", "white:homelab@dhcp"},
+		{"remove", "--yes", "--host", "white", "homelab@dhcp"},
+		{"remove", "--yes", "white:homelab"},
+		{"remove", "--yes", "white:homelab@gone"},
+		{"remove", "--force", "white:homelab@dhcp"},
+	} {
+		var out bytes.Buffer
+		cmd := (&app{stdout: &out, stderr: &out}).rootCommand()
+		cmd.SetArgs(args)
+		err := cmd.Execute()
+		got = append(got, fmt.Sprint(err))
+	}
+	want := []string{
+		"<nil>",
+		"<nil>",
+		"<nil>",
+		"/home/me/homelab is the main worktree of homelab on white, which cannot be removed",
+		"white has no worktree homelab@gone",
+		"--force, --delete-branch and --force-branch on another host need --yes; the form asks",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%q\nwant\n%q", got, want)
+	}
+	want = []string{
+		"remove /home/me/homelab/.worktrees/dhcp {Force:false DeleteBranch:false ForceBranch:false}",
+		"remove /home/me/homelab/.worktrees/dhcp {Force:true DeleteBranch:true ForceBranch:true}",
+		"remove /home/me/homelab/.worktrees/dhcp {Force:false DeleteBranch:false ForceBranch:false}",
+	}
+	if !reflect.DeepEqual(*asked, want) {
+		t.Errorf("asked\n%q\nwant\n%q", *asked, want)
+	}
+}

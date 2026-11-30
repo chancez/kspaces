@@ -326,39 +326,69 @@ func (f *copyRemoveForm) render() string {
 	return boxed(lines)
 }
 
-// RunRemoveCopyWorktree runs the form that removes host's worktree at path, meant for a kitty popup.
-func RunRemoveCopyWorktree(ctx context.Context, cfg config.Config, host, path string) error {
+// RunRemoveCopyWorktree runs the form that removes host's worktree query names, see copyWorktree, meant
+// for a kitty popup.
+func RunRemoveCopyWorktree(ctx context.Context, cfg config.Config, host, query string) error {
 	h, hangUp, err := spaces.HostOf(cfg, host)
 	if err != nil {
 		return err
 	}
 	defer hangUp()
+	wt, changes, err := copyWorktree(h, host, query)
+	if err != nil {
+		return err
+	}
+	f := &copyRemoveForm{th: look.New(true), cfg: cfg, host: host, wt: wt, changes: changes,
+		end:    func(session string) error { return spaces.EndSession(cfg, session) },
+		remove: h.RemoveWorktree}
+	if err := runPopup(ctx, f); err != nil {
+		return fmt.Errorf("running the remove worktree form: %w", err)
+	}
+	return nil
+}
+
+// RemoveCopyWorktreeNow removes host's worktree query names, see copyWorktree, without the form, as the
+// form does: its kitty session here first, then the worktree on the host, as opts says.
+func RemoveCopyWorktreeNow(cfg config.Config, host, query string, opts spaces.RemoveOptions) error {
+	h, hangUp, err := spaces.HostOf(cfg, host)
+	if err != nil {
+		return err
+	}
+	defer hangUp()
+	wt, _, err := copyWorktree(h, host, query)
+	if err != nil {
+		return err
+	}
+	if err := spaces.EndSession(cfg, wt.Session); err != nil {
+		return err
+	}
+	return h.RemoveWorktree(wt.Path, opts)
+}
+
+// copyWorktree is the linked worktree of host, h, at the path query there, or whose session there query
+// is, and the files it has not committed, as the host last said, -1 for not known.
+func copyWorktree(h spaces.Host, host, query string) (spaces.Worktree, int, error) {
 	hd, err := h.Load(false)
 	if err != nil {
-		return fmt.Errorf("asking %s: %w", host, err)
+		return spaces.Worktree{}, 0, fmt.Errorf("asking %s: %w", host, err)
 	}
 	views, git := spaces.RemoteViewsOf(map[string]spaces.RemoteHost{host: {Data: &hd}})
 	for _, s := range views[host].Spaces {
 		for i, wt := range s.Worktrees {
-			if wt.Path != path {
+			if wt.Path != query && wt.Session != spaces.CopyName(host, query) {
 				continue
 			}
 			if i == 0 {
-				return fmt.Errorf("%s is the main worktree of %s on %s, which cannot be removed", path, s.Name, host)
+				return spaces.Worktree{}, 0, fmt.Errorf("%s is the main worktree of %s on %s, which cannot be removed", wt.Path, s.Name, host)
 			}
-			f := &copyRemoveForm{th: look.New(true), cfg: cfg, host: host, wt: wt, changes: -1,
-				end:    func(session string) error { return spaces.EndSession(cfg, session) },
-				remove: h.RemoveWorktree}
+			changes := -1
 			if st := git[spaces.GitKey(wt)].Status; st != nil {
-				f.changes = st.Changes
+				changes = st.Changes
 			}
-			if err := runPopup(ctx, f); err != nil {
-				return fmt.Errorf("running the remove worktree form: %w", err)
-			}
-			return nil
+			return wt, changes, nil
 		}
 	}
-	return fmt.Errorf("%s has no worktree at %s", host, path)
+	return spaces.Worktree{}, 0, fmt.Errorf("%s has no worktree %s", host, query)
 }
 
 // copyNewSubject is the new worktree form of another host's copy, and copyRemoveSubject its remove form.
