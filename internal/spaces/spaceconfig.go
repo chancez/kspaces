@@ -181,6 +181,43 @@ func editTrust(edit func(map[string]string)) error {
 	})
 }
 
+// SpaceFile is a space's own file as its host has it, for another machine's trust form: where it is and
+// what it has.
+type SpaceFile struct {
+	Path string `json:"path"`
+	Data []byte `json:"data"`
+}
+
+// ReadSpaceFileOnHost is the file of the space at root here.
+func ReadSpaceFileOnHost(cfg config.Config, root string) (SpaceFile, error) {
+	space, err := Find(cfg, root)
+	if err != nil {
+		return SpaceFile{}, err
+	}
+	path := space.ConfigPath()
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return SpaceFile{}, fmt.Errorf("%s has no %s", space.Name, config.SpaceFileName)
+	}
+	if err != nil {
+		return SpaceFile{}, err
+	}
+	return SpaceFile{Path: path, Data: data}, nil
+}
+
+// TrustOnHost trusts data as the content of the file of the space at root here, for another machine that
+// was shown it, or with revoke forgets the file.
+func TrustOnHost(cfg config.Config, root string, data []byte, revoke bool) error {
+	space, err := Find(cfg, root)
+	if err != nil {
+		return err
+	}
+	if revoke {
+		return Revoke(space.ConfigPath())
+	}
+	return Trust(space.ConfigPath(), data)
+}
+
 // ErrUntrusted is why a layout is not saved to a space's file that is not trusted: what it has would be
 // trusted with the layout, unseen.
 var ErrUntrusted = errors.New("it is not trusted; trust it first, to see what it has")

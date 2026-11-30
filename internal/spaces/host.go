@@ -67,6 +67,10 @@ type Host interface {
 	// Cleanups are the worktrees of the space at root that look done with, or of the host's sessions when
 	// given, see CleanupsOnHost.
 	Cleanups(root string, sessions []string) ([]Cleanup, error)
+	// SpaceFile is the own file of the space at root, see ReadSpaceFileOnHost, and Trust trusts data as its
+	// content, or with revoke forgets it, see TrustOnHost.
+	SpaceFile(root string) (SpaceFile, error)
+	Trust(root string, data []byte, revoke bool) error
 	// LoadLayouts are the layouts of the host's copies known names at another revision than it gives, see
 	// CopyLayout.
 	LoadLayouts(known []CopyLayout) ([]CopyLayout, error)
@@ -294,6 +298,27 @@ func (h *LocalHost) Cleanups(root string, sessions []string) ([]Cleanup, error) 
 		return nil, err
 	}
 	return CleanupsOnHost(cfg, root, sessions, hd.Git)
+}
+
+// SpaceFile is the file of the space at root here.
+func (h *LocalHost) SpaceFile(root string) (SpaceFile, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return SpaceFile{}, err
+	}
+	return ReadSpaceFileOnHost(cfg, root)
+}
+
+// Trust trusts data as the file of the space at root here, or forgets it, and loads, so the space reads
+// it at once.
+func (h *LocalHost) Trust(root string, data []byte, revoke bool) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	err = TrustOnHost(cfg, root, data, revoke)
+	h.Load(true)
+	return err
 }
 
 // spaceHere is the space at root, one this host's config has.

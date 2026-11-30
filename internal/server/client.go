@@ -142,6 +142,18 @@ func (c *Client) Cleanups(root string, sessions []string) ([]spaces.Cleanup, err
 	return got, err
 }
 
+// SpaceFile is the own file of the server's host's space at root.
+func (c *Client) SpaceFile(root string) (spaces.SpaceFile, error) {
+	var got spaces.SpaceFile
+	err := c.call(methodSpaceFile, rootParams{Root: root}, &got)
+	return got, err
+}
+
+// Trust has the server's host trust data as the file of its space at root, or forget it.
+func (c *Client) Trust(root string, data []byte, revoke bool) error {
+	return c.call(methodTrust, trustParams{Root: root, Data: data, Revoke: revoke}, nil)
+}
+
 // RemoveWorktree has the server's host remove a worktree, see spaces.RemoveOnHost.
 func (c *Client) RemoveWorktree(path string, opts spaces.RemoveOptions) error {
 	return c.call(methodRemoveWorktree, removeWorktreeParams{Path: path, Force: opts.Force, DeleteBranch: opts.DeleteBranch, ForceBranch: opts.ForceBranch}, nil)
@@ -311,7 +323,7 @@ func (c *Client) hostName(cn *clientConn) string {
 // reads are the methods that change nothing the server keeps, which a call can ask again.
 var reads = map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true, methodCompleteDir: true,
 	methodListBranches: true, methodListPRs: true, methodListIssues: true, methodLookUpPR: true, methodLookUpIssue: true,
-	methodCleanups: true}
+	methodCleanups: true, methodSpaceFile: true}
 
 // errUnsent is a request the server never had, as on a connection already gone.
 var errUnsent = errors.New("the request was not sent")

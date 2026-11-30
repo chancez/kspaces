@@ -201,3 +201,41 @@ func TestSaveSpaceLayout(t *testing.T) {
 		t.Errorf("untrusted, the file became:\n%s", got)
 	}
 }
+
+// A host's server gives its space's own file to another machine's trust form, and trusts the content that
+// form showed, or forgets the file; a space without one says so.
+func TestTrustOnHost(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	r := gittest.New(t)
+	r.Commit("first")
+	cfg := config.Config{Spaces: []string{r.Dir}}
+	name := filepath.Base(r.Dir)
+	_, missing := ReadSpaceFileOnHost(cfg, r.Dir)
+	path := filepath.Join(r.Dir, config.SpaceFileName)
+	text := []byte("layout = \"tests\"\n")
+	if err := os.WriteFile(path, text, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	file, err := ReadSpaceFileOnHost(cfg, r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := TrustOnHost(cfg, r.Dir, file.Data, false); err != nil {
+		t.Fatal(err)
+	}
+	trusted := Trusted(path, text)
+	if err := TrustOnHost(cfg, r.Dir, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		Missing string
+		File    SpaceFile
+		Trusted bool
+		Revoked bool
+	}
+	got := result{missing.Error(), file, trusted, !Trusted(path, text)}
+	want := result{name + " has no .kspaces.toml", SpaceFile{Path: path, Data: text}, true, true}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}

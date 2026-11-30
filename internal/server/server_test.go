@@ -134,6 +134,17 @@ func (h *fakeHost) Cleanups(root string, sessions []string) ([]spaces.Cleanup, e
 	}, nil
 }
 
+func (h *fakeHost) SpaceFile(root string) (spaces.SpaceFile, error) {
+	return spaces.SpaceFile{Path: root + "/.kspaces.toml", Data: []byte("layout = \"x\"\n")}, nil
+}
+
+func (h *fakeHost) Trust(root string, data []byte, revoke bool) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.asked = append(h.asked, fmt.Sprintf("trust %s %q %v", root, data, revoke))
+	return nil
+}
+
 func (h *fakeHost) LoadLayouts(known []spaces.CopyLayout) ([]spaces.CopyLayout, error) {
 	return h.store.LoadLayouts(known)
 }
@@ -685,8 +696,15 @@ func TestClientNewWorktreeForms(t *testing.T) {
 		if !reflect.DeepEqual(cleanups, wantCleanups) {
 			t.Errorf("cleanups\n%+v\nwant\n%+v", cleanups, wantCleanups)
 		}
+		file, err := c.SpaceFile("/src/gr")
+		must(err)
+		if want := (spaces.SpaceFile{Path: "/src/gr/.kspaces.toml", Data: []byte("layout = \"x\"\n")}); !reflect.DeepEqual(file, want) {
+			t.Errorf("SpaceFile = %+v, want %+v", file, want)
+		}
+		must(c.Trust("/src/gr", file.Data, false))
+		must(c.Trust("/src/gr", nil, true))
 		wantAsked := []string{"new-pr /src/gr {Number:8 Title:Feat HeadRef:feat Owner:fork Cross:true Remote:origin Branch:feat Exists:false}",
-			"new-issue /src/gr 3 me/3-crash dev"}
+			"new-issue /src/gr 3 me/3-crash dev", `trust /src/gr "layout = \"x\"\n" false`, `trust /src/gr "" true`}
 		if !reflect.DeepEqual(h.asked, wantAsked) {
 			t.Errorf("asked %q, want %q", h.asked, wantAsked)
 		}
@@ -959,7 +977,7 @@ func TestClientNewerRemote(t *testing.T) {
 func TestReads(t *testing.T) {
 	want := map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true,
 		methodCompleteDir: true, methodListBranches: true, methodListPRs: true, methodListIssues: true, methodLookUpPR: true,
-		methodLookUpIssue: true, methodCleanups: true}
+		methodLookUpIssue: true, methodCleanups: true, methodSpaceFile: true}
 	if !reflect.DeepEqual(reads, want) {
 		t.Errorf("reads %v, want %v", reads, want)
 	}
