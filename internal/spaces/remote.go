@@ -192,9 +192,10 @@ func (r *remotes) load(name string, h *remote) {
 // the config does not name, refuses.
 func (r *remotes) ask(name string, e SpaceEdit) <-chan error {
 	done := make(chan error, 1)
+	// Queued under the lock, so a host dropped, under it too, has every edit it will get queued already.
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	h, ok := r.hosts[name]
-	r.mu.Unlock()
 	if !ok {
 		done <- fmt.Errorf("%s: %w", name, ErrNoHost)
 		return done
@@ -207,13 +208,28 @@ func (r *remotes) ask(name string, e SpaceEdit) <-chan error {
 	return done
 }
 
-// edit does the edits asked of h, one at a time, each followed by a load, until h stops.
+// edit does the edits asked of h, one at a time, each followed by a load, until h stops, and then fails
+// those left, rather than do them on a host dropped.
 func (r *remotes) edit(name string, h *remote) {
+	stopped := fmt.Errorf("%s stopped loading before the edit was done", name)
 	for {
 		select {
 		case <-h.stop:
-			return
+			for {
+				select {
+				case e := <-h.edits:
+					e.done <- stopped
+				default:
+					return
+				}
+			}
 		case e := <-h.edits:
+			select {
+			case <-h.stop:
+				e.done <- stopped
+				continue
+			default:
+			}
 			err := h.host.EditSpaces(e.edit)
 			if hd, lerr := h.host.Load(true); lerr == nil {
 				r.mu.Lock()

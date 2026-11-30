@@ -157,3 +157,44 @@ func TestRemotesDropDoesNotWait(t *testing.T) {
 		}
 	})
 }
+
+// slowEditHost is a scriptedHost whose edits wait for release.
+type slowEditHost struct {
+	scriptedHost
+	release chan struct{}
+}
+
+func (h *slowEditHost) EditSpaces(SpaceEdit) error {
+	<-h.release
+	return nil
+}
+
+// A host dropped with edits waiting fails them, rather than leave their callers waiting, and finishes the
+// one it was doing.
+func TestRemotesDropFailsEdits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		white := &slowEditHost{scriptedHost: scriptedHost{answers: []error{nil}}, release: make(chan struct{})}
+		r := newRemotes(func(string, config.HostSettings) Host { return white })
+		r.update(map[string]config.HostSettings{"white": {}})
+		synctest.Wait()
+		doing := r.ask("white", SpaceEdit{Op: EditNewGroup, Group: "work"})
+		synctest.Wait()
+		waiting := r.ask("white", SpaceEdit{Op: EditNewGroup, Group: "home"})
+		r.update(nil)
+		close(white.release)
+		synctest.Wait()
+		var got []error
+		for _, done := range []<-chan error{doing, waiting} {
+			select {
+			case err := <-done:
+				got = append(got, err)
+			default:
+				t.Fatal("an edit left waiting")
+			}
+		}
+		want := []error{nil, errors.New("white stopped loading before the edit was done")}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("edits came to %v, want %v", got, want)
+		}
+	})
+}
