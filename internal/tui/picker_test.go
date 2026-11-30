@@ -646,13 +646,17 @@ func TestPickerWindows(t *testing.T) {
 }
 
 // Once the other hosts load, the spaces scope lists their sessions and worktrees after this machine's,
-// each named after its host, a host that did not load having none; the windows scope names another host's
-// copy after its host, as the spaces scope does, whether or not the host loaded. Another host's row offers
+// each named after its host, this machine's too, a host that did not load having none; the windows scope
+// names each window after its host, as the spaces scope does, whether or not the host loaded. Another host's row offers
 // only what acts on kitty here.
 func TestPickerOtherHosts(t *testing.T) {
 	m := newPicker(0, ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 40})
-	m.Update(fixture(time.Now()))
+	snap := fixture(time.Now())
+	cfg := *snap.Config
+	cfg.Hosts = map[string]config.HostSettings{"white": {}, "dune": {}}
+	snap.Config = &cfg
+	m.Update(snap)
 	m.Update(remotesMsg{views: remoteFixture().Remotes})
 	m.Update(panesMsg{panes: []spaces.Pane{
 		{Window: 11, Session: "gr@dev", FocusedAt: 9},
@@ -668,10 +672,11 @@ func TestPickerOtherHosts(t *testing.T) {
 	}
 	spacesGot := texts()
 	m.setScope(ScopeWindows)
-	got := []any{spacesGot[len(spacesGot)-3:], texts()}
+	got := []any{spacesGot[:2], spacesGot[len(spacesGot)-3:], texts()}
 	want := []any{
+		[]string{localName + ": gr@dev  approve", localName + ": scratch  exit 1"},
 		[]string{"white: default", "white: homelab  main", "white: homelab / dns  dns"},
-		[]string{"white: homelab / dns  nvim", "dune: far  htop", "gr / dev"},
+		[]string{"white: homelab / dns  nvim", "dune: far  htop", localName + ": gr / dev"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)

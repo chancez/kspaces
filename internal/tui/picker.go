@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -100,9 +99,9 @@ func spaceItems(snap spaces.Snapshot, rows []spaces.Row) pickItems {
 	var items pickItems
 	for i := range snap.Kitty.Statuses {
 		s := &snap.Kitty.Statuses[i]
-		name := s.Session
-		if name == "" {
-			name = s.WindowTitle
+		name := sessionLabel(snap, s.Session)
+		if s.Session == "" {
+			name = hostPrefix(snap, "") + s.WindowTitle
 		}
 		detail := s.Title
 		if detail == "" {
@@ -117,7 +116,7 @@ func spaceItems(snap spaces.Snapshot, rows []spaces.Row) pickItems {
 		if r.Worktree == nil {
 			continue
 		}
-		name := rowName(r)
+		name := rowName(snap, r)
 		icon, detail := []look.Span{look.NoMarker()}, r.Worktree.Branch
 		switch state := status.OfSession(snap.Kitty.Statuses, r.Worktree.Session); {
 		case r.Missing && state == "":
@@ -136,16 +135,14 @@ func spaceItems(snap spaces.Snapshot, rows []spaces.Row) pickItems {
 	return items
 }
 
-// rowName is what the picker calls a worktree's row: its space, after its host's name for another host's
-// and its group, and its directory but for the main worktree.
-func rowName(r spaces.Row) string {
+// rowName is what the picker calls a worktree's row: its space, after its host's name, see hostPrefix, and
+// its group, and its directory but for the main worktree.
+func rowName(snap spaces.Snapshot, r spaces.Row) string {
 	name := r.Space.Name
 	if r.Space.Group != "" {
 		name = r.Space.Group + " / " + name
 	}
-	if r.Host != "" {
-		name = r.Host + ": " + name
-	}
+	name = hostPrefix(snap, r.Host) + name
 	if !r.Main {
 		name += " / " + r.Dir()
 	}
@@ -153,13 +150,13 @@ func rowName(r spaces.Row) string {
 }
 
 // paneItems are the windows of panes, each named for its worktree's row, else its session, another host's
-// copy's after the host's name as rowName has it, else its tab, with what runs in it and its title. panes are the most recently focused first, so the first is the
+// as sessionLabel names it, else its tab, with what runs in it and its title. panes are the most recently focused first, so the first is the
 // window the picker is for, which comes last as switching to it does nothing.
 func paneItems(snap spaces.Snapshot, rows []spaces.Row, panes []spaces.Pane) pickItems {
 	names := map[string]string{}
 	for _, r := range rows {
 		if r.Worktree != nil {
-			names[r.Worktree.Session] = rowName(r)
+			names[r.Worktree.Session] = rowName(snap, r)
 		}
 	}
 	states := map[int]string{}
@@ -172,11 +169,14 @@ func paneItems(snap spaces.Snapshot, rows []spaces.Row, panes []spaces.Pane) pic
 	items := make(pickItems, 0, len(panes))
 	for i := range panes {
 		p := &panes[i]
-		session := p.Session
-		if host, s := spaces.SplitCopy(p.Session); host != "" {
-			session = host + ": " + s
+		name := names[p.Session]
+		switch {
+		case name != "":
+		case p.Session != "":
+			name = sessionLabel(snap, p.Session)
+		default:
+			name = hostPrefix(snap, "") + p.Tab
 		}
-		name := cmp.Or(names[p.Session], session, p.Tab)
 		detail := p.Program
 		if p.Title != "" && p.Title != p.Program {
 			detail = joinDetail(detail, p.Title)
@@ -188,6 +188,22 @@ func paneItems(snap spaces.Snapshot, rows []spaces.Row, panes []spaces.Pane) pic
 		items = append(items, pickItem{text: joinDetail(name, strings.TrimSpace(detail)), nameLen: len(name), icon: icon, pane: p})
 	}
 	return items
+}
+
+// hostPrefix is what names host's entries, "" for this machine, before what they are: the host's name, this
+// machine's too, once the config names other hosts, as the sidebar lists them by host.
+func hostPrefix(snap spaces.Snapshot, host string) string {
+	if host == "" && (snap.Config == nil || len(snap.Config.Hosts) == 0) {
+		return ""
+	}
+	return hostName(host) + ": "
+}
+
+// sessionLabel names a kitty session: its name after its host's, see hostPrefix, another host's copy's
+// without the host in it.
+func sessionLabel(snap spaces.Snapshot, session string) string {
+	host, name := spaces.SplitCopy(session)
+	return hostPrefix(snap, host) + name
 }
 
 func joinDetail(name, detail string) string {
