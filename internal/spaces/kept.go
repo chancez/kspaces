@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/state"
 )
 
@@ -45,13 +46,19 @@ func keptRoots() []string {
 // ad hoc spaces, in the order and the groups kept says, see AdHocSpace: first the configured spaces kept
 // has no place for, in the config's order, each in the config's group, groupOf says; then each kept, a
 // repository where its root is, an ad hoc space as a space of its one session, starting in its directory,
-// named after host for another host's, see CopyName.
+// named after host for another host's, see CopyName. An ad hoc space of a repository's name is left out:
+// its one session is that repository's main worktree's, so the two would be one session listed twice, and
+// the repository is what it is.
 func arrangeSpaces(loaded []Space, kept []AdHocSpace, host string, groupOf func(name string) string) []Space {
 	placed := map[string]AdHocSpace{}
 	for _, a := range kept {
 		if a.Root != "" {
 			placed[a.Root] = a
 		}
+	}
+	repos := map[string]bool{}
+	for _, s := range loaded {
+		repos[s.Name] = true
 	}
 	var out []Space
 	for _, s := range loaded {
@@ -61,6 +68,10 @@ func arrangeSpaces(loaded []Space, kept []AdHocSpace, host string, groupOf func(
 		}
 	}
 	for _, a := range kept {
+		if a.Root == "" && repos[a.Name] {
+			logs.Debug("an ad hoc space of a repository's name", "space", a.Name, "host", host)
+			continue
+		}
 		if a.Root == "" {
 			out = append(out, Space{Name: a.Name, Group: a.Group, Hidden: a.Hidden, Worktrees: []Worktree{{Session: copyOf(host, a.Name), Host: host, Path: a.Dir}}})
 			continue

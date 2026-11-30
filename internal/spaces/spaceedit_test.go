@@ -56,6 +56,9 @@ func TestSpaceEdits(t *testing.T) {
 		{SpaceEdit{Op: EditOrderGroups, Names: []string{"work", "home"}}, spacesFile{Spaces: start.Spaces, Groups: []string{"work", "home"}}, ""},
 		{SpaceEdit{Op: EditImport, Keys: []string{"/src/gr", "/src/kitty"}, Groups: map[string]string{"/src/kitty": "work"}, Names: []string{"work", "play"}},
 			spacesFile{Spaces: []AdHocSpace{{Root: "/src/gr"}, {Root: "/src/kitty", Group: "work"}, {Name: "notes"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home", "work", "play"}}, ""},
+		// An ad hoc space of an imported repository's name is forgotten.
+		{SpaceEdit{Op: EditImport, Keys: []string{"/src/notes"}},
+			spacesFile{Spaces: []AdHocSpace{{Root: "/src/notes"}, {Name: "scratch", Group: "home"}}, Groups: []string{"home"}}, ""},
 	} {
 		k := spacesFile{Spaces: append([]AdHocSpace(nil), start.Spaces...), Groups: append([]string(nil), start.Groups...)}
 		s0 := k

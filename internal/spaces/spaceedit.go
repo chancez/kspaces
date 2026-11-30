@@ -23,7 +23,8 @@ import (
 //     sessions and the repository left as they are.
 //   - EditImport keeps the configured spaces Keys, in that order, as repositories of the host's own, each
 //     in its group in Groups, or where the host has a place for it already, there; with the groups Names,
-//     the config's order of them, after the host's: so the config need no longer list them.
+//     the config's order of them, after the host's: so the config need no longer list them. An ad hoc
+//     space of one's name is forgotten, its sessions left, as they are the repository's.
 //   - EditHide hides the space Key, see AdHocSpace.Hidden, or with Hidden false shows it again; with
 //     Worktree, its linked worktree of that directory name alone, see AdHocSpace.HiddenWorktrees. With
 //     Config, Key is a configured space's root, placed here, last, in Group, the first time.
@@ -168,6 +169,11 @@ func (e SpaceEdit) apply(k *spacesFile, configured map[string][]string) error {
 		k.Spaces[i].Name = e.Name
 		k.gone(e.Key, e.Name, time.Now())
 	case EditImport:
+		// An ad hoc space of a repository's name would be one session with it: the repository is kept, and
+		// the ad hoc space's place forgotten, its sessions left as they are, as they are the repository's.
+		k.Spaces = slices.DeleteFunc(k.Spaces, func(a AdHocSpace) bool {
+			return a.Root == "" && slices.ContainsFunc(e.Keys, func(root string) bool { return filepath.Base(root) == a.Name })
+		})
 		// The ones with no place yet are listed first, as before, in the config's order.
 		var first []AdHocSpace
 		for _, root := range e.Keys {

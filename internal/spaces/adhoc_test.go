@@ -331,3 +331,18 @@ func TestSetDirChecked(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// An ad hoc space of a repository's name is left out of the list, the repository kept: its one session is
+// the repository's main worktree's, which would be listed twice.
+func TestKeptAdHocOfRepositoryName(t *testing.T) {
+	loaded := []Space{{Name: "kspaces", Root: "/src/kspaces", Worktrees: []Worktree{{Session: "kspaces", Path: "/src/kspaces"}}}}
+	kept := []AdHocSpace{{Name: "kspaces", Dir: "/src/kspaces"}, {Root: "/src/kspaces", Group: "tools"}, {Name: "notes"}}
+	got := arrangeSpaces(loaded, kept, "", func(string) string { return "" })
+	want := []Space{
+		{Name: "kspaces", Root: "/src/kspaces", Group: "tools", Worktrees: []Worktree{{Session: "kspaces", Path: "/src/kspaces"}}},
+		{Name: "notes", Worktrees: []Worktree{{Session: "notes"}}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
