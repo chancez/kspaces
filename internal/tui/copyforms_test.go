@@ -33,7 +33,7 @@ func run(m tea.Model, cmd tea.Cmd) {
 // the form's error.
 func TestCopyNewForm(t *testing.T) {
 	space := spaces.Space{Name: "homelab", Root: "/home/me/homelab", Config: &config.Config{Worktrees: config.Worktrees{Dir: ".worktrees", BranchPrefix: "me"}}}
-	f := newCopyNewForm(config.Config{}, "white", space, spaces.BranchStart(*space.Config))
+	f := newCopyNewForm(config.Config{}, "white", space, spaces.BranchStart(*space.Config), "")
 	f.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
 	var asked []string
 	var opened []spaces.Worktree
@@ -102,7 +102,7 @@ func TestCopyRemoveForm(t *testing.T) {
 // The forms say what they do, on which host.
 func TestCopyFormScreens(t *testing.T) {
 	space := spaces.Space{Name: "homelab", Root: "/home/me/homelab", Config: &config.Config{Worktrees: config.Worktrees{Dir: ".worktrees"}}}
-	n := newCopyNewForm(config.Config{}, "white", space, "")
+	n := newCopyNewForm(config.Config{}, "white", space, "", "")
 	n.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
 	typeInto(n, "dns")
 	wt := spaces.Worktree{Path: "/home/me/homelab/.worktrees/dns", Branch: "dns", Session: "white:homelab@dns", Host: "white"}
@@ -134,5 +134,23 @@ func TestCopyFormScreens(t *testing.T) {
 	}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("screens\n%q\nwant\n%q", got, want)
+	}
+}
+
+// The new worktree form of another host's copy given a base starts from it.
+func TestCopyNewFormBase(t *testing.T) {
+	space := spaces.Space{Name: "homelab", Root: "/home/me/homelab", Config: &config.Config{Worktrees: config.Worktrees{Dir: ".worktrees"}}}
+	f := newCopyNewForm(config.Config{}, "white", space, "", "dev")
+	f.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	var asked []string
+	f.newWorktree = func(root, branch, base string) (spaces.Worktree, error) {
+		asked = append(asked, root+" "+branch+" "+base)
+		return spaces.Worktree{}, nil
+	}
+	f.open = func(spaces.Worktree) error { return nil }
+	typeInto(f, "dns")
+	run(f, pressKey(f, "enter"))
+	if want := []string{"/home/me/homelab dns dev"}; !reflect.DeepEqual(asked, want) {
+		t.Errorf("asked %q, want %q", asked, want)
 	}
 }

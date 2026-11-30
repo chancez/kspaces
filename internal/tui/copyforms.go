@@ -44,12 +44,13 @@ type copyNewForm struct {
 type copyCreatedMsg struct{ err error }
 
 // newCopyNewForm is the form for a worktree in space, host's, the branch filled in with the host's
-// branch prefix, start.
-func newCopyNewForm(cfg config.Config, host string, space spaces.Space, start string) *copyNewForm {
+// branch prefix, start, and where it starts from with base.
+func newCopyNewForm(cfg config.Config, host string, space spaces.Space, start, base string) *copyNewForm {
 	th := look.New(true)
 	f := &copyNewForm{th: th, cfg: cfg, host: host, space: space,
 		branch: newLineField(th, "the new branch"), base: newLineField(th, "the main worktree's branch")}
 	f.branch.fill(start)
+	f.base.fill(base)
 	moveFocus(f.fields(), &f.focus, 0)
 	return f
 }
@@ -157,19 +158,20 @@ func (f *copyNewForm) render() string {
 	return boxed(append(lines, line(buttons...)))
 }
 
-// RunNewCopyWorktree runs the form that creates a worktree in host's copy of the space at root, meant for a
-// kitty popup, asking host's server for the space as it has it.
-func RunNewCopyWorktree(ctx context.Context, cfg config.Config, host, root string) error {
+// RunNewCopyWorktree runs the form that creates a worktree in host's copy of the space query names, its
+// root or name there, meant for a kitty popup, asking host's server for the space as it has it. The form
+// starts from base when not empty.
+func RunNewCopyWorktree(ctx context.Context, cfg config.Config, host, query, base string) error {
 	h, hangUp, err := spaces.HostOf(cfg, host)
 	if err != nil {
 		return err
 	}
 	defer hangUp()
-	space, err := copySpace(h, host, root)
+	space, err := copySpace(h, host, query)
 	if err != nil {
 		return err
 	}
-	f := newCopyNewForm(cfg, host, space, spaces.BranchStart(space.ConfigOf(cfg)))
+	f := newCopyNewForm(cfg, host, space, spaces.BranchStart(space.ConfigOf(cfg)), base)
 	f.newWorktree = h.NewWorktree
 	f.open = func(wt spaces.Worktree) error { return spaces.OpenFromOverlay(cfg, wt, spaces.OpenOptions{}) }
 	if err := runPopup(ctx, f); err != nil {
@@ -178,19 +180,47 @@ func RunNewCopyWorktree(ctx context.Context, cfg config.Config, host, root strin
 	return nil
 }
 
-// copySpace is host's copy of the space at root, as h, its server, has it.
-func copySpace(h spaces.Host, host, root string) (spaces.Space, error) {
+// NewCopyWorktreeNow creates a worktree on branch, after the space's branch prefix unless it starts with
+// it, from base when not empty, in host's copy of the space query names, its root or name there, without
+// the form, and is it, its session named as the host's copies are.
+func NewCopyWorktreeNow(cfg config.Config, host, query, branch, base string) (spaces.Worktree, error) {
+	branch = strings.TrimSpace(branch)
+	if branch == "" {
+		return spaces.Worktree{}, fmt.Errorf("give a branch")
+	}
+	h, hangUp, err := spaces.HostOf(cfg, host)
+	if err != nil {
+		return spaces.Worktree{}, err
+	}
+	defer hangUp()
+	space, err := copySpace(h, host, query)
+	if err != nil {
+		return spaces.Worktree{}, err
+	}
+	if start := spaces.BranchStart(space.ConfigOf(cfg)); !strings.HasPrefix(branch, start) {
+		branch = start + branch
+	}
+	wt, err := h.NewWorktree(space.Root, branch, base)
+	if err != nil {
+		return spaces.Worktree{}, err
+	}
+	wt.Host, wt.Session = host, spaces.CopyName(host, wt.Session)
+	return wt, nil
+}
+
+// copySpace is host's copy of the space query names, its root or name there, as h, its server, has it.
+func copySpace(h spaces.Host, host, query string) (spaces.Space, error) {
 	hd, err := h.Load(false)
 	if err != nil {
 		return spaces.Space{}, fmt.Errorf("asking %s: %w", host, err)
 	}
 	views, _ := spaces.RemoteViewsOf(map[string]spaces.RemoteHost{host: {Data: &hd}})
 	for _, s := range views[host].Spaces {
-		if s.Root == root {
+		if s.Root == query || s.Name == query {
 			return s, nil
 		}
 	}
-	return spaces.Space{}, fmt.Errorf("%s has no space at %s", host, root)
+	return spaces.Space{}, fmt.Errorf("%s has no space %s", host, query)
 }
 
 // copyRemoveForm removes host's worktree, wt, a copy, once confirmed: its kitty session here first, with

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -39,14 +40,7 @@ func (a *app) newCommand() *cobra.Command {
 				query = args[0]
 			}
 			if host != "" {
-				cfg, err := config.Load()
-				if err != nil {
-					return err
-				}
-				if len(args) == 0 {
-					return fmt.Errorf("--host needs the root of the space on that host")
-				}
-				return tui.RunNewCopyWorktree(cmd.Context(), cfg, host, query)
+				return a.newCopy(cmd.Context(), host, query, now, base, yes)
 			}
 			if yes {
 				return a.newNow(query, now, pr, issue, base, inputs)
@@ -94,7 +88,7 @@ func (a *app) newCommand() *cobra.Command {
 			return tui.RunNewWorktree(cmd.Context(), cfg, space, from, arg, base)
 		},
 	}
-	cmd.Flags().StringVar(&host, "host", "", "create it in this host's copy of the space at the root given, one of [hosts], in a form")
+	cmd.Flags().StringVar(&host, "host", "", "create it in this host's copy of the space given, its root or name there, one of [hosts]; with --yes, only --branch, --base and --background")
 	cmd.Flags().BoolVar(&fromPR, "from-pr", false, "open on the Pull request tab, to choose one of the open PRs")
 	cmd.Flags().StringVar(&pr, "pr", "", "open on the Pull request tab on this PR, its number or URL; with --yes, check it out")
 	cmd.Flags().BoolVar(&fromIssue, "from-issue", false, "open on the Issue tab, to choose one of the open issues")
@@ -111,7 +105,7 @@ func (a *app) newCommand() *cobra.Command {
 	cmd.MarkFlagsMutuallyExclusive("yes", "from-pr")
 	cmd.MarkFlagsMutuallyExclusive("yes", "from-issue")
 	a.fromFlag(cmd, &window, "the space of its session by default")
-	for _, f := range []string{"yes", "from", "from-pr", "pr", "from-issue", "issue"} {
+	for _, f := range []string{"from", "from-pr", "pr", "from-issue", "issue", "dir", "layout", "command", "input"} {
 		cmd.MarkFlagsMutuallyExclusive("host", f)
 	}
 	cmd.MarkFlagsMutuallyExclusive("from", "yes")
@@ -123,6 +117,40 @@ func (a *app) newCommand() *cobra.Command {
 		}
 	}
 	return cmd
+}
+
+// newCopy creates a worktree in host's copy of the space query names, in the form, or with yes without it
+// from now's branch and base, printing its path and opening it unless now.Stay.
+func (a *app) newCopy(ctx context.Context, host, query string, now tui.NewWorktree, base string, yes bool) error {
+	if len(now.Args) > 0 {
+		return fmt.Errorf("--host takes no command after --")
+	}
+	if !yes && (now.Branch != "" || now.Stay) {
+		return fmt.Errorf("--branch and --background need --yes")
+	}
+	if query == "" {
+		return fmt.Errorf("--host needs the space on that host, its root or name")
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if !yes {
+		return tui.RunNewCopyWorktree(ctx, cfg, host, query, base)
+	}
+	wt, err := tui.NewCopyWorktreeNow(cfg, host, query, now.Branch, base)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(a.stdout, wt.Path)
+	if now.Stay {
+		return nil
+	}
+	st, err := kitty.LoadState(kitty.SelfWindowID())
+	if err != nil {
+		return err
+	}
+	return spaces.OpenWorktree(cfg, st, wt, spaces.OpenOptions{})
 }
 
 // newNow creates the worktree now says in the space query names, the current one when empty, without the
