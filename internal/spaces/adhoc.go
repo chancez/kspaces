@@ -132,6 +132,9 @@ type SpaceGone struct {
 	Name string    `json:"name"`
 	To   string    `json:"to,omitempty"`
 	At   time.Time `json:"at"`
+	// Linked are a renamed repository's linked worktrees, by directory name, whose sessions, NAME@DIR,
+	// follow it too.
+	Linked []string `json:"linked,omitempty"`
 }
 
 // goneKept is how many renamed or removed spaces a host keeps saying so of.

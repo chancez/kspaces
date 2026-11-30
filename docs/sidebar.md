@@ -235,10 +235,13 @@ space is not tied to a directory: its tabs and panes can be anywhere. `kspaces n
 opens the form. `D` on one confirms removing it, which ends the sessions in it, on its host for
 another host's, and has the provider remove its space.
 
-**Edit space**, in an ad hoc space's menu, asks for its name and the directory it starts in in a form,
-the directory completing as in New space. A new directory is checked on its host and its new windows start
-there. A new name: its host renames it, in its place and group, moves the provider's sessions in it to the new name and has the provider remove the old,
-and takes the layout it keeps of it along, and the space's saved kitty session here follows. A space with
+**Edit space**, in a space's menu, asks for its name and its directory in a form, the directory
+completing as in New space. A new directory is checked on its host: one in a repository makes the space
+that repository's, any other an ad hoc space whose new windows start there. A new name: its host renames
+it, in its place and group, a repository's linked worktrees' sessions too, `NAME@DIR`, moves the
+provider's sessions in it to the new name and has the provider remove the old, and takes the layouts it
+keeps of them along, and the space's saved kitty sessions here follow. A `[space.NAME]` table in the config
+is the user's to rename. A space with
 windows open here is refused, as kitty cannot rename a session: close it first. Every other machine
 showing the space follows, the host too, as the host says which of its spaces were renamed or removed: a
 renamed one's windows there move to the new name's session, or with a kitty before set-session close,

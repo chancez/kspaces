@@ -15,10 +15,12 @@ func (a *app) editSpaceCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "edit-space [HOST:]NAME [NEW] [--name NEW] [--dir DIR]",
 		Aliases: []string{"rename-space"},
-		Short:   "Change an ad hoc space's name, with its sessions and layout, or its directory; without either, in a form",
-		Long: `Change an ad hoc space, this machine's or with HOST: one of [hosts]': --dir the directory its windows
-start in, which its host checks, ~/ for its home, and --name its name: its host renames it, moves the
-session provider's sessions in it and the layout it keeps of it, and every machine showing it follows. A
+		Short:   "Change a space's name, with its sessions and layouts, or its directory; without either, in a form",
+		Long: `Change a space, this machine's or with HOST: one of [hosts]': --dir its directory, which its host
+checks, ~/ for its home, one in a repository making it that repository's space and any other an ad hoc
+space starting there, and --name its name: its host renames it, a repository's linked worktrees' sessions
+too, moves the session provider's sessions in it and the layouts it keeps of them, and every machine
+showing it follows. A
 space with windows open here is not renamed, as kitty cannot rename a session: close it first. Without
 --name or --dir it opens a form.`,
 		Args: cobra.RangeArgs(1, 2),

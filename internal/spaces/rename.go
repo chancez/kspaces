@@ -11,29 +11,67 @@ import (
 	"github.com/chancez/kspaces/internal/kitty"
 )
 
-// RenameSpace renames host's ad hoc space old, "" for this machine's, to new: its host renames it, moves
-// the provider's sessions in it and the layout it keeps of it, see SpaceEdit, and its kitty session's
-// saved file here follows, the space in it renamed, as does what the session saver kept of it. A space
-// with windows open here is refused: kitty cannot rename a session.
+// RenameSpace renames host's space old, "" for this machine's, to new: its host renames it, moves the
+// provider's sessions in it and the layouts it keeps of it, see SpaceEdit, and its kitty sessions' saved
+// files here follow, a repository's linked worktrees' too, the space in them renamed, as does what the
+// session saver kept of them. A space with windows open here is refused: kitty cannot rename a session.
 func RenameSpace(cfg config.Config, host, old, new string) error {
 	if new == old {
 		return nil
 	}
-	session, renamed := copyOf(host, old), copyOf(host, new)
+	sessions, err := sessionsOf(cfg, host, old)
+	if err != nil {
+		return err
+	}
 	st, err := kitty.LoadState(kitty.FocusedWindow)
 	if err != nil {
 		return err
 	}
-	if st.Windows[session] > 0 {
-		return fmt.Errorf("close %s first: kitty cannot rename a session with windows open", session)
+	for _, s := range sessions {
+		if session := copyOf(host, s); st.Windows[session] > 0 {
+			return fmt.Errorf("close %s first: kitty cannot rename a session with windows open", session)
+		}
 	}
 	if err := EditOn(cfg, host, SpaceEdit{Op: EditRename, Key: old, Name: new}); err != nil {
 		return err
 	}
-	return renameSavedSession(cfg.SessionsDir, session, renamed, old, new)
+	for _, s := range sessions {
+		err = errors.Join(err, renameSavedSession(cfg.SessionsDir, copyOf(host, s), copyOf(host, renamedSession(s, old, new)), old, new))
+	}
+	return err
 }
 
-// EditSpace changes host's ad hoc space name, "" for this machine's, that starts in dir: to newDir when it
+// sessionsOf are the kitty sessions of host's space name, as its server lists them, the main worktree's
+// first: an ad hoc space's one, named after it.
+func sessionsOf(cfg config.Config, host, name string) ([]string, error) {
+	h, hangUp := ThisHost(), func() {}
+	if host != "" {
+		var err error
+		if h, hangUp, err = HostOf(cfg, host); err != nil {
+			return nil, err
+		}
+	}
+	defer hangUp()
+	hd, err := h.Load(false)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range hd.Spaces {
+		if s.Name != name {
+			continue
+		}
+		var out []string
+		for _, wt := range s.Worktrees {
+			out = append(out, wt.Session)
+		}
+		if len(out) > 0 {
+			return out, nil
+		}
+	}
+	return []string{name}, nil
+}
+
+// EditSpace changes host's space name, "" for this machine's, that starts in dir: to newDir when it
 // differs, which its host checks, then to the name to when it differs, see RenameSpace.
 func EditSpace(cfg config.Config, host, name, to, dir, newDir string) error {
 	if newDir != dir {

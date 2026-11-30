@@ -290,20 +290,22 @@ var (
 			return spaces.AskCleanup(*snap.Config, snap.Kitty, r.Space.Root)
 		},
 	}
-	// rowRemoveSpace removes a space: a repository forgotten by its host, a topic space from the provider,
-	// with what becomes of the provider's sessions in it chosen in its form.
-	// rowRenameSpace changes an ad hoc space, this machine's or another host's: its name, which its form
-	// refuses while it has windows open here, and its directory.
+	// rowRenameSpace changes a space its host keeps, this machine's or another host's: its name, which its
+	// form refuses while it has windows open here, and its directory.
 	rowRenameSpace = &rowAction{
 		title:   "Edit space",
 		desc:    "change the space's name or directory",
 		section: sectionSpace,
 		remote:  true,
-		applies: func(_ spaces.Snapshot, r spaces.Row) bool { return r.AdHoc && r.Main && r.Worktree != nil },
+		applies: func(_ spaces.Snapshot, r spaces.Row) bool {
+			return r.Main && r.Worktree != nil && (r.AdHoc || r.Space != nil && r.Space.Root != "")
+		},
 		ask: func(snap spaces.Snapshot, r spaces.Row) error {
 			return spaces.AskEditSpace(*snap.Config, snap.Kitty, r.Worktree.Session)
 		},
 	}
+	// rowRemoveSpace removes a space: a repository forgotten by its host, a topic space from the provider,
+	// with what becomes of the provider's sessions in it chosen in its form.
 	rowRemoveSpace = &rowAction{
 		title:   "Remove space",
 		key:     "D",

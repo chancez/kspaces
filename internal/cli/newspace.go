@@ -17,9 +17,9 @@ func (a *app) newSpaceCommand() *cobra.Command {
 		Use:   "new-space [[HOST:]NAME] [--dir DIR]",
 		Short: "Make a space, of a repository or ad hoc, on this machine or another host's, and switch to it",
 		Long: `Make a space, kept by its host's kspaces server, and switch to it. HOST: makes it on one of [hosts].
-With --dir in a repository there, it is that repository's space, named after it, with its worktrees;
-otherwise an ad hoc space, with no repository behind it, starting in --dir, the home directory by default,
-named NAME, else after --dir. An ad hoc space's one kitty session is named after it, HOST:NAME for another
+With --dir in a repository there, it is that repository's space, with its worktrees; otherwise an ad hoc
+space, with no repository behind it, starting in --dir, the home directory by default. Either is named
+NAME, else after the repository's directory or --dir. An ad hoc space's one kitty session is named after it, HOST:NAME for another
 host's, and the provider's sessions in it are filed under its name. Without NAME or --dir it opens a form
 that asks for them.`,
 		Args: cobra.MaximumNArgs(1),

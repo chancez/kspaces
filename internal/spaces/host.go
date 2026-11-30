@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -478,24 +479,55 @@ func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 			return err
 		}
 	case EditSetDir:
-		// A directory here, as the space's windows start in it here.
+		// A directory here, as the space's windows start in it here, and the repository it is in.
 		if e.Dir, err = AdHocDir(e.Dir); err != nil {
 			return err
 		}
+		if top, err := repoRoot(e.Dir); e.Dir != "" && err == nil {
+			e.root = top
+		}
 	}
+	var old string
+	var sessions []string
 	err = h.adHoc.edit(func(k *spacesFile) error {
-		if e.Op == EditHide {
-			e = e.byName(k)
+		e = e.byName(k)
+		if i := slices.IndexFunc(k.Spaces, func(a AdHocSpace) bool { return a.Key() == e.Key }); i >= 0 && e.Op == EditRename {
+			old, sessions = k.Spaces[i].Name, keptSessions(cfg, k.Spaces[i])
+			for _, s := range sessions[1:] {
+				e.linked = append(e.linked, strings.TrimPrefix(s, old+"@"))
+			}
 		}
 		return e.apply(k)
 	})
-	if err == nil && e.Op == EditRename {
-		// Its sessions, its layout and its kitty session's file here follow it.
-		err = errors.Join(moveSpaceOnHost(cfg, e.Key, e.Name), h.layouts.rename(e.Key, e.Name),
-			renameSavedSession(cfg.SessionsDir, e.Key, e.Name, e.Key, e.Name))
+	if err == nil && e.Op == EditRename && old != e.Name {
+		// Its sessions, its layouts and its kitty sessions' files here follow it.
+		err = moveSpaceOnHost(cfg, old, e.Name)
+		for _, s := range sessions {
+			to := renamedSession(s, old, e.Name)
+			err = errors.Join(err, h.layouts.rename(s, to), renameSavedSession(cfg.SessionsDir, s, to, old, e.Name))
+		}
 	}
 	h.Load(true)
 	return err
+}
+
+// keptSessions are the kitty sessions of a's worktrees here, the main one's first: an ad hoc space's one,
+// named after it.
+func keptSessions(cfg config.Config, a AdHocSpace) []string {
+	if a.Root == "" {
+		return []string{a.Name}
+	}
+	sessions := []string{a.Name}
+	s := LoadSpace(cfg, a.Root)
+	for _, wt := range s.Worktrees[min(1, len(s.Worktrees)):] {
+		sessions = append(sessions, sessionName(a.Name, false, wt.Path))
+	}
+	return sessions
+}
+
+// renamedSession is session, of the space old, as it is named once the space is new.
+func renamedSession(session, old, new string) string {
+	return new + strings.TrimPrefix(session, old)
 }
 
 // CompleteDir are this host's directories prefix can be completed to.

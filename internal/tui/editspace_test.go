@@ -40,7 +40,8 @@ func TestEditSpaceForm(t *testing.T) {
 	}
 }
 
-// An ad hoc space's row offers Edit space, a repository's does not.
+// A space's row offers Edit space, an ad hoc space's or a repository's, and a linked worktree's or a
+// session's in no space does not.
 func TestEditSpaceRow(t *testing.T) {
 	e := newSidebarEnv(t)
 	snap := fixture(time.Now())
@@ -52,7 +53,7 @@ func TestEditSpaceRow(t *testing.T) {
 			return slices.ContainsFunc(g.Actions, func(b interact.Bound[*sidebar]) bool { return b.Is(actRenameSpaceRow) })
 		})
 	}
-	if got := []bool{offers("scratch"), offers("gr")}; !reflect.DeepEqual(got, []bool{true, false}) {
-		t.Errorf("Edit space offered on scratch, gr: %v, want true, false", got)
+	if got, want := []bool{offers("scratch"), offers("gr"), offers("gr@dev"), offers("default")}, []bool{true, true, false, false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Edit space offered on scratch, gr, gr@dev, default: %v, want %v", got, want)
 	}
 }

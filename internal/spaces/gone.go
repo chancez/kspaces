@@ -40,9 +40,11 @@ func followGone(sh Shared, k goneKitty) {
 			if listed(g.Name) {
 				continue
 			}
-			session := copyOf(host, g.Name)
-			if err := followOne(cfg, k, session, host, g); err != nil {
-				logs.Error("following "+session+" gone", err)
+			for _, s := range goneSessions(g) {
+				session := copyOf(host, s.from)
+				if err := followOne(cfg, k, session, host, g, s.to); err != nil {
+					logs.Error("following "+session+" gone", err)
+				}
 			}
 		}
 	}
@@ -56,22 +58,39 @@ func followGone(sh Shared, k goneKitty) {
 	}
 }
 
-// namedIn says whether kept has an ad hoc space called name.
+// goneSession is a session of a space gone, from, and what it is renamed to, empty when removed.
+type goneSession struct{ from, to string }
+
+// goneSessions are the sessions of the space g says went: its main one, then a repository's linked
+// worktrees'.
+func goneSessions(g SpaceGone) []goneSession {
+	out := []goneSession{{g.Name, g.To}}
+	for _, dir := range g.Linked {
+		s := goneSession{from: g.Name + "@" + dir}
+		if g.To != "" {
+			s.to = g.To + "@" + dir
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// namedIn says whether kept has a space called name.
 func namedIn(kept []AdHocSpace, name string) bool {
 	for _, a := range kept {
-		if a.Name == name && a.Root == "" {
+		if a.Name == name {
 			return true
 		}
 	}
 	return false
 }
 
-// followOne has the kitty session here of host's space g says went follow it: its windows, then its
-// saved file.
-func followOne(cfg config.Config, k goneKitty, session, host string, g SpaceGone) error {
+// followOne has the kitty session here of host's space g says went follow it, to the session to of the
+// space renamed, empty when removed: its windows, then its saved file.
+func followOne(cfg config.Config, k goneKitty, session, host string, g SpaceGone, to string) error {
 	renamed := ""
-	if g.To != "" {
-		renamed = copyOf(host, g.To)
+	if to != "" {
+		renamed = copyOf(host, to)
 	}
 	if k.Windows(session) > 0 {
 		if renamed == "" || !k.Move(session, renamed, g.To) {

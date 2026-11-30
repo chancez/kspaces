@@ -279,8 +279,9 @@ kspaces add [PATH]       make a space of PATH, a repository's when it is in one,
   --yes, --group NAME    --host HOST's, in the new space form; --yes without asking, --group in a group,
                          PATH with --host a path there; the same as new-space --dir PATH
   --host HOST
-kspaces edit-space [HOST:]NAME  change an ad hoc space's --name, with its sessions and layout, once
-  --name NEW, --dir DIR  closed here, or the --dir it starts in; without either, in a form
+kspaces edit-space [HOST:]NAME  change a space's --name, with its sessions and layouts, once closed
+  --name NEW, --dir DIR  here, or its --dir, a repository's space for one in a repository; without
+                         either, in a form
 kspaces hide [HOST:]NAME[@DIR]...  list spaces apart, under the sidebar's folded hidden spaces, or
                          with @DIR fold a worktree away, kept; kspaces unhide lists them as before
 kspaces group new|rename|remove  make, rename or remove a group, with --host another host's; without the

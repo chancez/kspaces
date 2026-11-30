@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/gittest"
 )
 
 // renameEnv is a config naming the provider prov, a fake answering verbs with out, in the test's own
@@ -213,5 +214,94 @@ func TestHostRenamesItsSavedSession(t *testing.T) {
 	got, err := os.ReadFile(filepath.Join(sessions, "notes.kitty-session"))
 	if err != nil || string(got) != "launch --var=kspaces_space=notes sh\n" {
 		t.Errorf("notes.kitty-session %q, %v", got, err)
+	}
+}
+
+// Renaming a repository's space renames it on its host and takes its linked worktrees' sessions along:
+// their names, their saved files, the space in them renamed, and the layouts kept of them; the host says
+// so for other machines to follow, its linked worktrees with it.
+func TestRenameRepositorySpace(t *testing.T) {
+	dir, _, sessions := renameEnv(t, map[string]string{"capabilities": `{"capabilities": []}`})
+	fakeKittenLs(t, dir, `[]`)
+	r := gittest.New(t)
+	r.Commit("first")
+	r.Worktree("dev", ".worktrees/dev")
+	h := ThisHost().(*LocalHost)
+	made, err := h.NewSpace(AdHocSpace{Dir: r.Dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := made.Name
+	for _, s := range []string{old, old + "@dev"} {
+		if err := os.WriteFile(filepath.Join(sessions, s+".kitty-session"), []byte("launch --var=kspaces_space="+old+" sh\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := h.SaveLayout(old+"@dev", 0, SharedLayout{Writer: "me"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := RenameSpace(cfg, "", old, "proj"); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hd, _ := h.Load(false)
+	var named []string
+	for _, wt := range LoadSpace(cfg, made.Root).Worktrees {
+		named = append(named, wt.Session)
+	}
+	files := map[string]string{}
+	entries, _ := os.ReadDir(sessions)
+	for _, e := range entries {
+		b, _ := os.ReadFile(filepath.Join(sessions, e.Name()))
+		files[e.Name()] = string(b)
+	}
+	for i := range hd.Gone {
+		hd.Gone[i].At = time.Time{}
+	}
+	got := []any{hd.AdHoc, named, files, h.layouts.changed([]CopyLayout{{Key: old + "@dev"}, {Key: "proj@dev"}}), hd.Gone}
+	want := []any{
+		[]AdHocSpace{{Name: "scratch", Group: "home"}, {Name: "proj", Root: made.Root}},
+		[]string{"proj", "proj@dev"},
+		map[string]string{"proj.kitty-session": "launch --var=kspaces_space=proj sh\n", "proj@dev.kitty-session": "launch --var=kspaces_space=proj sh\n"},
+		[]CopyLayout{{Key: "proj@dev", Revision: 1, Layout: &SharedLayout{Writer: "me"}}},
+		[]SpaceGone{{Name: old, To: "proj", Linked: []string{"dev"}}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+// A space's directory set to one in a repository makes it that repository's space, and one in none an ad
+// hoc space starting there, its name kept either way.
+func TestSetDirFindsRepository(t *testing.T) {
+	renameEnv(t, map[string]string{"capabilities": `{"capabilities": []}`})
+	r := gittest.New(t)
+	r.Commit("first")
+	plain := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(r.Dir, "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	h := ThisHost().(*LocalHost)
+	var got []any
+	for _, dir := range []string{filepath.Join(r.Dir, "sub"), plain} {
+		if err := h.EditSpaces(SpaceEdit{Op: EditSetDir, Key: "scratch", Dir: dir}); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, h.adHoc.list())
+	}
+	root, _ := repoRoot(r.Dir)
+	want := []any{
+		[]AdHocSpace{{Name: "scratch", Root: root, Group: "home"}},
+		[]AdHocSpace{{Name: "scratch", Dir: plain, Group: "home"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }

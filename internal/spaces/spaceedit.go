@@ -3,7 +3,6 @@ package spaces
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"time"
 )
@@ -15,11 +14,12 @@ import (
 //   - EditNewGroup makes the group Group, last, with no spaces yet.
 //   - EditRenameGroup renames Group to Name, its spaces with it.
 //   - EditRemoveGroup forgets Group, which must hold no space.
-//   - EditRename renames the space Key to Name.
+//   - EditRename renames the space Key to Name, a repository's linked worktrees' sessions with it.
 //   - EditForget forgets the space Key, its sessions and its repository, if any, left as they are.
 //   - EditHide hides the space Key, see AdHocSpace.Hidden, or with Hidden false shows it again; with
 //     Worktree, its linked worktree of that directory name alone, see AdHocSpace.HiddenWorktrees.
-//   - EditSetDir has the ad hoc space Key start in Dir, which the host checks, ~/ for its home.
+//   - EditSetDir has the space Key start in Dir, which the host checks, ~/ for its home: a directory in a
+//     repository makes it that repository's space, any other an ad hoc space starting there.
 //   - EditOrderGroups puts the groups in the order Names, those it does not name after.
 //   - EditArrange puts the spaces Keys in that order, each in its group in Groups, as a drag leaves them,
 //     before those it does not name.
@@ -35,6 +35,10 @@ type SpaceEdit struct {
 	Keys     []string          `json:"keys,omitempty"`
 	Groups   map[string]string `json:"groups,omitempty"`
 	Names    []string          `json:"names,omitempty"`
+	// root is the repository Dir is in, linked the directory names of the linked worktrees of the space
+	// renamed, as the host found them.
+	root   string
+	linked []string
 }
 
 // The SpaceEdit ops.
@@ -51,13 +55,13 @@ const (
 	EditHide        = "hide"
 )
 
-// byName is e, a hide edit, with its Key a space's name made the space's key, as `kspaces hide` names it: a
+// byName is e with its Key a space's name made the space's key, as a command or a form names it: a
 // repository's root. A key k keeps, or one no space is named, is left as it is.
 func (e SpaceEdit) byName(k *spacesFile) SpaceEdit {
 	if slices.ContainsFunc(k.Spaces, func(a AdHocSpace) bool { return a.Key() == e.Key }) {
 		return e
 	}
-	if i := slices.IndexFunc(k.Spaces, func(a AdHocSpace) bool { return a.Root != "" && filepath.Base(a.Root) == e.Key }); i >= 0 {
+	if i := slices.IndexFunc(k.Spaces, func(a AdHocSpace) bool { return a.Name == e.Key }); i >= 0 {
 		e.Key = k.Spaces[i].Root
 	}
 	return e
@@ -123,23 +127,35 @@ func (e SpaceEdit) apply(k *spacesFile) error {
 		k.Groups = slices.DeleteFunc(k.Groups, func(g string) bool { return g == e.Group })
 	case EditRename:
 		i := find(e.Key)
-		if i < 0 || k.Spaces[i].Root != "" {
+		if i < 0 {
 			return fmt.Errorf("%s: %w", e.Key, ErrNoSuchSpace)
 		}
-		if e.Name == e.Key {
+		old := k.Spaces[i].Name
+		if e.Name == old {
 			return nil
 		}
 		if slices.ContainsFunc(k.Spaces, func(a AdHocSpace) bool { return a.Name == e.Name }) {
 			return fmt.Errorf("%s: %w", e.Name, ErrSpaceExists)
 		}
 		k.Spaces[i].Name = e.Name
-		k.gone(e.Key, e.Name, time.Now())
+		k.gone(old, e.Name, time.Now())
+		k.Gone[len(k.Gone)-1].Linked = e.linked
 	case EditSetDir:
 		i := find(e.Key)
-		if i < 0 || k.Spaces[i].Root != "" {
+		if i < 0 {
 			return fmt.Errorf("%s: %w", e.Key, ErrNoSuchSpace)
 		}
-		k.Spaces[i].Dir = e.Dir
+		a := &k.Spaces[i]
+		switch {
+		case e.root == a.Root && e.root != "":
+		case e.root != "":
+			if find(e.root) >= 0 {
+				return fmt.Errorf("%s: %w", e.root, ErrSpaceExists)
+			}
+			a.Root, a.Dir, a.HiddenWorktrees = e.root, "", nil
+		default:
+			a.Root, a.Dir, a.HiddenWorktrees = "", e.Dir, nil
+		}
 	case EditHide:
 		i := find(e.Key)
 		if i < 0 {

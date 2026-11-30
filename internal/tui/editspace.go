@@ -16,9 +16,9 @@ import (
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
-// editSpaceForm changes an ad hoc space of host's, empty for this machine: its name, which takes its
-// sessions and layout along, see spaces.RenameSpace, and the directory it starts in, which its host
-// checks. It is meant for a kitty popup, like the new worktree form.
+// editSpaceForm changes a space of host's, empty for this machine: its name, which takes its sessions and
+// layouts along, see spaces.RenameSpace, and its directory, which its host checks, a repository's space
+// for one in a repository. It is meant for a kitty popup, like the new worktree form.
 type editSpaceForm struct {
 	th   *look.Theme
 	cfg  config.Config
@@ -183,10 +183,14 @@ func (f *editSpaceForm) render() string {
 	name, dir := f.typed()
 	var says []string
 	if name != f.old {
-		says = append(says, "Renames "+f.old+" to "+name+", with its sessions and its layout; refused while it has windows open here")
+		says = append(says, "Renames "+f.old+" to "+name+", with its sessions and their layouts; refused while it has windows open here")
 	}
 	if dir != f.oldDir {
-		says = append(says, "Starts its new windows in "+cmp.Or(dir, "the home directory"))
+		if repo, ok := spaces.RepoOf(dir); ok && f.host == "" && dir != "" {
+			says = append(says, "Makes it the space of the repository "+config.Tilde(repo))
+		} else {
+			says = append(says, "Starts its new windows in "+cmp.Or(dir, "the home directory"))
+		}
 	}
 	switch {
 	case f.problem() != nil:
@@ -213,7 +217,7 @@ func (f *editSpaceForm) render() string {
 	return boxed(append(lines, line(buttons...)))
 }
 
-// RunEditSpace runs the form that changes host's ad hoc space name, "" for this machine's, meant for a
+// RunEditSpace runs the form that changes host's space name, "" for this machine's, meant for a
 // kitty popup: the directory first, then the name, as the host knows the space by its name.
 func RunEditSpace(ctx context.Context, cfg config.Config, host, name string) error {
 	h, hangUp := spaces.ThisHost(), func() {}
@@ -231,15 +235,13 @@ func RunEditSpace(ctx context.Context, cfg config.Config, host, name string) err
 	var taken []string
 	dir, found := "", false
 	for _, a := range hd.AdHoc {
-		if a.Name != "" {
-			taken = append(taken, a.Name)
-		}
-		if a.Name == name && a.Root == "" {
-			dir, found = config.Tilde(a.Dir), true
+		taken = append(taken, a.Name)
+		if a.Name == name {
+			dir, found = config.Tilde(cmp.Or(a.Root, a.Dir)), true
 		}
 	}
 	if !found {
-		return fmt.Errorf("%s has no ad hoc space %s", hostName(host), name)
+		return fmt.Errorf("%s has no space %s", hostName(host), name)
 	}
 	f := newEditSpaceForm(cfg, host, name, dir, taken)
 	f.completion.complete = h.CompleteDir
