@@ -406,7 +406,11 @@ func TestClientProtocols(t *testing.T) {
 		newer := newPipes()
 		defer newer.Close()
 		go fakeServer(t, newer, Protocol+1, &exited)
-		if _, err := NewClient(newer.dial, "v2").Load(false); !errors.Is(err, ErrNewer) {
+		// This machine's, the client's own, which kitty restarted runs again; another host's is
+		// TestClientNewerRemote's.
+		mine := NewClient(newer.dial, "v2")
+		mine.replace = func(*Client, *clientConn) error { return errors.New("replaced a newer server") }
+		if _, err := mine.Load(false); !errors.Is(err, ErrNewer) {
 			t.Errorf("Load from a newer server = %v, want %v", err, ErrNewer)
 		}
 	})
@@ -804,4 +808,21 @@ func TestOneServerPerState(t *testing.T) {
 	}
 	ln.Close()
 	unlock()
+}
+
+// Another host's newer server is this kspaces to update, not kitty to restart, as this machine's would be.
+func TestClientNewerRemote(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		exited := 0
+		newer := newPipes()
+		defer newer.Close()
+		go fakeServer(t, newer, Protocol+1, &exited)
+		remote := NewClient(newer.dial, "v3")
+		defer remote.Close()
+		remote.host = "me@white"
+		want := fmt.Sprintf("me@white runs a newer kspaces, old, of protocol %d, where this one speaks %d: update this one", Protocol+1, Protocol)
+		if _, err := remote.CompleteDir("~/"); err == nil || err.Error() != want {
+			t.Errorf("CompleteDir on a newer remote = %v, want %q", err, want)
+		}
+	})
 }

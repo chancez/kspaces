@@ -294,6 +294,10 @@ func (c *Client) connected() (*clientConn, error) {
 		}
 	}
 	switch {
+	case cn.hello.Protocol > Protocol && c.replace == nil:
+		cn.close(ErrNewer)
+		// Another host's: it is this kspaces that is to update, not kitty to restart.
+		return nil, fmt.Errorf("%s runs a newer kspaces, %s, of protocol %d, where this one speaks %d: update this one", c.hostName(cn), cmp.Or(cn.hello.Version, "of no version"), cn.hello.Protocol, Protocol)
 	case cn.hello.Protocol > Protocol:
 		cn.close(ErrNewer)
 		return nil, ErrNewer
