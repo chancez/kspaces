@@ -804,8 +804,9 @@ var (
 	actPickOpenPlain = &interact.Action[*picker, pickRowSubject]{
 		Title:   "Open without layout",
 		Section: sectionSession,
+		// Not on another host's copy, which opens with the layout its host keeps, as the sidebar's.
 		Applies: func(m *picker, s pickRowSubject) bool {
-			return !s.row.Other && !s.row.Missing && spaces.OpensDefaultLayout(*m.snap.Config, m.snap.Kitty, *s.row.Space, *s.row.Worktree)
+			return !s.row.Other && !s.row.Missing && !s.row.Remote() && spaces.OpensDefaultLayout(*m.snap.Config, m.snap.Kitty, *s.row.Space, *s.row.Worktree)
 		},
 		Run: func(m *picker, s pickRowSubject) tea.Cmd {
 			return m.chooseItem(pickItem{row: s.row}, spaces.OpenOptions{NoLayout: true})

@@ -362,10 +362,10 @@ func (m *picker) chosen() (pickItem, bool) {
 }
 
 // opensLayout says whether the item under the cursor would open with its default layout, which
-// choosing it without one skips.
+// choosing it without one skips: not another host's copy, which opens with the layout its host keeps.
 func (m *picker) opensLayout() bool {
 	it, ok := m.chosen()
-	return ok && it.status == nil && it.pane == nil && spaces.OpensDefaultLayout(*m.snap.Config, m.snap.Kitty, *it.row.Space, *it.row.Worktree)
+	return ok && it.status == nil && it.pane == nil && !it.row.Remote() && spaces.OpensDefaultLayout(*m.snap.Config, m.snap.Kitty, *it.row.Space, *it.row.Worktree)
 }
 
 // Update follows the cursor's entry with the preview's screen after whatever moved it: a key, the query,

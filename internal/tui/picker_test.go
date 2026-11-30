@@ -699,3 +699,27 @@ func TestPickerOtherHosts(t *testing.T) {
 		t.Errorf("white's dns offers %q in the picker, %q in the sidebar", picked, offered)
 	}
 }
+
+// Another host's copy opens with the layout its host keeps rather than a default layout here, so neither
+// its menu nor shift+enter offers opening it without one.
+func TestPickerOtherHostNoPlainOpen(t *testing.T) {
+	m := newPicker(0, ScopeSpaces)
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 40})
+	snap := fixture(time.Now())
+	cfg := testLayouts(t)
+	cfg.Space["homelab"] = config.SpaceSettings{WorktreeLayout: "plain"}
+	snap.Config = &cfg
+	m.Update(snap)
+	m.Update(remotesMsg{views: remoteFixture().Remotes})
+	typeInto(m, "white: homelab / dns")
+	m.openPickMenu()
+	var titles []string
+	for _, it := range m.menu.items {
+		titles = append(titles, it.Title)
+	}
+	got := []any{titles, m.opensLayout()}
+	want := []any{[]string{"Open", "Remove worktree", "New worktree"}, false}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
