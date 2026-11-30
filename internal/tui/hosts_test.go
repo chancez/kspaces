@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/spaces"
 )
@@ -677,5 +679,35 @@ func TestByHostHideGroup(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+// b on another host's copy opens its PR by the URL its host said, with gh told the repository, as the
+// copy's directory is there; a PR with no URL is not offered.
+func TestByHostOpenPR(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	e := newSidebarEnv(t)
+	snap := remoteFixture()
+	key := "white:/home/me/homelab/.worktrees/dns"
+	snap.Git[key] = gitstate.State{PR: &gh.PR{Number: 7, State: "open"}}
+	e.m.Update(snap)
+	e.m.Update(tea.FocusMsg{})
+	e.m.cursor = e.hostRow("white", "white:homelab@dns")
+	noURL := e.press("b") != nil
+	snap.Git[key] = gitstate.State{PR: &gh.PR{Number: 7, State: "open", URL: "https://github.com/o/homelab/pull/7"}}
+	e.m.Update(snap)
+	calls := fakeGh(t, false)
+	var said tea.Msg
+	if cmd := e.press("b"); cmd != nil {
+		said = cmd()
+	}
+	got := []any{noURL, said, calls()}
+	want := []any{false, nil, []string{dir, "browse", "7", "--repo", "github.com/o/homelab"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

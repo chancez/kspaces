@@ -158,9 +158,18 @@ var (
 			return fmt.Sprintf("Open PR #%d", rowPR(snap, r).Number)
 		},
 		section: sectionWorktree,
-		// Not on a missing worktree: its directory, where gh would run, is gone.
-		applies: func(snap spaces.Snapshot, r spaces.Row) bool { return !r.Absent() && rowPR(snap, r) != nil },
+		// Another host's copy's too, by the PR's URL, as its directory is there.
+		remote: true,
+		// Not on a missing worktree: its directory, where gh would run, is gone. Not on a copy whose host
+		// said no URL, as one from before PRs had them.
+		applies: func(snap spaces.Snapshot, r spaces.Row) bool {
+			pr := rowPR(snap, r)
+			return !r.Absent() && pr != nil && (!r.Remote() || pr.URL != "")
+		},
 		ask: func(snap spaces.Snapshot, r spaces.Row) error {
+			if r.Remote() {
+				return gh.BrowseURL(rowPR(snap, r).URL)
+			}
 			return gh.Browse(r.Worktree.Path, rowPR(snap, r).Number)
 		},
 	}

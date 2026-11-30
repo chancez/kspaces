@@ -265,7 +265,7 @@ creates and the form opens; `x` on a linked worktree's
 copy confirms removing it, which closes its kitty session here and has the host remove it, ending its
 sessions there, and its branch with `d`, or its changes with `f`. Nothing else that works in a directory
 here applies to a copy: its menu offers those, opening, closing its session, forgetting its saved file
-here, and folding. The filters
+here, opening its PR, `b`, by the URL its host says, and folding. The filters
 narrow each host's rows, and a host they leave nothing of is left out. Each host's rows move among its
 own, by drag or by `K` and `J`.
 
@@ -436,7 +436,8 @@ line, until the next key or click in the sidebar.
 
 **Open PR** is the PR the row shows, which needs gh signed in. gh runs in the worktree, in the
 background, so the sidebar does not wait for it; what it says when it fails shows on the sidebar's last
-line.
+line. On another host's copy gh runs here, told the repository by the PR's URL, which the host's server
+says; a host running a kspaces from before PRs had URLs offers none.
 
 **New worktree**, **New worktree from PR** and **New worktree from issue** open one form with three tabs,
 `Branch`, `Pull request` and `Issue`, on a strip below its heading, the one shown on a chip. The strip is
