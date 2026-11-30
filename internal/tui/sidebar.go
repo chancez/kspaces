@@ -162,6 +162,10 @@ type sidebar struct {
 	openOnly  bool
 	awakeOnly bool
 	poller    *spaces.Poller
+	// relisting is a list of kitty's windows under way, see relist, and relistAgain a change heard since,
+	// which it may have missed.
+	relisting   bool
+	relistAgain bool
 	// What git and gh say of each worktree, by path, from the poller.
 	git map[string]gitstate.State
 	// The provider's sessions no window shows, by space, see spaces.Snapshot, and what the provider does.
@@ -255,12 +259,22 @@ func (m *sidebar) poll() tea.Cmd {
 
 // relist lists kitty's windows again into the latest poll, for kitty's focus moving.
 func (m *sidebar) relist() tea.Cmd {
+	// One at a time, so a burst of changes, as titles changing as a command runs, is a list or two, and an
+	// older list does not land after a newer one.
+	if m.relisting {
+		m.relistAgain = true
+		return nil
+	}
+	m.relisting = true
 	p, self := m.poller, m.self
 	return func() tea.Msg {
 		defer logPanic("sidebar poll")
-		return p.Windows().View(self)
+		return relistedMsg{p.Windows().View(self)}
 	}
 }
+
+// relistedMsg is what relist listed.
+type relistedMsg struct{ snap spaces.Snapshot }
 
 // refresh loads, for the refresh key, and has git and gh asked again.
 func (m *sidebar) refresh() tea.Cmd {
@@ -404,6 +418,14 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(m.poll(), tick())
 	case kittyFocusMsg:
 		return m, m.relist()
+	case relistedMsg:
+		m.relisting = false
+		_, cmd := m.Update(msg.snap)
+		if m.relistAgain {
+			m.relistAgain = false
+			cmd = tea.Batch(cmd, m.relist())
+		}
+		return m, cmd
 	case rowHoverMsg:
 		if msg.gen == m.hoverGen && m.hoverRow != "" {
 			m.hoverShown = true
