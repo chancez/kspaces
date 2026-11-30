@@ -256,7 +256,8 @@ kspaces new [SPACE]      create a worktree, in a form; --from-pr on its Pull req
   --yes, --branch B      --yes without the form, on --branch B, --pr or --issue, printing its path;
   --layout, --command    --layout, --command or -- ARGS opens it with, --input fills in, --background
   --input, --background  without switching to it; --host HOST in that host's copy of SPACE, its root or
-  --host                 name there, with --yes taking --branch, --base and --background alone
+  --host                 name there, with --yes taking --branch, --base, --pr, --issue and --background
+                         alone
 kspaces run NAME [PATH...]  run a configured command in the worktrees at PATH or the current directory,
   --input K=V, --yes     in a form, with inputs filled in; --yes without asking, --background without
   --background           switching to the session

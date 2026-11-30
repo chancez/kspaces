@@ -718,7 +718,7 @@ func TestPickerOtherHostNoPlainOpen(t *testing.T) {
 		titles = append(titles, it.Title)
 	}
 	got := []any{titles, m.opensLayout()}
-	want := []any{[]string{"Open", "Remove worktree", "New worktree"}, false}
+	want := []any{[]string{"Open", "Remove worktree", "New worktree", "New worktree from PR", "New worktree from issue"}, false}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}

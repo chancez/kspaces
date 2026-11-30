@@ -60,8 +60,14 @@ func TestPopups(t *testing.T) {
 		{func(cfg config.Config) error { return NewWorktree(cfg, st, "/src/gr", FromBranch, "") }, "100", "32", form, []string{"new", "/src/gr"}},
 		{func(cfg config.Config) error { return NewWorktree(cfg, st, "/src/gr", FromPR, "") }, "100", "32", form, []string{"new", "--from-pr", "/src/gr"}},
 		{func(cfg config.Config) error { return NewWorktree(cfg, st, "/src/gr", FromIssue, "feat") }, "100", "32", form, []string{"new", "--from-issue", "--base", "feat", "/src/gr"}},
-		{func(cfg config.Config) error { return AskNewCopyWorktree(cfg, st, "white", "/src/gr", "") }, "90", "24", form, []string{"new", "--host", "white", "/src/gr"}},
-		{func(cfg config.Config) error { return AskNewCopyWorktree(cfg, st, "white", "/src/gr", "dns") }, "90", "24", form, []string{"new", "--host", "white", "--base", "dns", "/src/gr"}},
+		{func(cfg config.Config) error { return AskNewCopyWorktree(cfg, st, "white", "/src/gr", FromBranch, "") }, "100", "32", form, []string{"new", "--host", "white", "/src/gr"}},
+		{func(cfg config.Config) error {
+			return AskNewCopyWorktree(cfg, st, "white", "/src/gr", FromBranch, "dns")
+		}, "100", "32", form, []string{"new", "--host", "white", "--base", "dns", "/src/gr"}},
+		{func(cfg config.Config) error { return AskNewCopyWorktree(cfg, st, "white", "/src/gr", FromPR, "") }, "100", "32", form, []string{"new", "--host", "white", "--from-pr", "/src/gr"}},
+		{func(cfg config.Config) error {
+			return AskNewCopyWorktree(cfg, st, "white", "/src/gr", FromIssue, "dns")
+		}, "100", "32", form, []string{"new", "--host", "white", "--from-issue", "--base", "dns", "/src/gr"}},
 		{func(cfg config.Config) error { return AskRemoveWorktree(cfg, st, "/src/gr/dev") }, "90", "24", form, []string{"remove", "/src/gr/dev"}},
 		{func(cfg config.Config) error { return AskRunCommand(cfg, st, "claude", "/src/gr/dev") }, "90", "24", form, []string{"run", "claude", "/src/gr/dev"}},
 		{func(cfg config.Config) error { return AskRunCommand(cfg, st, "claude", "/src/gr/dev", "/src/gr/fix") }, "100", "32", form, []string{"run", "claude", "/src/gr/dev", "/src/gr/fix"}},

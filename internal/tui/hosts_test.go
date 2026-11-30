@@ -176,8 +176,8 @@ func TestByHostKeepsTheCursorsHost(t *testing.T) {
 }
 
 // Nothing done in a directory here is done to another host's copy; enter opens it in a kitty session of
-// its own, a tab of kitten ssh to the host, in its directory there, n and x open the copy's forms, which
-// its host's server does them for, and o on the host's row opens a shell there.
+// its own, a tab of kitten ssh to the host, in its directory there, n, N, I and x open the copy's forms,
+// which its host's server does them for, and o on the host's row opens a shell there.
 func TestByHostCopies(t *testing.T) {
 	e := newSidebarEnv(t)
 	calls := fakeKittenCalls(t)
@@ -188,13 +188,15 @@ func TestByHostCopies(t *testing.T) {
 	e.m.Update(remoteFixture())
 	e.m.Update(tea.FocusMsg{})
 	e.m.cursor = e.hostRow("white", "white:homelab@dns")
-	for _, key := range []string{"N", "R", "c"} {
+	for _, key := range []string{"R", "c"} {
 		if cmd := e.press(key); cmd != nil {
 			t.Errorf("%s on white's copy ran something", key)
 		}
 	}
 	for key, form := range map[string][]string{
 		"n": {"new", "--host", "white", "--base", "dns", "/home/me/homelab"},
+		"N": {"new", "--host", "white", "--from-pr", "/home/me/homelab"},
+		"I": {"new", "--host", "white", "--from-issue", "--base", "dns", "/home/me/homelab"},
 		"x": {"remove", "--host", "white", "/home/me/homelab/.worktrees/dns"},
 	} {
 		cmd := e.press(key)

@@ -101,11 +101,16 @@ const baseZone = "from"
 // checked out, by its branch, first and chosen, then the other local branches, the last committed to
 // first.
 func newBaseFields(th *look.Theme, space spaces.Space) choiceFields[string] {
+	return newBaseFieldsOf(th, space, space.LocalBranches())
+}
+
+// newBaseFieldsOf are newBaseFields of branches, the space's local branches as its host lists them.
+func newBaseFieldsOf(th *look.Theme, space spaces.Space, branches []string) choiceFields[string] {
 	main := "HEAD"
 	if len(space.Worktrees) > 0 && space.Worktrees[0].Branch != "" {
 		main = space.Worktrees[0].Branch
 	}
-	others := slices.DeleteFunc(space.LocalBranches(), func(b string) bool { return b == main })
+	others := slices.DeleteFunc(slices.Clone(branches), func(b string) bool { return b == main })
 	return newChoiceFields(th, baseZone, others, func(b string) string { return b }, func(string) []config.Input { return nil },
 		nil, false, &noChoice{name: main, detail: "the main worktree's"}, "", nil, nil)
 }
@@ -718,19 +723,24 @@ const labelWidth = 11
 
 // tabStrip draws the tabs, the one shown on a chip, and how to switch them while the strip has focus.
 func (f *newWorktreeForm) tabStrip(width int) string {
-	th := f.th
+	return drawTabStrip(f.th, f.tab, f.onTabs(), width)
+}
+
+// drawTabStrip draws the new worktree form's tabs, shown the one shown, and, with focused, how to switch
+// them.
+func drawTabStrip(th *look.Theme, shown int, focused bool, width int) string {
 	var spans []look.Span
 	for i, name := range tabNames {
 		if i > 0 {
 			spans = append(spans, look.Text(" "))
 		}
 		tab := []look.Span{look.Muted(" " + name + " ")}
-		if i == f.tab {
+		if i == shown {
 			tab = look.Button(name, "")
 		}
 		spans = append(spans, look.Mark(fmt.Sprintf(tabZone, i), tab...)...)
 	}
-	if room := width - th.Width(spans...); f.onTabs() && room > 0 {
+	if room := width - th.Width(spans...); focused && room > 0 {
 		spans = append(spans, th.Cut(room, look.Muted("  left/right switch"))...)
 	}
 	return th.Render(look.Plain, spans...)

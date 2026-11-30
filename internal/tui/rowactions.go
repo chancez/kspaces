@@ -112,16 +112,16 @@ func newWorktreeFrom(from spaces.From, title, key, desc string) *rowAction {
 		key:     key,
 		desc:    desc,
 		section: sectionSpace,
-		// A branch on another host's copy, which that host creates, see spaces.CreateOnHost.
-		remote:  from == spaces.FromBranch,
+		// Another host's copy's too, which that host creates, with its git and gh, see spaces.CreateOnHost.
+		remote:  true,
 		applies: newWorktreeApplies,
 		ask: func(snap spaces.Snapshot, r spaces.Row) error {
-			if r.Remote() {
-				return spaces.AskNewCopyWorktree(*snap.Config, snap.Kitty, r.Worktree.Host, r.Space.Root, rowBranch(r))
-			}
 			base := rowBranch(r)
 			if from == spaces.FromPR {
 				base = ""
+			}
+			if r.Remote() {
+				return spaces.AskNewCopyWorktree(*snap.Config, snap.Kitty, r.Worktree.Host, r.Space.Root, from, base)
 			}
 			return spaces.NewWorktree(*snap.Config, snap.Kitty, r.Space.Root, from, base)
 		},

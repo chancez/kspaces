@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/spaces"
 )
 
@@ -51,6 +52,24 @@ func (h recordingHost) RemoveWorktree(path string, opts spaces.RemoveOptions) er
 	return nil
 }
 
+func (h recordingHost) LookUpPR(root string, ref spaces.Ref, _ *gh.PRView) (spaces.PR, error) {
+	return spaces.PR{Number: ref.Number, Title: "Fix", HeadRef: "fix", Remote: "origin", Branch: "fix"}, nil
+}
+
+func (h recordingHost) LookUpIssue(root string, ref spaces.Ref) (gh.IssueView, error) {
+	return gh.IssueView{Number: ref.Number, Title: "Crash on start"}, nil
+}
+
+func (h recordingHost) NewPRWorktree(root string, pr spaces.PR) (spaces.Worktree, error) {
+	*h.asked = append(*h.asked, fmt.Sprintf("%s PR %d %s", root, pr.Number, pr.Branch))
+	return spaces.Worktree{Path: root + "/.worktrees/" + pr.Branch, Branch: pr.Branch, Session: "homelab@" + pr.Branch}, nil
+}
+
+func (h recordingHost) NewIssueWorktree(root string, issue int, branch, base string) (spaces.Worktree, error) {
+	*h.asked = append(*h.asked, fmt.Sprintf("%s issue %d %s %s", root, issue, branch, base))
+	return spaces.Worktree{Path: root + "/.worktrees/issue", Branch: branch, Session: "homelab@issue"}, nil
+}
+
 func (h recordingHost) NewWorktree(root, branch, base string) (spaces.Worktree, error) {
 	*h.asked = append(*h.asked, root+" "+branch+" "+base)
 	return spaces.Worktree{Path: root + "/.worktrees/dns", Branch: branch, Session: "homelab@dns"}, nil
@@ -80,7 +99,8 @@ func useHomelab(t *testing.T) *[]string {
 }
 
 // new --host --yes has the host create the worktree on --branch, after its prefix, from --base, in the
-// space given by name or root there, and prints its path; what the host cannot do is refused.
+// space given by name or root there, or check out --pr, or create a branch for --issue, named after it but
+// for a --branch given, and prints its path; what the host cannot do is refused.
 func TestNewOnHost(t *testing.T) {
 	asked := useHomelab(t)
 	type result struct {
@@ -93,6 +113,10 @@ func TestNewOnHost(t *testing.T) {
 		{"new", "--host", "white", "--yes", "--background", "--branch", "me/dns", "/home/me/homelab"},
 		{"new", "--host", "white", "--yes", "--background", "--branch", "dns", "gr"},
 		{"new", "--host", "white", "--yes", "--background", "homelab"},
+		{"new", "--host", "white", "--yes", "--background", "--pr", "#7", "homelab"},
+		{"new", "--host", "white", "--yes", "--background", "--issue", "3", "--base", "dev", "homelab"},
+		{"new", "--host", "white", "--yes", "--background", "--issue", "3", "--branch", "crash", "homelab"},
+		{"new", "--host", "white", "--yes", "--background", "--pr", "fix", "homelab"},
 		{"new", "--host", "white", "--branch", "dns", "homelab"},
 		{"new", "--host", "white", "--yes", "--branch", "dns", "--layout", "claude", "homelab"},
 	} {
@@ -111,14 +135,19 @@ func TestNewOnHost(t *testing.T) {
 		{Out: "/home/me/homelab/.worktrees/dns\n"},
 		{Out: "/home/me/homelab/.worktrees/dns\n"},
 		{Err: "white has no space gr"},
-		{Err: "give a branch"},
+		{Err: "give a branch, a PR or an issue"},
+		{Out: "/home/me/homelab/.worktrees/fix\n"},
+		{Out: "/home/me/homelab/.worktrees/issue\n"},
+		{Out: "/home/me/homelab/.worktrees/issue\n"},
+		{Err: `"fix" is not a PR's number or URL`},
 		{Err: "--branch and --background need --yes"},
 		{Err: "if any flags in the group [host layout] are set none of the others can be; [host layout] were all set"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%q\nwant\n%q", got, want)
 	}
-	if want := []string{"/home/me/homelab me/dns dev", "/home/me/homelab me/dns "}; !reflect.DeepEqual(*asked, want) {
+	if want := []string{"/home/me/homelab me/dns dev", "/home/me/homelab me/dns ", "/home/me/homelab PR 7 fix",
+		"/home/me/homelab issue 3 me/3-crash-on-start dev", "/home/me/homelab issue 3 me/crash "}; !reflect.DeepEqual(*asked, want) {
 		t.Errorf("asked %q, want %q", *asked, want)
 	}
 }

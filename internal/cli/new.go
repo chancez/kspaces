@@ -41,7 +41,15 @@ func (a *app) newCommand() *cobra.Command {
 				query = args[0]
 			}
 			if host != "" {
-				return a.newCopy(cmd.Context(), host, query, now, base, yes)
+				from, arg := spaces.FromBranch, ""
+				switch {
+				case fromPR || pr != "":
+					from, arg = spaces.FromPR, pr
+				case fromIssue || issue != "":
+					from, arg = spaces.FromIssue, issue
+				}
+				now.PR, now.Issue, now.Base = pr, issue, base
+				return a.newCopy(cmd.Context(), host, query, now, from, arg, yes)
 			}
 			if yes {
 				return a.newNow(query, now, pr, issue, base, inputs)
@@ -53,13 +61,17 @@ func (a *app) newCommand() *cobra.Command {
 				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
 					var space spaces.Space
 					var err error
+					from := spaces.FromBranch
+					switch {
+					case fromPR:
+						from = spaces.FromPR
+					case fromIssue:
+						from = spaces.FromIssue
+					}
 					if h, session, ok := spaces.HostCopy(cfg, st.Current); ok && query == "" {
-						if fromPR || fromIssue || base != "" {
-							return fmt.Errorf("--from-pr, --from-issue and --base in %s: %w", st.Current, spaces.ErrOtherHost)
-						}
 						// The copy's space, by its name there.
 						name, _, _ := strings.Cut(session, "@")
-						return spaces.AskNewCopyWorktree(cfg, st, h, name, "")
+						return spaces.AskNewCopyWorktree(cfg, st, h, name, from, base)
 					}
 					if query == "" {
 						space, _, err = spaces.Current(cfg, st)
@@ -68,13 +80,6 @@ func (a *app) newCommand() *cobra.Command {
 					}
 					if err != nil {
 						return err
-					}
-					from := spaces.FromBranch
-					switch {
-					case fromPR:
-						from = spaces.FromPR
-					case fromIssue:
-						from = spaces.FromIssue
 					}
 					return spaces.NewWorktree(cfg, st, space.Root, from, base)
 				})
@@ -97,7 +102,7 @@ func (a *app) newCommand() *cobra.Command {
 			return tui.RunNewWorktree(cmd.Context(), cfg, space, from, arg, base)
 		},
 	}
-	cmd.Flags().StringVar(&host, "host", "", "create it in this host's copy of the space given, its root or name there, one of [hosts]; with --yes, only --branch, --base and --background")
+	cmd.Flags().StringVar(&host, "host", "", "create it in this host's copy of the space given, its root or name there, one of [hosts]; with --yes, only --branch, --base, --pr, --issue and --background")
 	cmd.Flags().BoolVar(&fromPR, "from-pr", false, "open on the Pull request tab, to choose one of the open PRs")
 	cmd.Flags().StringVar(&pr, "pr", "", "open on the Pull request tab on this PR, its number or URL; with --yes, check it out")
 	cmd.Flags().BoolVar(&fromIssue, "from-issue", false, "open on the Issue tab, to choose one of the open issues")
@@ -114,7 +119,7 @@ func (a *app) newCommand() *cobra.Command {
 	cmd.MarkFlagsMutuallyExclusive("yes", "from-pr")
 	cmd.MarkFlagsMutuallyExclusive("yes", "from-issue")
 	a.fromFlag(cmd, &window, "the space of its session by default")
-	for _, f := range []string{"from", "from-pr", "pr", "from-issue", "issue", "dir", "layout", "command", "input"} {
+	for _, f := range []string{"from", "dir", "layout", "command", "input"} {
 		cmd.MarkFlagsMutuallyExclusive("host", f)
 	}
 	cmd.MarkFlagsMutuallyExclusive("from", "yes")
@@ -128,9 +133,10 @@ func (a *app) newCommand() *cobra.Command {
 	return cmd
 }
 
-// newCopy creates a worktree in host's copy of the space query names, in the form, or with yes without it
-// from now's branch and base, printing its path and opening it unless now.Stay.
-func (a *app) newCopy(ctx context.Context, host, query string, now tui.NewWorktree, base string, yes bool) error {
+// newCopy creates a worktree in host's copy of the space query names, in the form, on the tab from says, on
+// arg, or with yes without it from now's branch, base, PR and issue, printing its path and opening it
+// unless now.Stay.
+func (a *app) newCopy(ctx context.Context, host, query string, now tui.NewWorktree, from spaces.From, arg string, yes bool) error {
 	if len(now.Args) > 0 {
 		return fmt.Errorf("--host takes no command after --")
 	}
@@ -145,9 +151,9 @@ func (a *app) newCopy(ctx context.Context, host, query string, now tui.NewWorktr
 		return err
 	}
 	if !yes {
-		return tui.RunNewCopyWorktree(ctx, cfg, host, query, base)
+		return tui.RunNewCopyWorktree(ctx, cfg, host, query, from, arg, now.Base)
 	}
-	wt, err := tui.NewCopyWorktreeNow(cfg, host, query, now.Branch, base)
+	wt, err := tui.NewCopyWorktreeNow(cfg, host, query, now)
 	if err != nil {
 		return err
 	}

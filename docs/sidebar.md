@@ -269,9 +269,10 @@ under another as it is. A host's row says `unreachable` while its server cannot 
 stay as it last said.
 
 `enter` on another host's copy opens it, in a kitty session of its own on that host, and `o` on the host's
-row opens a shell there, see [Opening a copy](kitty.md#other-hosts). `n` on a copy opens a form for a new
-worktree there, its branch typed, starting from a linked worktree's branch on its row, which the host
-creates and the form opens; `x` on a linked worktree's
+row opens a shell there, see [Opening a copy](kitty.md#other-hosts). `n`, `N` and `I` on a copy open a form
+for a new worktree there, on its branch, Pull request or Issue tab, starting from a linked worktree's
+branch on its row, which the host creates and the form opens: the host lists its branches, open PRs and
+issues, and looks one up, with its git and gh; `x` on a linked worktree's
 copy confirms removing it, which closes its kitty session here and has the host remove it, ending its
 sessions there, and its branch with `d`, or its changes with `f`. Nothing else that works in a directory
 here applies to a copy: its menu offers those, opening, closing or suspending its session, forgetting its

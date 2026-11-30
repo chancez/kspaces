@@ -59,7 +59,7 @@ func TestPopupSizeFlag(t *testing.T) {
 }
 
 // --from in a window of another host's copy opens the copy's remove and new worktree forms, new's for the
-// copy's space; what has no form for a copy says so.
+// copy's space, on a tab and from a base given; what has no form for a copy says so.
 func TestPopupInCopy(t *testing.T) {
 	dir, config := t.TempDir(), t.TempDir()
 	log := filepath.Join(dir, "calls")
@@ -90,6 +90,7 @@ func TestPopupInCopy(t *testing.T) {
 		{"remove", "--from", "11"},
 		{"new", "--from", "11"},
 		{"new", "--from", "11", "--base", "dev"},
+		{"new", "--from", "11", "--from-pr"},
 		{"run", "--from", "11", "test"},
 		{"layout", "--from", "11", "claude"},
 		{"layout", "save", "--from", "11"},
@@ -115,7 +116,8 @@ func TestPopupInCopy(t *testing.T) {
 	want := []result{
 		{Form: "remove --host white gr@dev"},
 		{Form: "new --host white gr"},
-		{Err: "--from-pr, --from-issue and --base in white:gr@dev: another host's worktree, which this does not support yet"},
+		{Form: "new --host white --base dev gr"},
+		{Form: "new --host white --from-pr gr"},
 		unsupported, unsupported, unsupported, unsupported, unsupported,
 	}
 	if !reflect.DeepEqual(got, want) {
