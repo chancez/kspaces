@@ -1,6 +1,7 @@
 package gh
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -112,15 +113,15 @@ func TestViewPRErrors(t *testing.T) {
 func TestBranchPR(t *testing.T) {
 	r := gittest.New(t)
 	r.Commit("first")
-	args := fakeGH(t, `echo '[{"number":12,"state":"OPEN","isDraft":true,"isCrossRepository":false,"reviewDecision":"REVIEW_REQUIRED","statusCheckRollup":[{"__typename":"CheckRun","conclusion":"SUCCESS","name":"test","status":"COMPLETED","workflowName":"CI"}]}]'`+"\n")
+	args := fakeGH(t, `echo '[{"number":12,"state":"OPEN","isDraft":true,"isCrossRepository":false,"reviewDecision":"REVIEW_REQUIRED","statusCheckRollup":[{"__typename":"CheckRun","conclusion":"SUCCESS","name":"test","status":"COMPLETED","workflowName":"CI"}],"url":"https://github.com/o/r/pull/12"}]'`+"\n")
 	pr, err := BranchPR(r.Dir, "dev")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (&PR{Number: 12, State: "draft", Checks: ChecksPassing, Review: ReviewRequired}); !reflect.DeepEqual(pr, want) {
+	if want := (&PR{Number: 12, State: "draft", Checks: ChecksPassing, Review: ReviewRequired, URL: "https://github.com/o/r/pull/12"}); !reflect.DeepEqual(pr, want) {
 		t.Errorf("got %+v, want %+v", pr, want)
 	}
-	if got, want := args(), []string{r.Dir, "pr", "list", "--state", "all", "--head", "dev", "--limit", "10", "--json", "number,state,isDraft,isCrossRepository,statusCheckRollup,reviewDecision"}; !reflect.DeepEqual(got, want) {
+	if got, want := args(), []string{r.Dir, "pr", "list", "--state", "all", "--head", "dev", "--limit", "10", "--json", "number,state,isDraft,isCrossRepository,statusCheckRollup,reviewDecision,url"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("gh ran as %q\nwant %q", got, want)
 	}
 
@@ -206,5 +207,22 @@ func TestParsePRsChecks(t *testing.T) {
 		if want := (&PR{Number: 30, State: "open", Checks: tc.want}); err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %+v, %v, want %+v", name, got, err, want)
 		}
+	}
+}
+
+// A PR's page opens with gh told its repository, wherever gh runs; a URL that is not a PR's page is
+// refused without running gh.
+func TestBrowseURL(t *testing.T) {
+	dir := realDir(t)
+	t.Chdir(dir)
+	args := fakeGH(t, "")
+	err := BrowseURL("https://github.com/o/r/pull/12")
+	got := []any{fmt.Sprint(err), args()}
+	args = fakeGH(t, "")
+	refused := BrowseURL("https://github.com/o/r/issues/12")
+	got = append(got, fmt.Sprint(refused), args())
+	want := []any{"<nil>", []string{dir, "browse", "12", "--repo", "github.com/o/r"}, "https://github.com/o/r/issues/12 is not a PR's page", []string(nil)}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
 	}
 }

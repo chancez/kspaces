@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -24,6 +25,8 @@ type PR struct {
 	State  string `json:"state"`
 	Checks Checks `json:"checks,omitempty"`
 	Review Review `json:"review,omitempty"`
+	// URL is its page, empty in a poller file written before PRs had one.
+	URL string `json:"url,omitempty"`
 }
 
 // Checks is what a PR's CI checks come to, all of them together. The zero value is none, so a poller
@@ -155,7 +158,7 @@ func BranchPR(root, branch string) (*PR, error) {
 }
 
 // listFields are what BranchPR asks gh pr list for.
-const listFields = "number,state,isDraft,isCrossRepository,statusCheckRollup,reviewDecision"
+const listFields = "number,state,isDraft,isCrossRepository,statusCheckRollup,reviewDecision,url"
 
 // parsePRs reads `gh pr list --json` of listFields, newest first, and picks the newest from the repository
 // itself over one from a fork of the same name.
@@ -167,6 +170,7 @@ func parsePRs(data []byte) (*PR, error) {
 		IsCrossRepository bool        `json:"isCrossRepository"`
 		StatusCheckRollup []rollupRun `json:"statusCheckRollup"`
 		ReviewDecision    string      `json:"reviewDecision"`
+		URL               string      `json:"url"`
 	}
 	if err := json.Unmarshal(data, &prs); err != nil {
 		return nil, fmt.Errorf("parsing gh pr list: %w", err)
@@ -189,7 +193,7 @@ func parsePRs(data []byte) (*PR, error) {
 	if state == "open" && pr.IsDraft {
 		state = "draft"
 	}
-	return &PR{Number: pr.Number, State: state, Checks: summarize(pr.StatusCheckRollup), Review: Review(strings.ToLower(pr.ReviewDecision))}, nil
+	return &PR{Number: pr.Number, State: state, Checks: summarize(pr.StatusCheckRollup), Review: Review(strings.ToLower(pr.ReviewDecision)), URL: pr.URL}, nil
 }
 
 // rollupRun is one check of a PR's statusCheckRollup, as gh gives it: a check run, with a status and,
@@ -228,6 +232,34 @@ func summarize(runs []rollupRun) Checks {
 func Browse(dir string, number int) error {
 	_, err := run(context.Background(), dir, "opening a PR", "browse", strconv.Itoa(number))
 	return err
+}
+
+// BrowseURL opens the PR at url, its page as gh gives it, in the browser, with gh told its repository by
+// the URL rather than by a directory's remotes: for a PR of a worktree on another host, whose directory is
+// there.
+func BrowseURL(url string) error {
+	repo, number, ok := prOfURL(url)
+	if !ok {
+		return fmt.Errorf("%s is not a PR's page", url)
+	}
+	_, err := run(context.Background(), "", "opening a PR", "browse", number, "--repo", repo)
+	return err
+}
+
+// prOfURL is the repository, as HOST/OWNER/REPO, and the number of the PR whose page is at s.
+func prOfURL(s string) (repo, number string, ok bool) {
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" {
+		return "", "", false
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) != 4 || parts[2] != "pull" {
+		return "", "", false
+	}
+	if _, err := strconv.Atoi(parts[3]); err != nil {
+		return "", "", false
+	}
+	return u.Host + "/" + parts[0] + "/" + parts[1], parts[3], true
 }
 
 // run runs gh with args in dir, for doing what, until ctx is done, and returns what it printed. The error
