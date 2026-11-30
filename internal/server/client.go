@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/chancez/kspaces/internal/logs"
@@ -33,6 +34,9 @@ type Client struct {
 	version string
 	// host is what the errors call the server's host when it does not say, empty for none.
 	host string
+	// closed is set by Close, after which the client connects no more. It is apart from mu, which a
+	// connection being made holds, so that connection sees it.
+	closed atomic.Bool
 
 	mu   sync.Mutex
 	conn *clientConn
@@ -134,8 +138,13 @@ func (c *Client) Exit() error {
 	return c.call(methodExit, struct{}{}, nil)
 }
 
-// Close hangs up, if connected. A call after connects again.
+// errClosed is a call on a client closed.
+var errClosed = errors.New("hung up on the kspaces server")
+
+// Close hangs up, if connected, and for good: a call after fails, and a connection being made is hung up
+// once made, so a call that was waiting on one does not connect again either.
 func (c *Client) Close() error {
+	c.closed.Store(true)
 	c.mu.Lock()
 	cn := c.conn
 	c.conn = nil
@@ -261,6 +270,9 @@ func (c *Client) drop(cn *clientConn) {
 func (c *Client) connected() (*clientConn, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.closed.Load() {
+		return nil, errClosed
+	}
 	if c.conn != nil {
 		select {
 		case <-c.conn.done:
@@ -290,6 +302,10 @@ func (c *Client) connected() (*clientConn, error) {
 		// Another host's, which is not this client's to replace: what runs there is to update.
 		return nil, fmt.Errorf("%s runs an older kspaces, %s, of protocol %d, where this one speaks %d: update it there",
 			c.hostName(cn), cmp.Or(cn.hello.Version, "of no version"), cn.hello.Protocol, Protocol)
+	}
+	if c.closed.Load() {
+		cn.close(errClosed)
+		return nil, errClosed
 	}
 	c.conn = cn
 	if len(c.subs) > 0 {

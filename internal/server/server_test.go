@@ -666,42 +666,61 @@ func TestClientRetriesReadsAlone(t *testing.T) {
 	})
 }
 
+// helloServer answers hello on each connection ln accepts, and every other request with grData, but on
+// the connections quiet says, counted from 1, where it answers nothing else.
+func helloServer(ln *pipes, quiet func(conn int) bool) {
+	for n := 1; ; n++ {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		silent := quiet(n)
+		go func() {
+			defer conn.Close()
+			dec, enc := json.NewDecoder(conn), json.NewEncoder(conn)
+			for {
+				var msg message
+				if err := dec.Decode(&msg); err != nil {
+					return
+				}
+				switch {
+				case msg.Method == methodHello:
+					res, _ := json.Marshal(Hello{Protocol: Protocol, Version: "v1"})
+					enc.Encode(message{ID: msg.ID, Result: res})
+				case !silent:
+					res, _ := json.Marshal(grData)
+					enc.Encode(message{ID: msg.ID, Result: res})
+				}
+			}
+		}()
+	}
+}
+
+// countDials is dial, and how many times it was called.
+func countDials(dial func() (io.ReadWriteCloser, error)) (func() (io.ReadWriteCloser, error), func() int) {
+	var mu sync.Mutex
+	n := 0
+	return func() (io.ReadWriteCloser, error) {
+			mu.Lock()
+			n++
+			mu.Unlock()
+			return dial()
+		}, func() int {
+			mu.Lock()
+			defer mu.Unlock()
+			return n
+		}
+}
+
 // A call the server never answers, as over an ssh link that died, gives the connection up, so the next
 // call connects again rather than wait on it too.
 func TestClientDropsSilentServer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ln := newPipes()
 		defer ln.Close()
-		conns := 0
-		go func() {
-			for {
-				conn, err := ln.Accept()
-				if err != nil {
-					return
-				}
-				conns++
-				silent := conns == 1
-				go func() {
-					defer conn.Close()
-					dec, enc := json.NewDecoder(conn), json.NewEncoder(conn)
-					for {
-						var msg message
-						if err := dec.Decode(&msg); err != nil {
-							return
-						}
-						switch {
-						case msg.Method == methodHello:
-							res, _ := json.Marshal(Hello{Protocol: Protocol, Version: "v1"})
-							enc.Encode(message{ID: msg.ID, Result: res})
-						case !silent:
-							res, _ := json.Marshal(grData)
-							enc.Encode(message{ID: msg.ID, Result: res})
-						}
-					}
-				}()
-			}
-		}()
-		c := NewClient(ln.dial, "v1")
+		go helloServer(ln, func(conn int) bool { return conn == 1 })
+		dial, dials := countDials(ln.dial)
+		c := NewClient(dial, "v1")
 		defer c.Close()
 		start := time.Now()
 		_, firstErr := c.Load(true)
@@ -711,8 +730,48 @@ func TestClientDropsSilentServer(t *testing.T) {
 		if firstErr == nil || firstErr.Error() != want || took != callTimeout {
 			t.Errorf("first Load = %v after %s, want %q after %s", firstErr, took, want, callTimeout)
 		}
-		if secondErr != nil || !reflect.DeepEqual(second, grData) || time.Since(start) != callTimeout || conns != 2 {
-			t.Errorf("second Load = %+v, %v after %s on %d connections, want it at once on a second", second, secondErr, time.Since(start), conns)
+		if secondErr != nil || !reflect.DeepEqual(second, grData) || time.Since(start) != callTimeout || dials() != 2 {
+			t.Errorf("second Load = %+v, %v after %s on %d connections, want it at once on a second", second, secondErr, time.Since(start), dials())
+		}
+	})
+}
+
+// A client closed connects no more: a load waiting on its connection, which a retry would ask again, and
+// one waiting for a connection being made, which is hung up once made, fail, and nothing dials again.
+func TestClientClosedConnectsNoMore(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ln := newPipes()
+		defer ln.Close()
+		go helloServer(ln, func(int) bool { return true })
+		dial, dials := countDials(ln.dial)
+		c := NewClient(dial, "v1")
+		if _, err := c.Hello(); err != nil {
+			t.Fatal(err)
+		}
+		loaded := make(chan error)
+		go func() {
+			_, err := c.Load(true)
+			loaded <- err
+		}()
+		synctest.Wait()
+		c.Close()
+		if err := <-loaded; !errors.Is(err, errClosed) || dials() != 1 {
+			t.Errorf("Load waiting on its connection = %v, dialed %d times, want %v after 1", err, dials(), errClosed)
+		}
+
+		// Closed while it dials: as Close says so before waiting for the connection being made.
+		var closing *Client
+		dial, dials = countDials(func() (io.ReadWriteCloser, error) {
+			closing.closed.Store(true)
+			return ln.dial()
+		})
+		closing = NewClient(dial, "v1")
+		_, err := closing.Load(true)
+		closing.mu.Lock()
+		conn := closing.conn
+		closing.mu.Unlock()
+		if !errors.Is(err, errClosed) || dials() != 1 || conn != nil {
+			t.Errorf("Load waiting for a connection = %v, dialed %d times, connection %v, want %v after 1 and none kept", err, dials(), conn, errClosed)
 		}
 	})
 }
