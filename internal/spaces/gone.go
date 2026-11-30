@@ -76,7 +76,7 @@ func goneSessions(g SpaceGone) []goneSession {
 }
 
 // namedIn says whether kept has a space called name.
-func namedIn(kept []AdHocSpace, name string) bool {
+func namedIn(kept []KeptSpace, name string) bool {
 	for _, a := range kept {
 		if a.Name == name {
 			return true

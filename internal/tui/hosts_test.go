@@ -335,7 +335,7 @@ func TestByHostOpensAdHoc(t *testing.T) {
 	calls := fakeKittenCalls(t)
 	snap := remoteFixture()
 	rv := snap.Remotes["white"]
-	rv.AdHoc = []spaces.AdHocSpace{{Name: "scratch", Dir: "/srv/scratch"}}
+	rv.AdHoc = []spaces.KeptSpace{{Name: "scratch", Dir: "/srv/scratch"}}
 	rv.Spaces = append(rv.Spaces, spaces.Space{Name: "scratch", Worktrees: []spaces.Worktree{{Session: "white:scratch", Host: "white", Path: "/srv/scratch"}}})
 	snap.Remotes["white"] = rv
 	e.m.Update(snap)
@@ -401,7 +401,7 @@ func TestByHostNewSpace(t *testing.T) {
 func whiteSpacesFixture() spaces.Snapshot {
 	snap := remoteFixture()
 	rv := snap.Remotes["white"]
-	rv.AdHoc = []spaces.AdHocSpace{{Name: "scratch"}}
+	rv.AdHoc = []spaces.KeptSpace{{Name: "scratch"}}
 	rv.Spaces = append(rv.Spaces, spaces.Space{Name: "scratch", Worktrees: []spaces.Worktree{{Session: "white:scratch", Host: "white"}}})
 	snap.Remotes["white"] = rv
 	return snap

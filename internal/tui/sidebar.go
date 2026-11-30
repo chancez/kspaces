@@ -185,7 +185,7 @@ type sidebar struct {
 	// remotes are the other hosts the config names, see spaces.RemoteView, and adHoc this machine's ad
 	// hoc spaces.
 	remotes map[string]spaces.RemoteView
-	adHoc   []spaces.AdHocSpace
+	adHoc   []spaces.KeptSpace
 }
 
 func newSidebar(self int) *sidebar {

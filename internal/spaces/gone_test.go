@@ -46,10 +46,10 @@ func TestFollowGone(t *testing.T) {
 	}
 	cfg := config.Config{SessionsDir: sessions}
 	white := HostData{Gone: []SpaceGone{{Name: "notes", To: "journal"}, {Name: "media", To: "tv"}, {Name: "gr", To: "proj", Linked: []string{"dev"}}},
-		AdHoc: []AdHocSpace{{Name: "journal"}, {Name: "tv"}, {Name: "proj", Root: "/src/gr"}}}
+		AdHoc: []KeptSpace{{Name: "journal"}, {Name: "tv"}, {Name: "proj", Root: "/src/gr"}}}
 	sh := Shared{Config: &cfg,
 		Gone:    []SpaceGone{{Name: "old"}, {Name: "back"}},
-		AdHoc:   []AdHocSpace{{Name: "back"}},
+		AdHoc:   []KeptSpace{{Name: "back"}},
 		Remotes: map[string]RemoteHost{"white": {Data: &white}},
 	}
 	var got [][]string

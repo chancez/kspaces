@@ -45,10 +45,10 @@ type Shared struct {
 	Provider *ProviderState `json:"provider,omitempty"`
 	// What is known of the other hosts the config names, by name.
 	Remotes map[string]RemoteHost `json:"remotes,omitempty"`
-	// The spaces this host keeps and its groups, in order, from the host data, see AdHocSpace.
-	AdHoc  []AdHocSpace `json:"ad_hoc,omitempty"`
-	Groups []string     `json:"groups,omitempty"`
-	Gone   []SpaceGone  `json:"gone,omitempty"`
+	// The spaces this host keeps and its groups, in order, from the host data, see KeptSpace.
+	AdHoc  []KeptSpace `json:"ad_hoc,omitempty"`
+	Groups []string    `json:"groups,omitempty"`
+	Gone   []SpaceGone `json:"gone,omitempty"`
 }
 
 // sharedSpace is a Space with its errors as text.

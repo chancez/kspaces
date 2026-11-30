@@ -20,7 +20,7 @@ func TestSharedView(t *testing.T) {
 	sh := Shared{
 		Config: &cfg,
 		// gr in work, as this machine's server keeps it.
-		AdHoc:  []AdHocSpace{{Root: "/src/gr", Group: "work"}, {Root: "/src/broken"}},
+		AdHoc:  []KeptSpace{{Root: "/src/gr", Group: "work"}, {Root: "/src/broken"}},
 		Groups: []string{"work", "home"},
 		Spaces: []sharedSpace{
 			{Name: "gr", Root: "/src/gr", Worktrees: []Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}, {Path: "/src/gr/dev", Branch: "dev", Session: "gr@dev"}}},
@@ -125,7 +125,7 @@ func (h *fakeHost) NewWorktree(string, string, string) (Worktree, error)  { retu
 func (h *fakeHost) RemoveWorktree(string, RemoveOptions) error            { return nil }
 func (h *fakeHost) LoadLayouts([]CopyLayout) ([]CopyLayout, error)        { return nil, nil }
 func (h *fakeHost) SaveLayout(string, int64, SharedLayout) (int64, error) { return 0, nil }
-func (h *fakeHost) NewSpace(a AdHocSpace) (AdHocSpace, error)             { return a, nil }
+func (h *fakeHost) NewSpace(a KeptSpace) (KeptSpace, error)               { return a, nil }
 func (h *fakeHost) RemoveSpace(string) error                              { return nil }
 func (h *fakeHost) CompleteDir(p string) ([]string, error)                { return []string{p + "x/"}, nil }
 func (h *fakeHost) EditSpaces(SpaceEdit) error                            { return nil }

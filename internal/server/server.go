@@ -385,7 +385,7 @@ func (c *serverConn) answer(msg message) (any, error) {
 			return nil, err
 		}
 		if msg.Method == methodNewSpace {
-			made, err := h.NewSpace(spaces.AdHocSpace{Name: p.Name, Dir: p.Dir, Root: p.Root, Group: p.Group})
+			made, err := h.NewSpace(spaces.KeptSpace{Name: p.Name, Dir: p.Dir, Root: p.Root, Group: p.Group})
 			return made, err
 		}
 		return struct{}{}, h.RemoveSpace(p.Name)

@@ -403,8 +403,8 @@ type Snapshot struct {
 	Git map[string]gitstate.State
 	// The other hosts the config names, by name, see RemoteView.
 	Remotes map[string]RemoteView
-	// This machine's ad hoc spaces, see AdHocSpace.
-	AdHoc []AdHocSpace
+	// This machine's ad hoc spaces, see KeptSpace.
+	AdHoc []KeptSpace
 	// The worktrees being created or removed, by GitKey, another host's too, see placePending.
 	Pending map[string]PendingOp
 	// The provider's sessions no kitty window shows, by space, which is a repository's space's name or a

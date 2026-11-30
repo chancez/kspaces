@@ -301,9 +301,9 @@ func (r *remotes) edit(name string, h *remote) {
 // not load, if it could not.
 type RemoteView struct {
 	Spaces []Space
-	// AdHoc are the spaces it keeps, see AdHocSpace, which Spaces lists among its own, and Groups the order
+	// AdHoc are the spaces it keeps, see KeptSpace, which Spaces lists among its own, and Groups the order
 	// of its groups.
-	AdHoc  []AdHocSpace
+	AdHoc  []KeptSpace
 	Groups []string
 	// Pending are its worktrees being created or removed, by GitKey, see MarkPending: for every machine
 	// that shows them, as for the host itself.

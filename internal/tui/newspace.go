@@ -17,7 +17,7 @@ import (
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
-// newSpaceForm makes a space on host, empty for this machine, see spaces.AdHocSpace: from a directory in a
+// newSpaceForm makes a space on host, empty for this machine, see spaces.KeptSpace: from a directory in a
 // repository, that repository's space, and from any other, or none, an ad hoc space starting there, the
 // host's home directory for none, named as typed or after the directory. It then opens the space. It is
 // meant for a kitty popup, like the new worktree form.
@@ -39,13 +39,13 @@ type newSpaceForm struct {
 	group  lineField
 	groups []string
 	// made is the space made, its host's but not yet opened, so trying again only opens it.
-	made *spaces.AdHocSpace
+	made *spaces.KeptSpace
 	// completion completes the directory field on the host.
 	completion dirCompletion
 	// newSpace makes it on the host, and is what it made, and open opens what it made for the directory
 	// typed, the host's and kitty's but in tests.
-	newSpace func(a spaces.AdHocSpace) (spaces.AdHocSpace, error)
-	open     func(made spaces.AdHocSpace, dir string) error
+	newSpace func(a spaces.KeptSpace) (spaces.KeptSpace, error)
+	open     func(made spaces.KeptSpace, dir string) error
 }
 
 // completeDirs asks the host for the directories what the directory field has completes to.
@@ -53,7 +53,7 @@ func (f *newSpaceForm) completeDirs() tea.Cmd { return f.completion.ask(f.dir.Va
 
 // spaceMadeMsg is what making the space and opening it came to: made when the host made it.
 type spaceMadeMsg struct {
-	made *spaces.AdHocSpace
+	made *spaces.KeptSpace
 	err  error
 }
 
@@ -160,7 +160,7 @@ func (f *newSpaceForm) create() tea.Cmd {
 	made := f.made
 	return func() tea.Msg {
 		if made == nil {
-			a, err := newSpace(spaces.AdHocSpace{Name: name, Dir: dir, Group: group})
+			a, err := newSpace(spaces.KeptSpace{Name: name, Dir: dir, Group: group})
 			if err != nil {
 				return spaceMadeMsg{err: err}
 			}
@@ -305,7 +305,7 @@ func RunNewSpace(ctx context.Context, cfg config.Config, host, dir, group string
 	f := newNewSpaceForm(cfg, host, dir)
 	f.setGroup(group, groupsOn(cfg, host))
 	f.newSpace, f.completion.complete = h.NewSpace, h.CompleteDir
-	f.open = func(made spaces.AdHocSpace, dir string) error {
+	f.open = func(made spaces.KeptSpace, dir string) error {
 		wt, err := spaces.MadeWorktree(cfg, host, made, dir)
 		if err != nil {
 			return err

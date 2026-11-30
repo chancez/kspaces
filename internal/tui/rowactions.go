@@ -322,7 +322,7 @@ var (
 				return true
 			case !r.Other:
 				return true
-			case slices.ContainsFunc(snap.AdHoc, func(a spaces.AdHocSpace) bool { return a.Name == r.Space.Name }):
+			case slices.ContainsFunc(snap.AdHoc, func(a spaces.KeptSpace) bool { return a.Name == r.Space.Name }):
 				return true
 			}
 			return snap.Caps[spaces.CapRemoveSpace] && slices.Contains(snap.ProviderSpaces, r.Space.Name)

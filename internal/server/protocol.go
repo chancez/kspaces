@@ -63,7 +63,7 @@ const (
 	// The layouts of the host's copies, see spaces.CopyLayout.
 	methodLoadLayouts = "load-layouts"
 	methodSaveLayout  = "save-layout"
-	// The host's ad hoc spaces, see spaces.AdHocSpace.
+	// The host's ad hoc spaces, see spaces.KeptSpace.
 	methodNewSpace    = "new-space"
 	methodRemoveSpace = "remove-space"
 	methodEditSpaces  = "edit-spaces"

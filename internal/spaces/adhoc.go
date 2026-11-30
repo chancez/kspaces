@@ -23,10 +23,10 @@ import (
 // provider's sessions in it are filed in its space of the same name, as kspaces_space says; a space the
 // provider has that no repository's or ad hoc space is named after is listed as an ad hoc space too.
 
-// AdHocSpace is a space its host's server keeps, in the order the sidebar lists them: its name, and an ad
+// KeptSpace is a space its host's server keeps, in the order the sidebar lists them: its name, and an ad
 // hoc space's directory its windows start in, empty for the home directory, or a repository's root; and
 // the group it is in, empty for none. A repository's name is its directory's unless it was renamed.
-type AdHocSpace struct {
+type KeptSpace struct {
 	Name  string `json:"name,omitempty"`
 	Root  string `json:"root,omitempty"`
 	Dir   string `json:"dir,omitempty"`
@@ -40,7 +40,7 @@ type AdHocSpace struct {
 }
 
 // Key names a, as SpaceEdit does: a repository's root, else its name.
-func (a AdHocSpace) Key() string { return cmp.Or(a.Root, a.Name) }
+func (a KeptSpace) Key() string { return cmp.Or(a.Root, a.Name) }
 
 // adHocJSON is how a space is written, in a spaces file and to other machines: its name and its
 // directory, which with Repo is the top of a repository, the space being that repository, as it was found
@@ -57,7 +57,7 @@ type adHocJSON struct {
 }
 
 // MarshalJSON writes a as one kind of entry, see adHocJSON.
-func (a AdHocSpace) MarshalJSON() ([]byte, error) {
+func (a KeptSpace) MarshalJSON() ([]byte, error) {
 	j := adHocJSON{Name: a.Name, Dir: a.Dir, Group: a.Group, Hidden: a.Hidden, HiddenWorktrees: a.HiddenWorktrees}
 	if a.Root != "" {
 		j.Dir, j.Repo = a.Root, true
@@ -70,12 +70,12 @@ func (a AdHocSpace) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads a as MarshalJSON writes it, or with the root a repository had before.
-func (a *AdHocSpace) UnmarshalJSON(b []byte) error {
+func (a *KeptSpace) UnmarshalJSON(b []byte) error {
 	var j adHocJSON
 	if err := json.Unmarshal(b, &j); err != nil {
 		return err
 	}
-	*a = AdHocSpace{Name: j.Name, Dir: j.Dir, Root: j.Root, Group: j.Group, Hidden: j.Hidden, HiddenWorktrees: j.HiddenWorktrees}
+	*a = KeptSpace{Name: j.Name, Dir: j.Dir, Root: j.Root, Group: j.Group, Hidden: j.Hidden, HiddenWorktrees: j.HiddenWorktrees}
 	if j.Repo && j.Root == "" {
 		a.Root, a.Dir = j.Dir, ""
 	}
@@ -115,8 +115,8 @@ func CheckGroupName(name string) error {
 // spacesFile is what a host's spaces file holds: its spaces, in order, and its groups, in order. A file
 // from before groups is the spaces alone.
 type spacesFile struct {
-	Spaces []AdHocSpace `json:"spaces"`
-	Groups []string     `json:"groups,omitempty"`
+	Spaces []KeptSpace `json:"spaces"`
+	Groups []string    `json:"groups,omitempty"`
 	// Gone are the ad hoc spaces renamed or removed lately, see SpaceGone.
 	Gone []SpaceGone `json:"gone,omitempty"`
 }
@@ -178,7 +178,7 @@ func (s *adHocStore) load() {
 }
 
 // list is the spaces kept, in order.
-func (s *adHocStore) list() []AdHocSpace {
+func (s *adHocStore) list() []KeptSpace {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.load()
@@ -205,9 +205,9 @@ func (s *adHocStore) groups() []string {
 var ErrSpaceExists = errors.New("there is a space of that name")
 
 // add keeps a, last, refusing one of a key or a name already kept.
-func (s *adHocStore) add(a AdHocSpace) error {
+func (s *adHocStore) add(a KeptSpace) error {
 	return s.edit(func(k *spacesFile) error {
-		if slices.ContainsFunc(k.Spaces, func(o AdHocSpace) bool { return o.Key() == a.Key() || o.Name == a.Name }) {
+		if slices.ContainsFunc(k.Spaces, func(o KeptSpace) bool { return o.Key() == a.Key() || o.Name == a.Name }) {
 			return fmt.Errorf("%s: %w", a.Name, ErrSpaceExists)
 		}
 		k.Spaces = append(k.Spaces, a)
@@ -227,7 +227,7 @@ func (s *adHocStore) remove(name string) (bool, error) {
 	var had bool
 	err := s.edit(func(k *spacesFile) error {
 		n := len(k.Spaces)
-		k.Spaces = slices.DeleteFunc(k.Spaces, func(o AdHocSpace) bool { return o.Root == "" && o.Name == name })
+		k.Spaces = slices.DeleteFunc(k.Spaces, func(o KeptSpace) bool { return o.Root == "" && o.Name == name })
 		if had = len(k.Spaces) < n; had {
 			k.gone(name, "", time.Now())
 		}
@@ -374,7 +374,7 @@ func AskNewSpace(cfg config.Config, st kitty.State, host, group string) error {
 // MadeWorktree is the worktree to open of made, a space host, "" for this machine, just kept for a
 // directory, dir: for a repository the worktree holding dir, else its main one, for an ad hoc space its
 // one session, starting in its directory. Another host's as its server has it now.
-func MadeWorktree(cfg config.Config, host string, made AdHocSpace, dir string) (Worktree, error) {
+func MadeWorktree(cfg config.Config, host string, made KeptSpace, dir string) (Worktree, error) {
 	if host != "" {
 		return FindCopy(cfg, host, made.Name)
 	}

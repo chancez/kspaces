@@ -28,7 +28,7 @@ func TestRemoteViews(t *testing.T) {
 			}},
 			{Name: "broken", Root: "/home/me/broken", Err: "not a git repository"},
 		}, Git: map[string]gitstate.State{"/home/me/homelab": state},
-			AdHoc: []AdHocSpace{{Root: "/home/me/homelab", Group: "home"}, {Root: "/home/me/broken"}}, Groups: []string{"home"}}, Err: "lost it a moment ago"},
+			AdHoc: []KeptSpace{{Root: "/home/me/homelab", Group: "home"}, {Root: "/home/me/broken"}}, Groups: []string{"home"}}, Err: "lost it a moment ago"},
 		"nas": {Err: "unreachable"},
 	}
 	views, git := RemoteViewsOf(hosts)
@@ -80,7 +80,7 @@ func (h *scriptedHost) NewWorktree(string, string, string) (Worktree, error)  { 
 func (h *scriptedHost) RemoveWorktree(string, RemoveOptions) error            { return nil }
 func (h *scriptedHost) LoadLayouts([]CopyLayout) ([]CopyLayout, error)        { return nil, nil }
 func (h *scriptedHost) SaveLayout(string, int64, SharedLayout) (int64, error) { return 0, nil }
-func (h *scriptedHost) NewSpace(a AdHocSpace) (AdHocSpace, error)             { return a, nil }
+func (h *scriptedHost) NewSpace(a KeptSpace) (KeptSpace, error)               { return a, nil }
 func (h *scriptedHost) RemoveSpace(string) error                              { return nil }
 func (h *scriptedHost) CompleteDir(string) ([]string, error)                  { return nil, nil }
 func (h *scriptedHost) EditSpaces(SpaceEdit) error                            { return nil }

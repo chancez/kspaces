@@ -57,7 +57,7 @@ func makeSpace(ctx context.Context, host, name, dir, group string, stay, form bo
 		return err
 	}
 	defer hangUp()
-	made, err := h.NewSpace(spaces.AdHocSpace{Name: name, Dir: dir, Group: group})
+	made, err := h.NewSpace(spaces.KeptSpace{Name: name, Dir: dir, Group: group})
 	if err != nil {
 		return err
 	}

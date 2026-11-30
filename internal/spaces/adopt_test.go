@@ -165,7 +165,7 @@ func TestOpenPathAddsRepository(t *testing.T) {
 	hd, _ := ThisHost().Load(false)
 	name := filepath.Base(r.Dir)
 	got := []any{hd.AdHoc, slices.ContainsFunc(calls(), func(c string) bool { return strings.Contains(c, "--add-to-session="+name) }), err.Error()}
-	want := []any{[]AdHocSpace{{Name: name, Root: r.Dir}}, true,
+	want := []any{[]KeptSpace{{Name: name, Root: r.Dir}}, true,
 		plain + ": in no space, and " + plain + " is not in a git repository: kspaces new-space NAME --dir " + plain + " makes a space starting there"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
@@ -186,7 +186,7 @@ func TestOpenPathAdHoc(t *testing.T) {
 	UseHost(nil)
 	defer UseHost(nil)
 	notes := t.TempDir()
-	if _, err := ThisHost().NewSpace(AdHocSpace{Name: "notes", Dir: notes}); err != nil {
+	if _, err := ThisHost().NewSpace(KeptSpace{Name: "notes", Dir: notes}); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+":/usr/bin:/bin")

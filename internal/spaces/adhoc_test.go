@@ -43,25 +43,25 @@ func TestAdHocSpaces(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state")
 	h := NewLocalHost("", dir)
 	h.load = func() HostData { return HostData{Config: &config.Config{}} }
-	for _, s := range []AdHocSpace{{Name: "scratch"}, {Name: "incident", Dir: "/tmp/incident"}} {
+	for _, s := range []KeptSpace{{Name: "scratch"}, {Name: "incident", Dir: "/tmp/incident"}} {
 		if err := h.adHoc.add(s); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := h.adHoc.add(AdHocSpace{Name: "scratch"}); !errors.Is(err, ErrSpaceExists) {
+	if err := h.adHoc.add(KeptSpace{Name: "scratch"}); !errors.Is(err, ErrSpaceExists) {
 		t.Errorf("a second scratch: %v", err)
 	}
 	again := NewLocalHost("", dir)
 	again.load = h.load
 	hd, _ := again.Load(true)
-	if want := []AdHocSpace{{Name: "scratch"}, {Name: "incident", Dir: "/tmp/incident"}}; !reflect.DeepEqual(hd.AdHoc, want) {
+	if want := []KeptSpace{{Name: "scratch"}, {Name: "incident", Dir: "/tmp/incident"}}; !reflect.DeepEqual(hd.AdHoc, want) {
 		t.Errorf("kept %+v, want %+v", hd.AdHoc, want)
 	}
 	if err := again.RemoveSpace("scratch"); err != nil {
 		t.Fatal(err)
 	}
 	hd, _ = again.Load(true)
-	if want := []AdHocSpace{{Name: "incident", Dir: "/tmp/incident"}}; !reflect.DeepEqual(hd.AdHoc, want) {
+	if want := []KeptSpace{{Name: "incident", Dir: "/tmp/incident"}}; !reflect.DeepEqual(hd.AdHoc, want) {
 		t.Errorf("after removing scratch %+v, want %+v", hd.AdHoc, want)
 	}
 }
@@ -73,7 +73,7 @@ func TestKeptSpacesListed(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	sh := Shared{Config: &config.Config{},
 		Spaces: []sharedSpace{{Name: "gr", Root: "/src/gr"}, {Name: "docs", Root: "/src/docs"}},
-		AdHoc:  []AdHocSpace{{Name: "scratch", Dir: "/tmp/scratch", Group: "home"}, {Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}}, {Name: "notes", Hidden: true}},
+		AdHoc:  []KeptSpace{{Name: "scratch", Dir: "/tmp/scratch", Group: "home"}, {Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}}, {Name: "notes", Hidden: true}},
 		Groups: []string{"home", "work"},
 	}
 	snap := sh.View(0)
@@ -98,7 +98,7 @@ func TestHostViewsAdHoc(t *testing.T) {
 		{ID: "w:b", Space: "scratch", Host: "white"},
 		{ID: "w:c", Host: "white"},
 	}
-	hd := HostData{Config: &config.Config{}, AdHoc: []AdHocSpace{{Name: "scratch", Dir: "/srv/scratch", Group: "lab"}, {Name: "empty"}}, Groups: []string{"lab"}}
+	hd := HostData{Config: &config.Config{}, AdHoc: []KeptSpace{{Name: "scratch", Dir: "/srv/scratch", Group: "lab"}, {Name: "empty"}}, Groups: []string{"lab"}}
 	remotes, _ := RemoteViewsOf(map[string]RemoteHost{"white": {Data: &hd}})
 	v := HostViews(nil, nil, sessions, nil, remotes)[1]
 	got := []any{v.Spaces, v.Others, v.Groups}
@@ -128,10 +128,10 @@ func (h *removingHost) RemoveSpace(name string) error {
 // this machine's server forget it.
 func TestRemoveAdHocSpace(t *testing.T) {
 	path := os.Getenv("PATH")
-	white := &removingHost{fakeHost: fakeHost{data: HostData{AdHoc: []AdHocSpace{{Name: "scratch"}}}}}
+	white := &removingHost{fakeHost: fakeHost{data: HostData{AdHoc: []KeptSpace{{Name: "scratch"}}}}}
 	UseRemotes(func(string, config.HostSettings) Host { return white })
 	t.Cleanup(func() { UseRemotes(nil) })
-	here := &removingHost{fakeHost: fakeHost{data: HostData{AdHoc: []AdHocSpace{{Name: "notes"}}}}}
+	here := &removingHost{fakeHost: fakeHost{data: HostData{AdHoc: []KeptSpace{{Name: "notes"}}}}}
 	UseHost(here)
 	t.Cleanup(func() { UseHost(nil) })
 	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}}}
@@ -183,7 +183,7 @@ func TestRepos(t *testing.T) {
 	stateDir := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", stateDir)
 	h := NewLocalHost("", filepath.Join(stateDir, "kspaces"))
-	for _, a := range []AdHocSpace{{Name: "kitty", Root: "/src/kitty"}, {Name: "scratch"}, {Name: "api", Root: "/src/server"}} {
+	for _, a := range []KeptSpace{{Name: "kitty", Root: "/src/kitty"}, {Name: "scratch"}, {Name: "api", Root: "/src/server"}} {
 		if err := h.adHoc.add(a); err != nil {
 			t.Fatal(err)
 		}
@@ -216,7 +216,7 @@ func TestNewSpaceChecked(t *testing.T) {
 	h := NewLocalHost("", t.TempDir())
 	h.load = func() HostData { return HostData{Config: &config.Config{}} }
 	var got []string
-	for _, a := range []AdHocSpace{
+	for _, a := range []KeptSpace{
 		{Name: "notes", Dir: "~/notes"},
 		{Name: "typo", Dir: "~/nope"},
 		{Name: filepath.Base(r.Dir)},
@@ -233,7 +233,7 @@ func TestNewSpaceChecked(t *testing.T) {
 		"<nil>",
 		filepath.Base(r.Dir) + ": there is a space of that name",
 		"relative/thing is not a directory",
-		fmt.Sprint([]AdHocSpace{{Name: "notes", Dir: filepath.Join(home, "notes")}, {Name: filepath.Base(r.Dir)}}),
+		fmt.Sprint([]KeptSpace{{Name: "notes", Dir: filepath.Join(home, "notes")}, {Name: filepath.Base(r.Dir)}}),
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
@@ -265,8 +265,8 @@ func TestNewSpaceDetectsRepository(t *testing.T) {
 	}
 	UseHost(nil)
 	defer UseHost(nil)
-	var got []AdHocSpace
-	for _, a := range []AdHocSpace{
+	var got []KeptSpace
+	for _, a := range []KeptSpace{
 		{Dir: filepath.Join(r.Dir, "sub"), Group: "work"},
 		{Dir: r.Dir},
 		{Dir: "~/notes"},
@@ -278,7 +278,7 @@ func TestNewSpaceDetectsRepository(t *testing.T) {
 		}
 		got = append(got, made)
 	}
-	want := []AdHocSpace{
+	want := []KeptSpace{
 		{Name: filepath.Base(r.Dir), Root: r.Dir, Group: "work"},
 		{Name: filepath.Base(r.Dir), Root: r.Dir},
 		{Name: "notes", Dir: filepath.Join(home, "notes")},
@@ -307,7 +307,7 @@ func TestSetDirChecked(t *testing.T) {
 	}
 	UseHost(nil)
 	defer UseHost(nil)
-	if _, err := ThisHost().NewSpace(AdHocSpace{Name: "scratch"}); err != nil {
+	if _, err := ThisHost().NewSpace(KeptSpace{Name: "scratch"}); err != nil {
 		t.Fatal(err)
 	}
 	refused := ThisHost().EditSpaces(SpaceEdit{Op: EditSetDir, Key: "scratch", Dir: "~/nope"})
@@ -316,7 +316,7 @@ func TestSetDirChecked(t *testing.T) {
 	}
 	hd, _ := ThisHost().Load(false)
 	got := []any{fmt.Sprint(refused), hd.AdHoc}
-	if want := []any{"~/nope is not a directory", []AdHocSpace{{Name: "scratch", Dir: filepath.Join(home, "notes")}}}; !reflect.DeepEqual(got, want) {
+	if want := []any{"~/nope is not a directory", []KeptSpace{{Name: "scratch", Dir: filepath.Join(home, "notes")}}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
@@ -325,7 +325,7 @@ func TestSetDirChecked(t *testing.T) {
 // the repository's main worktree's, which would be listed twice.
 func TestKeptAdHocOfRepositoryName(t *testing.T) {
 	loaded := []Space{{Name: "kspaces", Root: "/src/kspaces", Worktrees: []Worktree{{Session: "kspaces", Path: "/src/kspaces"}}}}
-	kept := []AdHocSpace{{Name: "kspaces", Dir: "/src/kspaces"}, {Root: "/src/kspaces", Group: "tools"}, {Name: "notes"}}
+	kept := []KeptSpace{{Name: "kspaces", Dir: "/src/kspaces"}, {Root: "/src/kspaces", Group: "tools"}, {Name: "notes"}}
 	got := arrangeSpaces(loaded, kept, "")
 	want := []Space{
 		{Name: "kspaces", Root: "/src/kspaces", Group: "tools", Worktrees: []Worktree{{Session: "kspaces", Path: "/src/kspaces"}}},
@@ -340,12 +340,12 @@ func TestKeptAdHocOfRepositoryName(t *testing.T) {
 // a repository named after its directory, and read back as it was; one written before, a repository by
 // its root, reads the same.
 func TestAdHocSpaceJSON(t *testing.T) {
-	spaces := []AdHocSpace{{Name: "notes", Dir: "/tmp/notes", Group: "home"}, {Name: "gr", Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}}, {Name: "api", Root: "/src/server"}}
+	spaces := []KeptSpace{{Name: "notes", Dir: "/tmp/notes", Group: "home"}, {Name: "gr", Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}}, {Name: "api", Root: "/src/server"}}
 	b, err := json.Marshal(spaces)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var back, old []AdHocSpace
+	var back, old []KeptSpace
 	if err := json.Unmarshal(b, &back); err != nil {
 		t.Fatal(err)
 	}

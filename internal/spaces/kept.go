@@ -12,7 +12,7 @@ import (
 	"github.com/chancez/kspaces/internal/state"
 )
 
-// The spaces a host keeps, see AdHocSpace, are the only spaces: the repositories among them are what every
+// The spaces a host keeps, see KeptSpace, are the only spaces: the repositories among them are what every
 // command finds a space or a worktree in, see Repos, and every space is listed in the order and the groups
 // the host keeps, see arrangeSpaces.
 
@@ -79,13 +79,13 @@ func repoNames() []string {
 }
 
 // arrangeSpaces is loaded, the repositories a host lists with their worktrees, and its ad hoc spaces, in
-// the order and the groups kept says, see AdHocSpace: a repository where its root is, an ad hoc space as a
+// the order and the groups kept says, see KeptSpace: a repository where its root is, an ad hoc space as a
 // space of its one session, starting in its directory, named after host for another host's, see CopyName;
 // a repository loaded that kept has no place for, as one kept a moment before, first, in no group. An ad hoc space of a repository's name is left out:
 // its one session is that repository's main worktree's, so the two would be one session listed twice, and
 // the repository is what it is.
-func arrangeSpaces(loaded []Space, kept []AdHocSpace, host string) []Space {
-	placed := map[string]AdHocSpace{}
+func arrangeSpaces(loaded []Space, kept []KeptSpace, host string) []Space {
+	placed := map[string]KeptSpace{}
 	for _, a := range kept {
 		if a.Root != "" {
 			placed[a.Root] = a

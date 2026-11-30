@@ -78,8 +78,8 @@ func TestNewSpaceForm(t *testing.T) {
 	} {
 		var got made
 		f = newNewSpaceForm(cfg, c.host, c.dir)
-		f.newSpace = func(a spaces.AdHocSpace) (spaces.AdHocSpace, error) { got.name, got.dir = a.Name, a.Dir; return a, nil }
-		f.open = func(made spaces.AdHocSpace, _ string) error {
+		f.newSpace = func(a spaces.KeptSpace) (spaces.KeptSpace, error) { got.name, got.dir = a.Name, a.Dir; return a, nil }
+		f.open = func(made spaces.KeptSpace, _ string) error {
 			got.opened = spaces.AdHocWorktree(c.host, made.Name, made.Dir)
 			return nil
 		}
@@ -122,8 +122,8 @@ func TestNewSpaceFormOtherHostsNames(t *testing.T) {
 func TestNewSpaceFormOpensAgain(t *testing.T) {
 	made, opens := 0, 0
 	f := newNewSpaceForm(config.Config{}, "white", "")
-	f.newSpace = func(a spaces.AdHocSpace) (spaces.AdHocSpace, error) { made++; return a, nil }
-	f.open = func(spaces.AdHocSpace, string) error {
+	f.newSpace = func(a spaces.KeptSpace) (spaces.KeptSpace, error) { made++; return a, nil }
+	f.open = func(spaces.KeptSpace, string) error {
 		opens++
 		if opens == 1 {
 			return errors.New("kitty went away")
@@ -178,10 +178,10 @@ func TestNewSpaceFormWraps(t *testing.T) {
 // The form says the group the space goes in, the one it was opened from at first, which can be changed
 // to another of the host's, or to a name of none, which makes a new group.
 func TestNewSpaceFormGroup(t *testing.T) {
-	var made []spaces.AdHocSpace
+	var made []spaces.KeptSpace
 	f := newNewSpaceForm(config.Config{}, "white", "").setGroup("work", []string{"work", "home"})
-	f.newSpace = func(a spaces.AdHocSpace) (spaces.AdHocSpace, error) { made = append(made, a); return a, nil }
-	f.open = func(spaces.AdHocSpace, string) error { return nil }
+	f.newSpace = func(a spaces.KeptSpace) (spaces.KeptSpace, error) { made = append(made, a); return a, nil }
+	f.open = func(spaces.KeptSpace, string) error { return nil }
 	f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
 	typeInto(f, "scratch")
 	says := func() string { return strings.Join(formScreen(f), "\n") }

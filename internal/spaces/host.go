@@ -29,9 +29,9 @@ type HostData struct {
 	Spaces  []sharedSpace             `json:"spaces,omitempty"`
 	Pending []Pending                 `json:"pending,omitempty"`
 	Git     map[string]gitstate.State `json:"git,omitempty"`
-	// AdHoc are the spaces the host keeps, in order, see AdHocSpace, and Groups its groups, in order.
-	AdHoc  []AdHocSpace `json:"ad_hoc,omitempty"`
-	Groups []string     `json:"groups,omitempty"`
+	// AdHoc are the spaces the host keeps, in order, see KeptSpace, and Groups its groups, in order.
+	AdHoc  []KeptSpace `json:"ad_hoc,omitempty"`
+	Groups []string    `json:"groups,omitempty"`
 	// Gone are its ad hoc spaces renamed or removed lately, see SpaceGone.
 	Gone []SpaceGone `json:"gone,omitempty"`
 	// Layouts are the tabs of the layouts it keeps of copies, by the copy's key, see KeptTab.
@@ -86,9 +86,9 @@ type Host interface {
 	// SaveLayout saves l as the layout of the copy key names, if it is still at revision, and is its new
 	// revision; ErrLayoutConflict when it is not.
 	SaveLayout(key string, revision int64, l SharedLayout) (int64, error)
-	// NewSpace keeps a, an ad hoc space or a repository, on the host, last, see AdHocSpace, and is what it
+	// NewSpace keeps a, an ad hoc space or a repository, on the host, last, see KeptSpace, and is what it
 	// kept: a directory in a repository there is that repository's space.
-	NewSpace(a AdHocSpace) (AdHocSpace, error)
+	NewSpace(a KeptSpace) (KeptSpace, error)
 	// RemoveSpace removes the host's ad hoc space name, ending the provider's sessions in it there.
 	RemoveSpace(name string) error
 	// EditSpaces changes the spaces and groups the host keeps, see SpaceEdit.
@@ -394,11 +394,11 @@ func (h *LocalHost) SaveLayout(key string, revision int64, l SharedLayout) (int6
 // may be, and loads, so it shows at once. Both are checked here, on the host they are of: the directory an
 // ad hoc space starts in must be one, ~/ for this host's home, and a root is the top of the repository a
 // path is in, as git reports it.
-func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
+func (h *LocalHost) NewSpace(a KeptSpace) (KeptSpace, error) {
 	var err error
 	if a.Group != "" {
 		if err := CheckGroupName(a.Group); err != nil {
-			return AdHocSpace{}, err
+			return KeptSpace{}, err
 		}
 	}
 	// A directory to start in that is in a repository makes that repository's space, as one would mean
@@ -407,12 +407,12 @@ func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
 	if a.Root == "" && a.Dir != "" {
 		dir, err := AdHocDir(a.Dir)
 		if err != nil {
-			return AdHocSpace{}, err
+			return KeptSpace{}, err
 		}
 		if top, err := repoRoot(dir); err == nil {
 			if slices.Contains(Repos(), top) {
 				// A space already, which the caller opens.
-				return AdHocSpace{Name: SpaceName(top), Root: top, Group: a.Group}, nil
+				return KeptSpace{Name: SpaceName(top), Root: top, Group: a.Group}, nil
 			}
 			a.Root = top
 		} else {
@@ -422,17 +422,17 @@ func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
 	if a.Root != "" {
 		root, err := NewSpaceRoot(Repos(), a.Root)
 		if err != nil {
-			return AdHocSpace{}, err
+			return KeptSpace{}, err
 		}
 		a.Root, a.Name, a.Dir = root, cmp.Or(a.Name, filepath.Base(root)), ""
 	} else if a.Dir, err = AdHocDir(a.Dir); err != nil {
-		return AdHocSpace{}, err
+		return KeptSpace{}, err
 	}
 	if err := CheckSpaceName(a.Name, true); err != nil {
-		return AdHocSpace{}, err
+		return KeptSpace{}, err
 	}
 	if err := h.adHoc.add(a); err != nil {
-		return AdHocSpace{}, err
+		return KeptSpace{}, err
 	}
 	h.Load(true)
 	return a, nil
@@ -488,7 +488,7 @@ func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 	var sessions []string
 	err = h.adHoc.edit(func(k *spacesFile) error {
 		e = e.byName(k)
-		if i := slices.IndexFunc(k.Spaces, func(a AdHocSpace) bool { return a.Key() == e.Key }); i >= 0 && e.Op == EditRename {
+		if i := slices.IndexFunc(k.Spaces, func(a KeptSpace) bool { return a.Key() == e.Key }); i >= 0 && e.Op == EditRename {
 			old, sessions = k.Spaces[i].Name, keptSessions(cfg, k.Spaces[i])
 			for _, s := range sessions[1:] {
 				e.linked = append(e.linked, strings.TrimPrefix(s, old+"@"))
@@ -510,7 +510,7 @@ func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 
 // keptSessions are the kitty sessions of a's worktrees here, the main one's first: an ad hoc space's one,
 // named after it.
-func keptSessions(cfg config.Config, a AdHocSpace) []string {
+func keptSessions(cfg config.Config, a KeptSpace) []string {
 	if a.Root == "" {
 		return []string{a.Name}
 	}

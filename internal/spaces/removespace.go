@@ -33,7 +33,7 @@ type SpaceRemoval struct {
 	Ref  string
 	Name string
 	Host string
-	// AdHoc is an ad hoc space, its host's server's, see AdHocSpace.
+	// AdHoc is an ad hoc space, its host's server's, see KeptSpace.
 	AdHoc bool
 	// Root is a repository's, empty for a topic space, and Kept says its host's server keeps it rather
 	// than the config.
@@ -244,5 +244,5 @@ func planRemoteSpace(cfg config.Config, r *SpaceRemoval) error {
 
 // hasAdHoc says whether hd has the ad hoc space name, not a repository's.
 func hasAdHoc(hd HostData, name string) bool {
-	return slices.ContainsFunc(hd.AdHoc, func(a AdHocSpace) bool { return a.Name == name && a.Root == "" })
+	return slices.ContainsFunc(hd.AdHoc, func(a KeptSpace) bool { return a.Name == name && a.Root == "" })
 }

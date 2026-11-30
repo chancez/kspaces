@@ -25,7 +25,7 @@ func TestLoadRemotes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
 		defer close(release)
-		white := &fakeHost{data: HostData{AdHoc: []AdHocSpace{{Name: "scratch"}}}}
+		white := &fakeHost{data: HostData{AdHoc: []KeptSpace{{Name: "scratch"}}}}
 		UseRemotes(func(name string, _ config.HostSettings) Host {
 			if name == "dune" {
 				return &hangingHost{release: release}

@@ -45,7 +45,7 @@ func TestListHosts(t *testing.T) {
 		return remoteHost{data: data}
 	})
 	notes := t.TempDir()
-	if _, err := spaces.ThisHost().NewSpace(spaces.AdHocSpace{Name: "notes", Dir: notes}); err != nil {
+	if _, err := spaces.ThisHost().NewSpace(spaces.KeptSpace{Name: "notes", Dir: notes}); err != nil {
 		t.Fatal(err)
 	}
 	var got []string

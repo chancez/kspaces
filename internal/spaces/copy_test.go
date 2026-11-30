@@ -52,7 +52,7 @@ func TestFindCopy(t *testing.T) {
 	data := HostData{Config: &config.Config{}, Spaces: []sharedSpace{{Name: "gr", Root: "/home/me/gr", Worktrees: []Worktree{
 		{Path: "/home/me/gr", Branch: "main", Session: "gr"},
 		{Path: "/home/me/gr/.worktrees/dev", Branch: "dev", Session: "gr@dev"},
-	}}}, AdHoc: []AdHocSpace{{Name: "notes", Dir: "/home/me/notes"}}}
+	}}}, AdHoc: []KeptSpace{{Name: "notes", Dir: "/home/me/notes"}}}
 	UseRemotes(func(name string, h config.HostSettings) Host { return &fakeHost{data: data} })
 	t.Cleanup(func() { UseRemotes(nil) })
 	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}}}
@@ -106,7 +106,7 @@ func TestFindCopyAt(t *testing.T) {
 	data := HostData{Config: &config.Config{}, Spaces: []sharedSpace{{Name: "gr", Root: "/home/me/gr", Worktrees: []Worktree{
 		{Path: "/home/me/gr", Branch: "main", Session: "gr"},
 		{Path: "/home/me/gr/.worktrees/dev", Branch: "dev", Session: "gr@dev"},
-	}}}, AdHoc: []AdHocSpace{{Name: "notes", Dir: "/home/me/notes"}}}
+	}}}, AdHoc: []KeptSpace{{Name: "notes", Dir: "/home/me/notes"}}}
 	UseRemotes(func(name string, h config.HostSettings) Host { return &fakeHost{data: data} })
 	t.Cleanup(func() { UseRemotes(nil) })
 	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}}}

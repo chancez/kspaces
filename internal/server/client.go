@@ -196,9 +196,9 @@ func (c *Client) SaveLayout(key string, revision int64, l spaces.SharedLayout) (
 	return got.Revision, err
 }
 
-// NewSpace has the server's host make an ad hoc space, see spaces.AdHocSpace.
-func (c *Client) NewSpace(a spaces.AdHocSpace) (spaces.AdHocSpace, error) {
-	var made spaces.AdHocSpace
+// NewSpace has the server's host make an ad hoc space, see spaces.KeptSpace.
+func (c *Client) NewSpace(a spaces.KeptSpace) (spaces.KeptSpace, error) {
+	var made spaces.KeptSpace
 	err := c.call(methodNewSpace, spaceParams{Name: a.Name, Dir: a.Dir, Root: a.Root, Group: a.Group}, &made)
 	return made, err
 }

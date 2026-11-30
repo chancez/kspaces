@@ -15,51 +15,51 @@ import (
 // one with spaces is not removed; a space renamed keeps its place, a repository's linked worktrees going
 // with it; a space's directory in a repository makes it that repository's space, any other an ad hoc one.
 func TestSpaceEdits(t *testing.T) {
-	gr := AdHocSpace{Name: "gr", Root: "/src/gr", Group: "work"}
-	start := spacesFile{Spaces: []AdHocSpace{{Name: "notes"}, {Name: "scratch", Group: "home"}, gr}, Groups: []string{"home", "work"}}
-	with := func(spaces ...AdHocSpace) []AdHocSpace { return spaces }
+	gr := KeptSpace{Name: "gr", Root: "/src/gr", Group: "work"}
+	start := spacesFile{Spaces: []KeptSpace{{Name: "notes"}, {Name: "scratch", Group: "home"}, gr}, Groups: []string{"home", "work"}}
+	with := func(spaces ...KeptSpace) []KeptSpace { return spaces }
 	type step struct {
 		edit SpaceEdit
 		want spacesFile
 		err  string
 	}
 	for _, s := range []step{
-		{SpaceEdit{Op: EditPlace, Key: "scratch", Before: "notes"}, spacesFile{Spaces: with(AdHocSpace{Name: "scratch"}, AdHocSpace{Name: "notes"}, gr), Groups: start.Groups}, ""},
-		{SpaceEdit{Op: EditPlace, Key: "notes", Group: "new"}, spacesFile{Spaces: with(AdHocSpace{Name: "scratch", Group: "home"}, gr, AdHocSpace{Name: "notes", Group: "new"}), Groups: []string{"home", "work", "new"}}, ""},
-		{SpaceEdit{Op: EditPlace, Key: "/src/gr", Group: "home", Before: "scratch"}, spacesFile{Spaces: with(AdHocSpace{Name: "notes"}, AdHocSpace{Name: "gr", Root: "/src/gr", Group: "home"}, AdHocSpace{Name: "scratch", Group: "home"}), Groups: start.Groups}, ""},
+		{SpaceEdit{Op: EditPlace, Key: "scratch", Before: "notes"}, spacesFile{Spaces: with(KeptSpace{Name: "scratch"}, KeptSpace{Name: "notes"}, gr), Groups: start.Groups}, ""},
+		{SpaceEdit{Op: EditPlace, Key: "notes", Group: "new"}, spacesFile{Spaces: with(KeptSpace{Name: "scratch", Group: "home"}, gr, KeptSpace{Name: "notes", Group: "new"}), Groups: []string{"home", "work", "new"}}, ""},
+		{SpaceEdit{Op: EditPlace, Key: "/src/gr", Group: "home", Before: "scratch"}, spacesFile{Spaces: with(KeptSpace{Name: "notes"}, KeptSpace{Name: "gr", Root: "/src/gr", Group: "home"}, KeptSpace{Name: "scratch", Group: "home"}), Groups: start.Groups}, ""},
 		{SpaceEdit{Op: EditPlace, Key: "nope"}, start, "nope: no such space"},
 		{SpaceEdit{Op: EditNewGroup, Group: "play"}, spacesFile{Spaces: start.Spaces, Groups: []string{"home", "work", "play"}}, ""},
 		{SpaceEdit{Op: EditNewGroup, Group: "work"}, start, "there is a group work"},
 		{SpaceEdit{Op: EditNewGroup, Group: " "}, start, `" ": a group's name is one line, up to 64 characters`},
-		{SpaceEdit{Op: EditRenameGroup, Group: "home", Name: "house"}, spacesFile{Spaces: with(AdHocSpace{Name: "notes"}, AdHocSpace{Name: "scratch", Group: "house"}, gr), Groups: []string{"house", "work"}}, ""},
-		{SpaceEdit{Op: EditRenameGroup, Group: "work", Name: "job"}, spacesFile{Spaces: with(AdHocSpace{Name: "notes"}, AdHocSpace{Name: "scratch", Group: "home"}, AdHocSpace{Name: "gr", Root: "/src/gr", Group: "job"}), Groups: []string{"home", "job"}}, ""},
+		{SpaceEdit{Op: EditRenameGroup, Group: "home", Name: "house"}, spacesFile{Spaces: with(KeptSpace{Name: "notes"}, KeptSpace{Name: "scratch", Group: "house"}, gr), Groups: []string{"house", "work"}}, ""},
+		{SpaceEdit{Op: EditRenameGroup, Group: "work", Name: "job"}, spacesFile{Spaces: with(KeptSpace{Name: "notes"}, KeptSpace{Name: "scratch", Group: "home"}, KeptSpace{Name: "gr", Root: "/src/gr", Group: "job"}), Groups: []string{"home", "job"}}, ""},
 		{SpaceEdit{Op: EditRenameGroup, Group: "home", Name: "work"}, start, "there is a group work"},
 		{SpaceEdit{Op: EditRemoveGroup, Group: "home"}, start, "the group home holds spaces: move them out first"},
 		{SpaceEdit{Op: EditRemoveGroup, Group: "work"}, start, "the group work holds spaces: move them out first"},
-		{SpaceEdit{Op: EditRename, Key: "notes", Name: "journal"}, spacesFile{Spaces: with(AdHocSpace{Name: "journal"}, AdHocSpace{Name: "scratch", Group: "home"}, gr), Groups: start.Groups,
+		{SpaceEdit{Op: EditRename, Key: "notes", Name: "journal"}, spacesFile{Spaces: with(KeptSpace{Name: "journal"}, KeptSpace{Name: "scratch", Group: "home"}, gr), Groups: start.Groups,
 			Gone: []SpaceGone{{Name: "notes", To: "journal"}}}, ""},
 		{SpaceEdit{Op: EditRename, Key: "notes", Name: "scratch"}, start, "scratch: there is a space of that name"},
 		{SpaceEdit{Op: EditRename, Key: "notes", Name: "notes"}, start, ""},
-		{SpaceEdit{Op: EditRename, Key: "/src/gr", Name: "gg", linked: []string{"dev"}}, spacesFile{Spaces: with(AdHocSpace{Name: "notes"}, AdHocSpace{Name: "scratch", Group: "home"}, AdHocSpace{Name: "gg", Root: "/src/gr", Group: "work"}), Groups: start.Groups,
+		{SpaceEdit{Op: EditRename, Key: "/src/gr", Name: "gg", linked: []string{"dev"}}, spacesFile{Spaces: with(KeptSpace{Name: "notes"}, KeptSpace{Name: "scratch", Group: "home"}, KeptSpace{Name: "gg", Root: "/src/gr", Group: "work"}), Groups: start.Groups,
 			Gone: []SpaceGone{{Name: "gr", To: "gg", Linked: []string{"dev"}}}}, ""},
 		{SpaceEdit{Op: EditArrange, Keys: []string{"/src/gr", "scratch"}, Groups: map[string]string{"/src/gr": "play", "scratch": "play"}},
-			spacesFile{Spaces: with(AdHocSpace{Name: "gr", Root: "/src/gr", Group: "play"}, AdHocSpace{Name: "scratch", Group: "play"}, AdHocSpace{Name: "notes"}), Groups: []string{"home", "work", "play"}}, ""},
+			spacesFile{Spaces: with(KeptSpace{Name: "gr", Root: "/src/gr", Group: "play"}, KeptSpace{Name: "scratch", Group: "play"}, KeptSpace{Name: "notes"}), Groups: []string{"home", "work", "play"}}, ""},
 		{SpaceEdit{Op: EditArrange, Keys: []string{"/src/kitty"}}, start, "/src/kitty: no such space"},
-		{SpaceEdit{Op: EditForget, Key: "/src/gr"}, spacesFile{Spaces: with(AdHocSpace{Name: "notes"}, AdHocSpace{Name: "scratch", Group: "home"}), Groups: start.Groups}, ""},
+		{SpaceEdit{Op: EditForget, Key: "/src/gr"}, spacesFile{Spaces: with(KeptSpace{Name: "notes"}, KeptSpace{Name: "scratch", Group: "home"}), Groups: start.Groups}, ""},
 		{SpaceEdit{Op: EditForget, Key: "nope"}, start, "nope: no such space"},
-		{SpaceEdit{Op: EditSetDir, Key: "notes", Dir: "/srv/notes"}, spacesFile{Spaces: with(AdHocSpace{Name: "notes", Dir: "/srv/notes"}, AdHocSpace{Name: "scratch", Group: "home"}, gr), Groups: start.Groups}, ""},
-		{SpaceEdit{Op: EditSetDir, Key: "/src/gr", Dir: "/srv"}, spacesFile{Spaces: with(AdHocSpace{Name: "notes"}, AdHocSpace{Name: "scratch", Group: "home"}, AdHocSpace{Name: "gr", Dir: "/srv", Group: "work"}), Groups: start.Groups}, ""},
-		{SpaceEdit{Op: EditSetDir, Key: "notes", Dir: "/src/api/sub", root: "/src/api"}, spacesFile{Spaces: with(AdHocSpace{Name: "notes", Root: "/src/api"}, AdHocSpace{Name: "scratch", Group: "home"}, gr), Groups: start.Groups}, ""},
+		{SpaceEdit{Op: EditSetDir, Key: "notes", Dir: "/srv/notes"}, spacesFile{Spaces: with(KeptSpace{Name: "notes", Dir: "/srv/notes"}, KeptSpace{Name: "scratch", Group: "home"}, gr), Groups: start.Groups}, ""},
+		{SpaceEdit{Op: EditSetDir, Key: "/src/gr", Dir: "/srv"}, spacesFile{Spaces: with(KeptSpace{Name: "notes"}, KeptSpace{Name: "scratch", Group: "home"}, KeptSpace{Name: "gr", Dir: "/srv", Group: "work"}), Groups: start.Groups}, ""},
+		{SpaceEdit{Op: EditSetDir, Key: "notes", Dir: "/src/api/sub", root: "/src/api"}, spacesFile{Spaces: with(KeptSpace{Name: "notes", Root: "/src/api"}, KeptSpace{Name: "scratch", Group: "home"}, gr), Groups: start.Groups}, ""},
 		{SpaceEdit{Op: EditSetDir, Key: "notes", Dir: "/src/gr", root: "/src/gr"}, start, "/src/gr: there is a space of that name"},
 		{SpaceEdit{Op: EditSetDir, Key: "/src/gr", Dir: "/src/gr/sub", root: "/src/gr"}, start, ""},
-		{SpaceEdit{Op: EditHide, Key: "/src/gr", Hidden: true}, spacesFile{Spaces: with(AdHocSpace{Name: "notes"}, AdHocSpace{Name: "scratch", Group: "home"}, AdHocSpace{Name: "gr", Root: "/src/gr", Group: "work", Hidden: true}), Groups: start.Groups}, ""},
+		{SpaceEdit{Op: EditHide, Key: "/src/gr", Hidden: true}, spacesFile{Spaces: with(KeptSpace{Name: "notes"}, KeptSpace{Name: "scratch", Group: "home"}, KeptSpace{Name: "gr", Root: "/src/gr", Group: "work", Hidden: true}), Groups: start.Groups}, ""},
 		{SpaceEdit{Op: EditHide, Key: "nope", Hidden: true}, start, "nope: no such space"},
 		{SpaceEdit{Op: EditHide, Key: "/src/gr", Worktree: "dev", Hidden: true},
-			spacesFile{Spaces: with(AdHocSpace{Name: "notes"}, AdHocSpace{Name: "scratch", Group: "home"}, AdHocSpace{Name: "gr", Root: "/src/gr", Group: "work", HiddenWorktrees: []string{"dev"}}), Groups: start.Groups}, ""},
+			spacesFile{Spaces: with(KeptSpace{Name: "notes"}, KeptSpace{Name: "scratch", Group: "home"}, KeptSpace{Name: "gr", Root: "/src/gr", Group: "work", HiddenWorktrees: []string{"dev"}}), Groups: start.Groups}, ""},
 		{SpaceEdit{Op: EditHide, Key: "/src/gr", Worktree: "dev"}, start, ""},
 		{SpaceEdit{Op: EditOrderGroups, Names: []string{"work", "home"}}, spacesFile{Spaces: start.Spaces, Groups: []string{"work", "home"}}, ""},
 	} {
-		k := spacesFile{Spaces: append([]AdHocSpace(nil), start.Spaces...), Groups: append([]string(nil), start.Groups...)}
+		k := spacesFile{Spaces: append([]KeptSpace(nil), start.Spaces...), Groups: append([]string(nil), start.Groups...)}
 		s0 := k
 		err := s.edit.apply(&k)
 		got := ""
@@ -84,7 +84,7 @@ func TestSpacesFileBeforeGroups(t *testing.T) {
 	}
 	s := &adHocStore{path: path}
 	got := []any{s.list(), s.groups()}
-	if want := []any{[]AdHocSpace{{Name: "scratch", Dir: "/tmp/s"}, {Name: "notes"}}, []string(nil)}; !reflect.DeepEqual(got, want) {
+	if want := []any{[]KeptSpace{{Name: "scratch", Dir: "/tmp/s"}, {Name: "notes"}}, []string(nil)}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
@@ -127,14 +127,14 @@ func TestEditOnRenamesGroupState(t *testing.T) {
 func TestStoresShareTheirFiles(t *testing.T) {
 	dir := t.TempDir()
 	a, b := NewLocalHost("", dir), NewLocalHost("", dir)
-	if err := a.adHoc.add(AdHocSpace{Name: "scratch"}); err != nil {
+	if err := a.adHoc.add(KeptSpace{Name: "scratch"}); err != nil {
 		t.Fatal(err)
 	}
 	b.adHoc.list()
-	if err := a.adHoc.add(AdHocSpace{Name: "notes"}); err != nil {
+	if err := a.adHoc.add(KeptSpace{Name: "notes"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.adHoc.add(AdHocSpace{Name: "mail"}); err != nil {
+	if err := b.adHoc.add(KeptSpace{Name: "mail"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.layouts.save("scratch", 0, SharedLayout{Writer: "a"}); err != nil {
@@ -152,7 +152,7 @@ func TestStoresShareTheirFiles(t *testing.T) {
 		keys = append(keys, l.Key)
 	}
 	got := []any{a.adHoc.list(), keys}
-	want := []any{[]AdHocSpace{{Name: "scratch"}, {Name: "notes"}, {Name: "mail"}}, []string{"scratch", "notes", "mail"}}
+	want := []any{[]KeptSpace{{Name: "scratch"}, {Name: "notes"}, {Name: "mail"}}, []string{"scratch", "notes", "mail"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
@@ -170,15 +170,15 @@ func TestGoneRecords(t *testing.T) {
 	}
 	var got [][]string
 	for _, step := range []func() error{
-		func() error { return s.add(AdHocSpace{Name: "scratch"}) },
+		func() error { return s.add(KeptSpace{Name: "scratch"}) },
 		func() error { _, err := s.remove("scratch"); return err },
-		func() error { return s.add(AdHocSpace{Name: "notes"}) },
+		func() error { return s.add(KeptSpace{Name: "notes"}) },
 		func() error {
 			return s.edit(func(k *spacesFile) error {
 				return SpaceEdit{Op: EditRename, Key: "notes", Name: "journal"}.apply(k)
 			})
 		},
-		func() error { return s.add(AdHocSpace{Name: "scratch"}) },
+		func() error { return s.add(KeptSpace{Name: "scratch"}) },
 		func() error {
 			return s.edit(func(k *spacesFile) error {
 				return SpaceEdit{Op: EditRename, Key: "journal", Name: "notes"}.apply(k)
@@ -199,7 +199,7 @@ func TestGoneRecords(t *testing.T) {
 // A space hidden by its name, as `kspaces hide` names it, is the repository kept of that name, by its
 // root, or the ad hoc space of that name.
 func TestHideByName(t *testing.T) {
-	k := spacesFile{Spaces: []AdHocSpace{{Name: "kitty", Root: "/src/kitty"}, {Name: "notes"}}}
+	k := spacesFile{Spaces: []KeptSpace{{Name: "kitty", Root: "/src/kitty"}, {Name: "notes"}}}
 	var got []SpaceEdit
 	for _, key := range []string{"kitty", "notes", "/src/kitty", "nope"} {
 		got = append(got, SpaceEdit{Op: EditHide, Key: key, Hidden: true}.byName(&k))

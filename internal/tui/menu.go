@@ -297,7 +297,7 @@ func (m *sidebar) toggleHiddenFold(host string) {
 
 // hideable reports whether r is a row of a space its host keeps a place for, or can: a repository or an
 // ad hoc space its host keeps, rather than a session in no space. A linked worktree's
-// row, of a repository, hides the worktree, see spaces.AdHocSpace.HiddenWorktrees; a missing one's has no
+// row, of a repository, hides the worktree, see spaces.KeptSpace.HiddenWorktrees; a missing one's has no
 // directory to hide it by.
 func (m *sidebar) hideable(r spaces.Row) bool {
 	switch {
@@ -312,7 +312,7 @@ func (m *sidebar) hideable(r spaces.Row) bool {
 	if r.Host != "" {
 		kept = m.remotes[r.Host].AdHoc
 	}
-	return slices.ContainsFunc(kept, func(a spaces.AdHocSpace) bool { return a.Root == "" && a.Name == r.Space.Name })
+	return slices.ContainsFunc(kept, func(a spaces.KeptSpace) bool { return a.Root == "" && a.Name == r.Space.Name })
 }
 
 // hideSpace hides what r is, on its host, or shows it again, see spaces.EditHide: its space, from the

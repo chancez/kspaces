@@ -33,7 +33,7 @@ func renameEnv(t *testing.T, out map[string]string) (dir string, calls func() []
 	dir, calls = fakeProvider(t, out, nil)
 	UseHost(nil)
 	t.Cleanup(func() { UseHost(nil) })
-	if _, err := ThisHost().NewSpace(AdHocSpace{Name: "scratch", Group: "home"}); err != nil {
+	if _, err := ThisHost().NewSpace(KeptSpace{Name: "scratch", Group: "home"}); err != nil {
 		t.Fatal(err)
 	}
 	return dir, calls, sessions
@@ -78,7 +78,7 @@ func TestRenameSpace(t *testing.T) {
 	got := []any{hd.AdHoc, h.layouts.changed([]CopyLayout{{Key: "scratch"}, {Key: "notes"}}), string(renamed), os.IsNotExist(gone),
 		LoadKept(sessions), verbs, sent(t, dir, "move"), sent(t, dir, "remove-space")}
 	want := []any{
-		[]AdHocSpace{{Name: "notes", Group: "home"}},
+		[]KeptSpace{{Name: "notes", Group: "home"}},
 		[]CopyLayout{{Key: "notes", Revision: 1, Layout: &SharedLayout{Writer: "me"}}},
 		strings.Replace(file, "kspaces_space=scratch ", "kspaces_space=notes ", 1), true,
 		map[string]Kept{"notes": {Mode: KeepSuspended, Handles: []string{"@a"}}},
@@ -94,7 +94,7 @@ func TestRenameSpace(t *testing.T) {
 // name taken or none.
 func TestRenameSpaceRefused(t *testing.T) {
 	dir, _, _ := renameEnv(t, map[string]string{"capabilities": `{"capabilities": []}`})
-	if _, err := ThisHost().NewSpace(AdHocSpace{Name: "notes"}); err != nil {
+	if _, err := ThisHost().NewSpace(KeptSpace{Name: "notes"}); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := config.Load()
@@ -227,7 +227,7 @@ func TestRenameRepositorySpace(t *testing.T) {
 	r.Commit("first")
 	r.Worktree("dev", ".worktrees/dev")
 	h := ThisHost().(*LocalHost)
-	made, err := h.NewSpace(AdHocSpace{Dir: r.Dir})
+	made, err := h.NewSpace(KeptSpace{Dir: r.Dir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestRenameRepositorySpace(t *testing.T) {
 	}
 	got := []any{hd.AdHoc, named, files, h.layouts.changed([]CopyLayout{{Key: old + "@dev"}, {Key: "proj@dev"}}), hd.Gone}
 	want := []any{
-		[]AdHocSpace{{Name: "scratch", Group: "home"}, {Name: "proj", Root: made.Root}},
+		[]KeptSpace{{Name: "scratch", Group: "home"}, {Name: "proj", Root: made.Root}},
 		[]string{"proj", "proj@dev"},
 		map[string]string{"proj.kitty-session": "launch --var=kspaces_space=proj sh\n", "proj@dev.kitty-session": "launch --var=kspaces_space=proj sh\n"},
 		[]CopyLayout{{Key: "proj@dev", Revision: 1, Layout: &SharedLayout{Writer: "me"}}},
@@ -298,8 +298,8 @@ func TestSetDirFindsRepository(t *testing.T) {
 	}
 	root, _ := repoRoot(r.Dir)
 	want := []any{
-		[]AdHocSpace{{Name: "scratch", Root: root, Group: "home"}},
-		[]AdHocSpace{{Name: "scratch", Dir: plain, Group: "home"}},
+		[]KeptSpace{{Name: "scratch", Root: root, Group: "home"}},
+		[]KeptSpace{{Name: "scratch", Dir: plain, Group: "home"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)

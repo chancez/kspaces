@@ -480,7 +480,7 @@ func TestDragOrLeave(t *testing.T) {
 func TestMoveAdHocSpace(t *testing.T) {
 	e := newSidebarEnv(t)
 	keepFixture(t, orderConfig)
-	if _, err := spaces.ThisHost().NewSpace(spaces.AdHocSpace{Name: "scratch"}); err != nil {
+	if _, err := spaces.ThisHost().NewSpace(spaces.KeptSpace{Name: "scratch"}); err != nil {
 		t.Fatal(err)
 	}
 	snap := orderFixture()
@@ -501,7 +501,7 @@ func TestDragAdHocSpace(t *testing.T) {
 	e := newSidebarEnv(t)
 	keepFixture(t, orderConfig)
 	for _, name := range []string{"scratch", "notes"} {
-		if _, err := spaces.ThisHost().NewSpace(spaces.AdHocSpace{Name: name}); err != nil {
+		if _, err := spaces.ThisHost().NewSpace(spaces.KeptSpace{Name: name}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -548,12 +548,12 @@ var listedSpace = regexp.MustCompile(`\{ path = "([^"]+)", group = "([^"]+)" \}|
 // group, in the state directory the sidebar's test env gave it.
 func keepListed(t *testing.T, text string) {
 	t.Helper()
-	var kept []spaces.AdHocSpace
+	var kept []spaces.KeptSpace
 	for _, m := range listedSpace.FindAllStringSubmatch(text, -1) {
 		if m[1] != "" {
-			kept = append(kept, spaces.AdHocSpace{Root: m[1], Group: m[2]})
+			kept = append(kept, spaces.KeptSpace{Root: m[1], Group: m[2]})
 		} else {
-			kept = append(kept, spaces.AdHocSpace{Root: m[3]})
+			kept = append(kept, spaces.KeptSpace{Root: m[3]})
 		}
 	}
 	if len(kept) == 0 {

@@ -31,7 +31,7 @@ func TestRemoveRepositorySpace(t *testing.T) {
 	}
 	UseHost(nil)
 	defer UseHost(nil)
-	if _, err := ThisHost().NewSpace(AdHocSpace{Root: r.Dir}); err != nil {
+	if _, err := ThisHost().NewSpace(KeptSpace{Root: r.Dir}); err != nil {
 		t.Fatal(err)
 	}
 	sessions := t.TempDir()
@@ -122,7 +122,7 @@ func TestRemoveKeptSpace(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte("# mine\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ThisHost().NewSpace(AdHocSpace{Root: r.Dir, Group: "work"}); err != nil {
+	if _, err := ThisHost().NewSpace(KeptSpace{Root: r.Dir, Group: "work"}); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
@@ -145,7 +145,7 @@ func TestRemoveKeptSpace(t *testing.T) {
 	hd, _ := ThisHost().Load(false)
 	data, _ := os.ReadFile(cfgPath)
 	got := []any{hd.AdHoc, string(data)}
-	if want := []any{[]AdHocSpace{}, "# mine\n"}; !reflect.DeepEqual(got, want) {
+	if want := []any{[]KeptSpace{}, "# mine\n"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
@@ -168,7 +168,7 @@ func TestRemoveRemoteSpaceRefused(t *testing.T) {
 	_, calls := fakeProvider(t, map[string]string{"capabilities": `{"capabilities": ["list", "kill"]}`, "list": `{"sessions": []}`}, nil)
 	name := filepath.Base(r.Dir)
 	h := NewLocalHost("", filepath.Join(state, "kspaces"))
-	if err := h.adHoc.add(AdHocSpace{Root: r.Dir}); err != nil {
+	if err := h.adHoc.add(KeptSpace{Root: r.Dir}); err != nil {
 		t.Fatal(err)
 	}
 	err := h.RemoveSpace(name)
@@ -193,7 +193,7 @@ func TestRemoveKeptRemoteSpace(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	white := &editingHost{fakeHost: fakeHost{data: HostData{Config: &config.Config{},
 		Spaces: []sharedSpace{{Name: "gr", Root: "/home/me/gr"}},
-		AdHoc:  []AdHocSpace{{Root: "/home/me/gr"}}}}}
+		AdHoc:  []KeptSpace{{Root: "/home/me/gr"}}}}}
 	UseRemotes(func(string, config.HostSettings) Host { return white })
 	defer UseRemotes(nil)
 	sessions := t.TempDir()

@@ -9,15 +9,15 @@ import (
 
 // SpaceEdit is a change to the spaces and groups a host keeps, see Host.EditSpaces, as Op says:
 //
-//   - EditPlace puts the space Key, see AdHocSpace.Key, in Group, before the space Before, or last when
+//   - EditPlace puts the space Key, see KeptSpace.Key, in Group, before the space Before, or last when
 //     Before is empty or not kept.
 //   - EditNewGroup makes the group Group, last, with no spaces yet.
 //   - EditRenameGroup renames Group to Name, its spaces with it.
 //   - EditRemoveGroup forgets Group, which must hold no space.
 //   - EditRename renames the space Key to Name, a repository's linked worktrees' sessions with it.
 //   - EditForget forgets the space Key, its sessions and its repository, if any, left as they are.
-//   - EditHide hides the space Key, see AdHocSpace.Hidden, or with Hidden false shows it again; with
-//     Worktree, its linked worktree of that directory name alone, see AdHocSpace.HiddenWorktrees.
+//   - EditHide hides the space Key, see KeptSpace.Hidden, or with Hidden false shows it again; with
+//     Worktree, its linked worktree of that directory name alone, see KeptSpace.HiddenWorktrees.
 //   - EditSetDir has the space Key start in Dir, which the host checks, ~/ for its home: a directory in a
 //     repository makes it that repository's space, any other an ad hoc space starting there.
 //   - EditOrderGroups puts the groups in the order Names, those it does not name after.
@@ -58,10 +58,10 @@ const (
 // byName is e with its Key a space's name made the space's key, as a command or a form names it: a
 // repository's root. A key k keeps, or one no space is named, is left as it is.
 func (e SpaceEdit) byName(k *spacesFile) SpaceEdit {
-	if slices.ContainsFunc(k.Spaces, func(a AdHocSpace) bool { return a.Key() == e.Key }) {
+	if slices.ContainsFunc(k.Spaces, func(a KeptSpace) bool { return a.Key() == e.Key }) {
 		return e
 	}
-	if i := slices.IndexFunc(k.Spaces, func(a AdHocSpace) bool { return a.Name == e.Key }); i >= 0 {
+	if i := slices.IndexFunc(k.Spaces, func(a KeptSpace) bool { return a.Name == e.Key }); i >= 0 {
 		e.Key = k.Spaces[i].Root
 	}
 	return e
@@ -73,7 +73,7 @@ var ErrNoSuchSpace = errors.New("no such space")
 // apply does e to k.
 func (e SpaceEdit) apply(k *spacesFile) error {
 	find := func(key string) int {
-		return slices.IndexFunc(k.Spaces, func(a AdHocSpace) bool { return a.Key() == key })
+		return slices.IndexFunc(k.Spaces, func(a KeptSpace) bool { return a.Key() == key })
 	}
 	addGroup := func(g string) {
 		if g != "" && !slices.Contains(k.Groups, g) {
@@ -121,7 +121,7 @@ func (e SpaceEdit) apply(k *spacesFile) error {
 			addGroup(e.Name)
 		}
 	case EditRemoveGroup:
-		if slices.ContainsFunc(k.Spaces, func(a AdHocSpace) bool { return a.Group == e.Group }) {
+		if slices.ContainsFunc(k.Spaces, func(a KeptSpace) bool { return a.Group == e.Group }) {
 			return fmt.Errorf("the group %s holds spaces: move them out first", e.Group)
 		}
 		k.Groups = slices.DeleteFunc(k.Groups, func(g string) bool { return g == e.Group })
@@ -134,7 +134,7 @@ func (e SpaceEdit) apply(k *spacesFile) error {
 		if e.Name == old {
 			return nil
 		}
-		if slices.ContainsFunc(k.Spaces, func(a AdHocSpace) bool { return a.Name == e.Name }) {
+		if slices.ContainsFunc(k.Spaces, func(a KeptSpace) bool { return a.Name == e.Name }) {
 			return fmt.Errorf("%s: %w", e.Name, ErrSpaceExists)
 		}
 		k.Spaces[i].Name = e.Name
@@ -188,7 +188,7 @@ func (e SpaceEdit) apply(k *spacesFile) error {
 		}
 		k.Spaces = slices.Delete(k.Spaces, i, i+1)
 	case EditArrange:
-		var out []AdHocSpace
+		var out []KeptSpace
 		for _, key := range e.Keys {
 			i := find(key)
 			if i < 0 {

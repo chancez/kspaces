@@ -37,7 +37,7 @@ type Space struct {
 	Worktrees []Worktree
 	// The group the sidebar lists it under, as kspaces.toml's [space.NAME] says; empty for none.
 	Group string
-	// Hidden is listed apart from its group, see AdHocSpace.Hidden, and HiddenWorktrees are its linked
+	// Hidden is listed apart from its group, see KeptSpace.Hidden, and HiddenWorktrees are its linked
 	// worktrees folded away, by directory name.
 	Hidden          bool
 	HiddenWorktrees []string
@@ -55,7 +55,7 @@ type Space struct {
 }
 
 // Key names s among the spaces: its root, or for an ad hoc space, which has none, its name, as
-// AdHocSpace.Key does.
+// KeptSpace.Key does.
 func (s Space) Key() string { return cmp.Or(s.Root, s.Name) }
 
 // HasLinked reports whether the space has rows under its own: linked worktrees, or missing ones.
