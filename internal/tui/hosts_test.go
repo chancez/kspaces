@@ -175,6 +175,28 @@ func TestByHostKeepsTheCursorsHost(t *testing.T) {
 	}
 }
 
+// The space's row of another host's copy opens the forms its host does the work of: p its clean up form.
+func TestByHostCopySpaceForms(t *testing.T) {
+	e := newSidebarEnv(t)
+	calls := fakeKittenCalls(t)
+	e.m.Update(remoteFixture())
+	e.m.Update(tea.FocusMsg{})
+	e.m.cursor = e.hostRow("white", "white:homelab")
+	for key, form := range map[string][]string{
+		"p": {"cleanup", "--host", "white", "/home/me/homelab"},
+	} {
+		cmd := e.press(key)
+		if cmd == nil {
+			t.Fatalf("%s on white's homelab ran nothing", key)
+		}
+		cmd()
+		got := calls()
+		if last := got[len(got)-1]; !slices.Equal(last[len(last)-len(form):], form) {
+			t.Errorf("%s launched %q, want it to end in %q", key, last, form)
+		}
+	}
+}
+
 // Nothing done in a directory here is done to another host's copy; enter opens it in a kitty session of
 // its own, a tab of kitten ssh to the host, in its directory there, n, N, I and x open the copy's forms,
 // which its host's server does them for, and o on the host's row opens a shell there.

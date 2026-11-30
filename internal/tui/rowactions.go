@@ -272,11 +272,16 @@ var (
 		key:     "p",
 		desc:    "clean up worktrees",
 		section: sectionSpace,
+		// Another host's copy's too, which that host works out and removes, see spaces.CleanupsOnHost.
+		remote: true,
 		// On the space's own row: it offers removing any of the space's linked worktrees.
 		applies: func(_ spaces.Snapshot, r spaces.Row) bool {
 			return r.Main && !r.Other && r.Space.Err == nil && len(r.Space.Worktrees) > 1
 		},
 		ask: func(snap spaces.Snapshot, r spaces.Row) error {
+			if r.Remote() {
+				return spaces.AskCleanupCopy(*snap.Config, snap.Kitty, r.Worktree.Host, r.Space.Root)
+			}
 			return spaces.AskCleanup(*snap.Config, snap.Kitty, r.Space.Root)
 		},
 	}

@@ -228,6 +228,12 @@ func AskCleanup(cfg config.Config, st kitty.State, root string) error {
 	return launchForm(cfg, st, listPanel, "cleanup", root)
 }
 
+// AskCleanupCopy opens the clean up form of host's copy of the space at root, or of that name, there, in a
+// popup as AskCleanup's.
+func AskCleanupCopy(cfg config.Config, st kitty.State, host, root string) error {
+	return launchForm(cfg, st, listPanel, "cleanup", "--host", host, root)
+}
+
 // AskRemoveSessions opens the form that offers removing the worktrees of sessions, as the clean up form
 // does, in a popup as AskCleanup's.
 func AskRemoveSessions(cfg config.Config, st kitty.State, sessions []string) error {

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -268,7 +269,8 @@ func TestCleanupFormDeleteBranchesFirst(t *testing.T) {
 }
 
 // The form starts with deleting branches ticked when every space with a branch that can go says
-// worktrees.delete_branch, its own file in place of the global config.
+// worktrees.delete_branch, its own file in place of the global config, another host's space told from
+// this machine's by its host.
 func TestDeleteBranchesFirst(t *testing.T) {
 	on, off := config.Config{Worktrees: config.Worktrees{DeleteBranch: true}}, config.Config{}
 	gr, kitty := spaces.Space{Name: "gr"}, spaces.Space{Name: "kitty"}
@@ -278,6 +280,9 @@ func TestDeleteBranchesFirst(t *testing.T) {
 		return spaces.Cleanup{Space: space, Branch: spaces.Branch{Name: "dev"}}
 	}
 	kept := spaces.Cleanup{Space: "gr", Branch: spaces.Branch{Name: "main", Kept: "it is the default branch"}}
+	// white's gr, its own config on, beside this machine's, off.
+	whiteGr := spaces.Space{Name: "gr", Config: &on, Worktrees: []spaces.Worktree{{Session: "white:gr", Host: "white"}}}
+	whiteBranch := spaces.Cleanup{Space: "gr", Worktree: spaces.Worktree{Host: "white"}, Branch: spaces.Branch{Name: "dev"}}
 	for _, c := range []struct {
 		name   string
 		cfg    config.Config
@@ -293,6 +298,8 @@ func TestDeleteBranchesFirst(t *testing.T) {
 		{"the other space has no branch to delete", off, []spaces.Space{gr, kittyOn}, []spaces.Cleanup{branch("kitty"), kept}, true},
 		{"no branch to delete", on, []spaces.Space{gr}, []spaces.Cleanup{kept}, false},
 		{"in no space", on, []spaces.Space{gr}, []spaces.Cleanup{branch("")}, false},
+		{"another host's space by its host", off, []spaces.Space{grOff, whiteGr}, []spaces.Cleanup{whiteBranch}, true},
+		{"this machine's space by its host", off, []spaces.Space{whiteGr, grOff}, []spaces.Cleanup{branch("gr")}, false},
 	} {
 		if got := deleteBranchesFirst(c.cfg, c.spaces, c.items); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
@@ -569,5 +576,128 @@ func TestCleanupFormFate(t *testing.T) {
 	all := calls()
 	if c := all[len(all)-1]; slices.Contains(c, "--sessions") {
 		t.Errorf("background ran %q, want no --sessions", c)
+	}
+}
+
+// cleaningHost is a host whose loads are data, and whose cleanups of the sessions asked are dns's, done
+// with, and the main worktree's, refused, failing with err when not nil.
+type cleaningHost struct {
+	loadedHost
+	err error
+}
+
+func (h cleaningHost) Cleanups(root string, sessions []string) ([]spaces.Cleanup, error) {
+	if h.err != nil {
+		return nil, h.err
+	}
+	var out []spaces.Cleanup
+	for _, s := range sessions {
+		switch s {
+		case "homelab@dns":
+			out = append(out, spaces.Cleanup{Space: "homelab", Worktree: spaces.Worktree{Path: "/home/me/homelab/.worktrees/dns", Branch: "dns", Session: s},
+				Reasons: []string{"upstream gone"}, Branch: spaces.Branch{Name: "dns", Merge: git.Merge{Into: "main"}}})
+		default:
+			out = append(out, spaces.Cleanup{Space: "homelab", Worktree: spaces.Worktree{Path: "/home/me/homelab", Session: s}, Refused: errors.New("the main worktree")})
+		}
+	}
+	return out, nil
+}
+
+// Sessions given span this machine's and other hosts', each host asked for its own, in the order given,
+// named as this machine names their copies; a host that cannot say refuses its copies, saying why.
+func TestCleanupSessionsOnHosts(t *testing.T) {
+	data := spaces.HostData{Config: &config.Config{}, Spaces: nil}
+	if err := json.Unmarshal([]byte(`{"config": {}, "spaces": [{"name": "homelab", "root": "/home/me/homelab", "worktrees": [
+		{"Path": "/home/me/homelab", "Branch": "main", "Session": "homelab"}]}]}`), &data); err != nil {
+		t.Fatal(err)
+	}
+	spaces.UseRemotes(func(name string, _ config.HostSettings) spaces.Host {
+		if name == "nas" {
+			return cleaningHost{loadedHost{data: data}, errors.New("no git")}
+		}
+		return cleaningHost{loadedHost: loadedHost{data: data}}
+	})
+	t.Cleanup(func() { spaces.UseRemotes(nil) })
+	hosts := copyHosts{cfg: config.Config{Hosts: map[string]config.HostSettings{"white": {}, "nas": {}}}, open: map[string]spaces.Host{}}
+	defer hosts.hangUp()
+	items, of := hosts.sessionCleanups(spaces.Snapshot{}, []string{"white:homelab@dns", "kitty", "nas:homelab@dns", "white:homelab"}, nil)
+	var names []string
+	for _, s := range of {
+		names = append(names, s.Name+" "+s.Worktrees[0].Session)
+	}
+	type result struct {
+		Items  []spaces.Cleanup
+		Spaces []string
+	}
+	got := result{items, names}
+	want := result{
+		Items: []spaces.Cleanup{
+			{Space: "homelab", Worktree: spaces.Worktree{Path: "/home/me/homelab/.worktrees/dns", Branch: "dns", Session: "white:homelab@dns", Host: "white"},
+				Reasons: []string{"upstream gone"}, Branch: spaces.Branch{Name: "dns", Merge: git.Merge{Into: "main"}}},
+			{Worktree: spaces.Worktree{Session: "kitty"}, Refused: errors.New("in no space, not a worktree")},
+			{Worktree: spaces.Worktree{Session: "nas:homelab@dns", Host: "nas"}, Refused: fmt.Errorf("asking nas: %w", errors.New("no git"))},
+			{Space: "homelab", Worktree: spaces.Worktree{Path: "/home/me/homelab", Session: "white:homelab", Host: "white"}, Refused: errors.New("the main worktree")},
+		},
+		Spaces: []string{"homelab white:homelab"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// Another host's worktrees ticked are removed by their host, after their kitty sessions here, the form
+// waiting; this machine's go to the background process as ever, and none is started for copies alone.
+func TestCleanupFormCopies(t *testing.T) {
+	launched := fakeKitten(t)
+	local := spaces.Worktree{Path: "/src/gr/.worktrees/dev", Branch: "dev", Session: "gr@dev"}
+	dns := spaces.Worktree{Path: "/home/me/gr/.worktrees/dns", Branch: "dns", Session: "white:gr@dns", Host: "white"}
+	form := func(items ...spaces.Cleanup) (*cleanupForm, *[]string) {
+		removed := new([]string)
+		f := newCleanupForm(nil, items, false)
+		f.removeCopy = func(wt spaces.Worktree, opts spaces.RemoveOptions) error {
+			*removed = append(*removed, fmt.Sprintf("%s %s %+v", wt.Host, wt.Path, opts))
+			if wt.Branch == "taken" {
+				return errors.New("git refused")
+			}
+			return nil
+		}
+		f.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
+		return f, removed
+	}
+	f, removed := form(spaces.Cleanup{Space: "gr", Worktree: local}, spaces.Cleanup{Space: "gr", Worktree: dns, Changes: 1})
+	f.tickAll()
+	_, cmd := f.Update(keyMsg("y"))
+	both := cmd()
+	bothLaunched := launched()
+	launched = fakeKitten(t)
+	taken := dns
+	taken.Branch = "taken"
+	f, alone := form(spaces.Cleanup{Space: "gr", Worktree: dns}, spaces.Cleanup{Space: "gr", Worktree: taken})
+	_, cmd = f.Update(keyMsg("y"))
+	failed := cmd()
+	type result struct {
+		Both     tea.Msg
+		Removed  []string
+		Launched []string
+		Failed   string
+		Alone    []string
+		Started  []string
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := result{both, *removed, bothLaunched, failed.(cleanedMsg).err.Error(), *alone, launched()}
+	want := result{
+		Both:     cleanedMsg{},
+		Removed:  []string{"white /home/me/gr/.worktrees/dns {Force:true DeleteBranch:false ForceBranch:false}"},
+		Launched: []string{"@", "launch", "--type=background", "--allow-remote-control", exe, "remove", "--yes", "--", "/src/gr/.worktrees/dev"},
+		Failed:   "white:gr@dns: git refused",
+		Alone: []string{"white /home/me/gr/.worktrees/dns {Force:false DeleteBranch:false ForceBranch:false}",
+			"white /home/me/gr/.worktrees/dns {Force:false DeleteBranch:false ForceBranch:false}"},
+		Started: nil,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%+v\nwant\n%+v", got, want)
 	}
 }

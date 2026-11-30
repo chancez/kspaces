@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -47,6 +48,9 @@ type cleanupForm struct {
 	buttons controls[*cleanupForm]
 	// paint is a press on a row's box until its release, as in the sidebar's select mode, nil for none.
 	paint *paint
+	// removeCopy removes wt, another host's worktree, as opts says: its kitty session here, then the
+	// worktree, by its host; nil when no item is a copy.
+	removeCopy func(wt spaces.Worktree, opts spaces.RemoveOptions) error
 }
 
 // cleanupZone is row i of the form's list, and cleanupBranchesZone the box that deletes their branches.
@@ -77,7 +81,14 @@ func deleteBranchesFirst(cfg config.Config, of []spaces.Space, items []spaces.Cl
 		if !c.Branch.Offered() {
 			continue
 		}
-		i := slices.IndexFunc(of, func(s spaces.Space) bool { return s.Name == c.Space })
+		// By host too: another host's space can have the name of one of this machine's.
+		i := slices.IndexFunc(of, func(s spaces.Space) bool {
+			host := ""
+			if len(s.Worktrees) > 0 {
+				host = s.Worktrees[0].Host
+			}
+			return s.Name == c.Space && host == c.Worktree.Host
+		})
 		if i < 0 || !of[i].ConfigOf(cfg).Worktrees.DeleteBranch {
 			return false
 		}
@@ -160,21 +171,41 @@ func (f *cleanupForm) chosen() []spaces.Cleanup {
 // remove hands the ticked worktrees to one background process, which removes them one after another, and
 // ends the missing ones' sessions, and leaves, as the remove worktree form does. git is forced for those
 // with changes, which the form said are lost, and for the branches with commits not merged, which it said
-// are lost or merged by their PR.
+// are lost or merged by their PR. Another host's are removed by their host first, the form waiting, as
+// its server does them.
 func (f *cleanupForm) remove() tea.Cmd {
 	f.busy, f.err = true, nil
 	var paths, sessions []string
+	var copies []spaces.Worktree
 	opts := map[string]spaces.RemoveOptions{}
 	for _, c := range f.chosen() {
 		if c.Missing {
 			sessions = append(sessions, c.Worktree.Session)
 			continue
 		}
-		paths = append(paths, c.Worktree.Path)
 		branch := f.deleteBranches && c.Branch.Offered()
-		opts[c.Worktree.Path] = spaces.RemoveOptions{Force: c.Changes > 0, DeleteBranch: branch, ForceBranch: branch && c.Branch.Unmerged > 0}
+		o := spaces.RemoveOptions{Force: c.Changes > 0, DeleteBranch: branch, ForceBranch: branch && c.Branch.Unmerged > 0}
+		if c.Worktree.Host != "" {
+			copies = append(copies, c.Worktree)
+			opts[spaces.GitKey(c.Worktree)] = o
+			continue
+		}
+		paths = append(paths, c.Worktree.Path)
+		opts[c.Worktree.Path] = o
 	}
-	return func() tea.Msg { return cleanedMsg{spaces.RemoveAllInBackground(paths, opts, sessions)} }
+	removeCopy := f.removeCopy
+	return func() tea.Msg {
+		var errs []error
+		for _, wt := range copies {
+			if err := removeCopy(wt, opts[spaces.GitKey(wt)]); err != nil {
+				errs = append(errs, fmt.Errorf("%s: %w", wt.Session, err))
+			}
+		}
+		if len(paths) > 0 || len(sessions) > 0 || len(copies) == 0 {
+			errs = append(errs, spaces.RemoveAllInBackground(paths, opts, sessions))
+		}
+		return cleanedMsg{errors.Join(errs...)}
+	}
 }
 
 func (f *cleanupForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -341,8 +372,15 @@ func (f *cleanupForm) render() string {
 
 // RunCleanup runs the clean up form, meant for a kitty popup: for the space at root, or named root, or,
 // when sessions are given, for those. A worktree's PR is what the sidebar last saw, or else asked of gh
-// now. The missing worktrees and their windows are as the sidebar sees them.
-func RunCleanup(ctx context.Context, cfg config.Config, root string, sessions []string) error {
+// now. The missing worktrees and their windows are as the sidebar sees them. With host, the space is that
+// host's, which works out what to offer and removes them, as it does for another host's copies among
+// sessions.
+func RunCleanup(ctx context.Context, cfg config.Config, host, root string, sessions []string) error {
+	hosts := copyHosts{cfg: cfg, open: map[string]spaces.Host{}}
+	defer hosts.hangUp()
+	if host != "" {
+		return runCopyCleanup(ctx, cfg, &hosts, host, root)
+	}
 	snap := spaces.LoadShared().View(kitty.SelfWindowID())
 	if snap.Err != nil {
 		return snap.Err
@@ -357,8 +395,8 @@ func RunCleanup(ctx context.Context, cfg config.Config, root string, sessions []
 	}
 	var f *cleanupForm
 	if len(sessions) > 0 {
-		items := spaces.SessionCleanups(snap, sessions, pr)
-		f = newCleanupForm(nil, items, deleteBranchesFirst(cfg, snap.Spaces, items))
+		items, of := hosts.sessionCleanups(snap, sessions, pr)
+		f = newCleanupForm(nil, items, deleteBranchesFirst(cfg, append(snap.Spaces, of...), items))
 	} else {
 		space, err := spaces.Find(cfg, root)
 		if err != nil {
@@ -374,6 +412,138 @@ func RunCleanup(ctx context.Context, cfg config.Config, root string, sessions []
 			return err
 		}
 		f = newCleanupForm(&space, items, deleteBranchesFirst(cfg, []spaces.Space{space}, items))
+	}
+	return hosts.run(ctx, f)
+}
+
+// runCopyCleanup runs the clean up form for host's copy of the space query names, its root or name there.
+func runCopyCleanup(ctx context.Context, cfg config.Config, hosts *copyHosts, host, query string) error {
+	h, err := hosts.of(host)
+	if err != nil {
+		return err
+	}
+	space, err := copySpace(h, host, query)
+	if err != nil {
+		return err
+	}
+	items, err := h.Cleanups(space.Root, nil)
+	if err != nil {
+		return fmt.Errorf("asking %s: %w", host, err)
+	}
+	items = copyCleanups(host, items)
+	return hosts.run(ctx, newCleanupForm(&space, items, deleteBranchesFirst(cfg, []spaces.Space{space}, items)))
+}
+
+// copyCleanups are items, host's cleanups, as this machine names its copies.
+func copyCleanups(host string, items []spaces.Cleanup) []spaces.Cleanup {
+	for i := range items {
+		wt := &items[i].Worktree
+		wt.Host, wt.Session = host, spaces.CopyName(host, wt.Session)
+	}
+	return items
+}
+
+// copyHosts are the servers of the other hosts a clean up form asks, each dialed once, by name.
+type copyHosts struct {
+	cfg  config.Config
+	open map[string]spaces.Host
+	// hangUps hang up on them.
+	hangUps []func()
+}
+
+// of is the server of host, dialed now the first time.
+func (c *copyHosts) of(host string) (spaces.Host, error) {
+	if h, ok := c.open[host]; ok {
+		return h, nil
+	}
+	h, hangUp, err := spaces.HostOf(c.cfg, host)
+	if err != nil {
+		return nil, err
+	}
+	c.open[host], c.hangUps = h, append(c.hangUps, hangUp)
+	return h, nil
+}
+
+func (c *copyHosts) hangUp() {
+	for _, f := range c.hangUps {
+		f()
+	}
+}
+
+// sessionCleanups are the cleanups of sessions, in their order, as SessionCleanups has them, another
+// host's copies as their host does, and the spaces of those hosts. A host that cannot say refuses its
+// copies, saying why.
+func (c *copyHosts) sessionCleanups(snap spaces.Snapshot, sessions []string, pr func(spaces.Worktree) *gh.PR) ([]spaces.Cleanup, []spaces.Space) {
+	var local []string
+	byHost := map[string][]string{}
+	var hostOrder []string
+	for _, name := range sessions {
+		host, session, ok := spaces.HostCopy(c.cfg, name)
+		if !ok {
+			local = append(local, name)
+			continue
+		}
+		if _, seen := byHost[host]; !seen {
+			hostOrder = append(hostOrder, host)
+		}
+		byHost[host] = append(byHost[host], session)
+	}
+	found := map[string]spaces.Cleanup{}
+	for _, item := range spaces.SessionCleanups(snap, local, pr) {
+		found[item.Worktree.Session] = item
+	}
+	var of []spaces.Space
+	for _, host := range hostOrder {
+		items, theirs, err := c.hostCleanups(host, byHost[host])
+		if err != nil {
+			for _, session := range byHost[host] {
+				name := spaces.CopyName(host, session)
+				found[name] = spaces.Cleanup{Worktree: spaces.Worktree{Host: host, Session: name}, Refused: err}
+			}
+		}
+		for _, item := range items {
+			found[item.Worktree.Session] = item
+		}
+		of = append(of, theirs...)
+	}
+	out := make([]spaces.Cleanup, len(sessions))
+	for i, name := range sessions {
+		out[i] = found[name]
+	}
+	return out, of
+}
+
+// hostCleanups are host's cleanups of its sessions, as this machine names its copies, and its spaces.
+func (c *copyHosts) hostCleanups(host string, sessions []string) ([]spaces.Cleanup, []spaces.Space, error) {
+	h, err := c.of(host)
+	if err != nil {
+		return nil, nil, err
+	}
+	hd, err := h.Load(false)
+	if err != nil {
+		return nil, nil, fmt.Errorf("asking %s: %w", host, err)
+	}
+	items, err := h.Cleanups("", sessions)
+	if err != nil {
+		return nil, nil, fmt.Errorf("asking %s: %w", host, err)
+	}
+	views, _ := spaces.RemoteViewsOf(map[string]spaces.RemoteHost{host: {Data: &hd}})
+	return copyCleanups(host, items), views[host].Spaces, nil
+}
+
+// run runs f, whose copies its hosts remove, with what becomes of the provider's sessions the items'
+// windows show.
+func (c *copyHosts) run(ctx context.Context, f *cleanupForm) error {
+	cfg := c.cfg
+	f.removeCopy = func(wt spaces.Worktree, opts spaces.RemoveOptions) error {
+		h, err := c.of(wt.Host)
+		if err != nil {
+			return err
+		}
+		if err := spaces.EndSession(cfg, wt.Session); err != nil {
+			return err
+		}
+		return h.RemoveWorktree(wt.Path, opts)
 	}
 	var names []string
 	for _, c := range f.items {

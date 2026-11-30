@@ -283,7 +283,8 @@ kspaces remove PATH      close a linked worktree's session and remove the worktr
   --delete-branch        and then its branch, if merged; --force-branch even if not, losing its commits;
   --host HOST            HOST:SESSION or --host HOST with its PATH or SESSION there: another host's
 kspaces cleanup SPACE    remove the worktrees whose PR is merged, upstream gone or branch merged, and the
-  --session SESSION      missing ones, in a form; --session, repeated, lists those sessions in place of SPACE
+  --session SESSION      missing ones, in a form; --session, repeated, lists those sessions in place of SPACE,
+  --host HOST            HOST:SESSION another host's; --host HOST in that host's copy of SPACE
 kspaces add [PATH]       add the repository at PATH to this machine's spaces, or --host HOST's, in a form;
   --yes, --group NAME    --yes without asking, --group in a group, PATH with --host a path there
   --host HOST

@@ -274,7 +274,8 @@ for a new worktree there, on its branch, Pull request or Issue tab, starting fro
 branch on its row, which the host creates and the form opens: the host lists its branches, open PRs and
 issues, and looks one up, with its git and gh; `x` on a linked worktree's
 copy confirms removing it, which closes its kitty session here and has the host remove it, ending its
-sessions there, and its branch with `d`, or its changes with `f`. Nothing else that works in a directory
+sessions there, and its branch with `d`, or its changes with `f`; `p` on a copy's space cleans up its
+worktrees there, see [Clean up worktrees](#the-menu). Nothing else that works in a directory
 here applies to a copy: its menu offers those, opening, closing or suspending its session, forgetting its
 saved file here, opening its PR, `b`, by the URL its host says, and folding. The filters
 narrow each host's rows, and a host they leave nothing of is left out. Each host's rows move among its
@@ -374,8 +375,9 @@ the keys, rather than wrap a row; the keys work whether shown or not.
   [Hidden spaces](#hidden-spaces). Neither has a form, so the mode ends at once.
 
 By host, another host's rows tick as this machine's do. Close, Suspend, Forget, Hide and Unhide act on its
-copies too, as their kitty sessions and saved files are here and their host hides them; Remove and Run,
-which work on this machine's worktrees, leave them out of their counts and their forms.
+copies too, as their kitty sessions and saved files are here and their host hides them, and Remove, whose
+form asks their host about them and has it remove them; Run, which works in a directory here, leaves them
+out of its count and its form.
 
 Each form confirms in a popup of its own, so the mode ends once the rows show the action done: a worktree
 gone from the list, a session with no windows, a saved file gone, or a session with a window more. A form
@@ -659,6 +661,10 @@ and `A` every one that can be. `y` removes the ticked ones one after another, ea
 does, in one kitty background process.
 git is forced only for those the form said have changes. The PR is the one the sidebar shows, or looked
 up with gh as the form opens when the sidebar has none yet.
+
+On another host's copy, `kspaces cleanup --host HOST SPACE`, the host works out what to list, with its git
+and gh and the PRs its server knows, and removes the ticked ones, after closing their kitty sessions here,
+the form waiting until it has. A copy has no missing worktrees to list.
 
 After them come the space's missing worktrees, each saying its directory is gone: ticked at first when only
 its saved file is left, not when its session has windows open, which ticking it says are closed. Removing

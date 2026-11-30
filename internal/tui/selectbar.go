@@ -72,10 +72,10 @@ func (m *sidebar) selectedWhere(ok func(r spaces.Row) bool) []spaces.Row {
 // What each action applies to, of the ticked rows: Remove the linked and missing worktrees, Close and
 // Suspend the sessions with windows open, Forget those with only a saved file, and Run the worktrees whose
 // space has commands, not a missing one, whose directory is gone. Another host's copies are closed,
-// suspended and forgotten here, as their kitty sessions and saved files are this machine's; the rest works
-// in a directory here, which a copy has none of, see spaces.Row.Remote.
+// suspended and forgotten here, as their kitty sessions and saved files are this machine's, and removed by
+// their host; Run works in a directory here, which a copy has none of, see spaces.Row.Remote.
 func (m *sidebar) toRemove() []spaces.Row {
-	return m.selectedWhere(func(r spaces.Row) bool { return !r.Main && !r.Remote() })
+	return m.selectedWhere(func(r spaces.Row) bool { return !r.Main })
 }
 
 func (m *sidebar) toClose() []spaces.Row {
@@ -186,7 +186,7 @@ func (m *sidebar) removeSelected() tea.Cmd {
 	if len(gone) == 0 {
 		return m.refuse(noneToRemove)
 	}
-	all := sessionsOf(m.selectedWhere(func(r spaces.Row) bool { return !r.Remote() }))
+	all := sessionsOf(m.selected())
 	return m.launch(func(cfg config.Config, st kitty.State) error { return spaces.AskRemoveSessions(cfg, st, all) },
 		func(m *sidebar) bool {
 			listed := map[string]bool{}

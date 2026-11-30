@@ -251,7 +251,7 @@ func TestSelectEndsWhenDone(t *testing.T) {
 
 // By host, another host's ticked rows are selected with this machine's and stay ticked as the rows are
 // built again. Close, Suspend and Hide count them, as their kitty sessions are here and their host hides
-// them; Remove, which works on this machine's worktrees, does not.
+// them, and Remove, which their host removes; x hands them to the clean up form with this machine's.
 func TestSelectByHost(t *testing.T) {
 	e := newSidebarEnv(t)
 	launched := fakeKitten(t)
@@ -273,7 +273,7 @@ func TestSelectByHost(t *testing.T) {
 	got := count{sessionsOf(e.m.selected()), sessionsOf(e.m.toRemove()), sessionsOf(e.m.toClose()), sessionsOf(e.m.toHide())}
 	want := count{
 		Selected: []string{"gr@dev", "white:homelab@dns"},
-		Remove:   []string{"gr@dev"},
+		Remove:   []string{"gr@dev", "white:homelab@dns"},
 		Close:    []string{"gr@dev", "white:homelab@dns"},
 		Hide:     []string{"gr@dev", "white:homelab@dns"},
 	}
@@ -283,5 +283,10 @@ func TestSelectByHost(t *testing.T) {
 	e.press("c")()
 	if got, want := launched(), []string{"close", "gr@dev", "white:homelab@dns"}; len(got) < len(want) || !reflect.DeepEqual(got[len(got)-len(want):], want) {
 		t.Errorf("c launched %q, want it to end in %q", got, want)
+	}
+	// The ticks stay until the rows show the sessions closed.
+	e.press("x")()
+	if got, want := launched(), []string{"cleanup", "--session", "gr@dev", "--session", "white:homelab@dns"}; len(got) < len(want) || !reflect.DeepEqual(got[len(got)-len(want):], want) {
+		t.Errorf("x launched %q, want it to end in %q", got, want)
 	}
 }
