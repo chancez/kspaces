@@ -481,3 +481,24 @@ func TestByHostListMenuHost(t *testing.T) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
 }
+
+// Another host's copy with only its saved file here, as closing it with the session saver leaves, is
+// forgotten here: the file is this machine's.
+func TestByHostForgetsCopy(t *testing.T) {
+	e := newSidebarEnv(t)
+	launched := fakeKitten(t)
+	snap := remoteFixture()
+	snap.Saved = map[string]bool{"white:homelab": true}
+	e.m.Update(snap)
+	e.m.Update(tea.FocusMsg{})
+	e.m.cursor = e.hostRow("white", "white:homelab")
+	cmd := e.press("x")
+	if cmd == nil {
+		t.Fatal("x on white's saved copy ran nothing")
+	}
+	cmd()
+	got := launched()
+	if want := []string{"forget", "white:homelab"}; len(got) < len(want) || !slices.Equal(got[len(got)-len(want):], want) {
+		t.Errorf("x launched %q, want it to end in %q", got, want)
+	}
+}

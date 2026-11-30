@@ -262,7 +262,8 @@ row opens a shell there, see [Opening a copy](kitty.md#other-hosts). `n` on a co
 worktree there, its branch typed, which the host creates and the form opens; `x` on a linked worktree's
 copy confirms removing it, which closes its kitty session here and has the host remove it, ending its
 sessions there, and its branch with `d`, or its changes with `f`. Nothing else that works in a directory
-here applies to a copy: its menu offers those, opening, closing its session, and folding. The filters
+here applies to a copy: its menu offers those, opening, closing its session, forgetting its saved file
+here, and folding. The filters
 narrow each host's rows, and a host they leave nothing of is left out. Only this machine's rows move, by
 drag or by `K` and `J`.
 

@@ -226,6 +226,8 @@ var (
 		key:     "x",
 		desc:    "forget the saved session",
 		section: sectionWorktree,
+		// Another host's copy's too, whose saved file is this machine's.
+		remote: true,
 		// A session with only its saved file left, which kitty would restore it from: a missing worktree's,
 		// or a closed or suspended one's.
 		applies: func(snap spaces.Snapshot, r spaces.Row) bool {
