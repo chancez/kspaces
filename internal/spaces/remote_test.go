@@ -93,13 +93,13 @@ func TestRemotesLoad(t *testing.T) {
 		white := &scriptedHost{answers: []error{nil, down, down, down, nil}}
 		white.start = time.Now()
 		r := newRemotes(func(name string, h config.HostSettings) Host { return white })
+		var seen []RemoteHost
+		r.changed = func() { seen = append(seen, r.known()["white"]) }
 		hosts := map[string]config.HostSettings{"white": {}}
 		if got := r.update(hosts); !reflect.DeepEqual(got, map[string]RemoteHost{"white": {}}) {
 			t.Errorf("before loading: %+v", got)
 		}
 		data := &HostData{Spaces: []sharedSpace{{Name: "homelab"}}}
-		var seen []RemoteHost
-		r.changed = func() { seen = append(seen, r.known()["white"]) }
 		time.Sleep(31 * time.Second)
 		synctest.Wait()
 		// Loading, failing, and loading again.
