@@ -215,8 +215,15 @@ func (m *sidebar) renderTab(i int) string {
 	if current {
 		edge = look.CurrentEdge()
 	}
-	head := slices.Concat(hiddenIndent(r), edge, []look.Span{look.Default("  ")}, look.TabIcon(r.Tab.Program, windowState(m.kitty.Statuses, r.Tab.Window)))
-	spans := append(head, th.Cut(max(width-th.Width(head...), 0), look.TabTitle(r.Tab.Title, current))...)
+	icon := look.TabIcon(r.Tab.Program, windowState(m.kitty.Statuses, r.Tab.Window))
+	title := []look.Span{look.TabTitle(r.Tab.Title, current)}
+	// A tab its host keeps of a copy with no windows here is faint, as a session closed here is: it opens
+	// with the copy.
+	if r.Kept {
+		icon, title = look.DimIf(true, look.TabIcon(r.Tab.Program, "")...), look.DimIf(true, title...)
+	}
+	head := slices.Concat(hiddenIndent(r), edge, []look.Span{look.Default("  ")}, icon)
+	spans := append(head, th.Cut(max(width-th.Width(head...), 0), title...)...)
 	surface := look.Plain
 	if i == m.cursor && m.navigating() && !m.selecting {
 		surface = look.Cursor

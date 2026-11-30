@@ -1,6 +1,8 @@
 package spaces
 
 import (
+	"cmp"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -32,8 +34,10 @@ type Row struct {
 	HiddenWorktrees bool
 	Hidden          bool
 	// Tab is one of the kitty tabs of the row's worktree's session, see WithTabs, on a row of its own
-	// under the worktree's.
-	Tab *kitty.SessionTab
+	// under the worktree's. With Kept it is one of the tabs its host keeps of another host's copy with no
+	// windows here, see KeptTabs, by its place among them in ID, with no window.
+	Tab  *kitty.SessionTab
+	Kept bool
 	// A group's header, which has no Space, heading its spaces' rows.
 	Group *Group
 	// Sessions are the provider's sessions no window shows that belong in the row's worktree, see homeOf,
@@ -181,27 +185,72 @@ func TabsKey(session string) string {
 	return "tabs:" + session
 }
 
-// WithTabs is rows with, under each worktree's row whose session has windows, a row for each of its tabs, from tabs, kitty's, but for a session folded says is: a folded space's row, which stands for its
-// worktrees, has none, nor a missing worktree's.
-func WithTabs(rows []Row, tabs map[string][]kitty.SessionTab, folded func(session string) bool) []Row {
-	if len(tabs) == 0 {
-		return rows
-	}
+// WithTabs is rows with, under each worktree's row whose session has windows, a row for each of its tabs,
+// from tabs, kitty's, else for one with none here kept's, see KeptTabs, but for a session folded says is:
+// a folded space's row, which stands for its worktrees, has none, nor a missing worktree's.
+func WithTabs(rows []Row, tabs map[string][]kitty.SessionTab, kept func(session string) []kitty.SessionTab, folded func(session string) bool) []Row {
 	var out []Row
 	for _, r := range rows {
 		out = append(out, r)
 		if r.Worktree == nil || r.Folded || r.Missing || r.HiddenWorktrees || r.Tab != nil {
 			continue
 		}
-		ts := tabs[r.Worktree.Session]
+		ts, isKept := tabs[r.Worktree.Session], false
+		if len(ts) == 0 && kept != nil {
+			ts, isKept = kept(r.Worktree.Session), true
+		}
 		if len(ts) == 0 || folded(r.Worktree.Session) {
 			continue
 		}
 		for i := range ts {
-			out = append(out, Row{Space: r.Space, Worktree: r.Worktree, Tab: &ts[i], ByHost: r.ByHost, Host: r.Host})
+			out = append(out, Row{Space: r.Space, Worktree: r.Worktree, Tab: &ts[i], Kept: isKept, ByHost: r.ByHost, Host: r.Host})
 		}
 	}
 	return out
+}
+
+// KeptTabs are the tabs v, host's view, keeps of its copy whose kitty session here is session, as a row of
+// one shows them, when any of their sessions still runs there by sessions, the provider's: each by its
+// title, else its first session's title, command or directory, else its place, what runs in it, and its
+// place among them as its ID. None for a copy whose sessions all ended or were shelved, which nothing is left to resume.
+func KeptTabs(v RemoteView, host, session string, sessions []ProviderSession) []kitty.SessionTab {
+	h, key := SplitCopy(session)
+	if h != host || host == "" {
+		return nil
+	}
+	byID := map[string]ProviderSession{}
+	for _, s := range sessions {
+		byID[s.ID] = s
+	}
+	var out []kitty.SessionTab
+	running := false
+	for i, t := range v.Layouts[key] {
+		tab := kitty.SessionTab{ID: i, Title: t.Title}
+		for j, id := range t.Sessions {
+			s, ok := byID[fromHost(host, id)]
+			running = running || ok && s.State == "running"
+			if j == 0 && ok {
+				tab.Title = cmp.Or(tab.Title, s.Title, s.Command, s.Cwd)
+				tab.Program, tab.Cwd = programOf(s.Command), s.Cwd
+			}
+		}
+		// A tab whose sessions the provider no longer lists is still one of them, by its place.
+		tab.Title = cmp.Or(tab.Title, fmt.Sprintf("tab %d", i+1))
+		out = append(out, tab)
+	}
+	if !running {
+		return nil
+	}
+	return out
+}
+
+// programOf is the name of the program command runs, its first word's base.
+func programOf(command string) string {
+	fields := strings.Fields(command)
+	if len(fields) == 0 {
+		return ""
+	}
+	return filepath.Base(fields[0])
 }
 
 // SessionCounts is how many of sessions, a row's Sessions, still run and how many are shelved to resume.

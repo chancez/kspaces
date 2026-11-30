@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/state"
 	"github.com/chancez/kspaces/internal/tui/look"
@@ -270,7 +271,21 @@ func (m *sidebar) listRows(host string, others, list []spaces.Space, detached ma
 	if m.filtering {
 		return rows
 	}
-	return spaces.WithTabs(rows, m.kitty.Tabs, func(session string) bool { return m.folded[spaces.TabsKey(session)] })
+	return spaces.WithTabs(rows, m.kitty.Tabs, m.keptTabs(host), func(session string) bool { return m.folded[spaces.TabsKey(session)] })
+}
+
+// keptTabs are the tabs host keeps of its copy whose kitty session is session, which has no windows here,
+// see spaces.KeptTabs; nil for this machine, whose own sessions' closed tabs are not listed.
+func (m *sidebar) keptTabs(host string) func(session string) []kitty.SessionTab {
+	if host == "" {
+		return nil
+	}
+	return func(session string) []kitty.SessionTab {
+		if m.kitty.Windows[session] > 0 {
+			return nil
+		}
+		return spaces.KeptTabs(m.remotes[host], host, session, m.sessions)
+	}
 }
 
 // hiddenOn are host's groups the list's menu leaves out, by name.
@@ -315,6 +330,8 @@ func rowKey(r spaces.Row) string {
 		return "host:" + r.Host + ":" + rowKey(r)
 	}
 	switch {
+	case r.Tab != nil && r.Kept:
+		return fmt.Sprintf("kept:%s:%d", r.Worktree.Session, r.Tab.ID)
 	case r.Tab != nil:
 		return fmt.Sprintf("tab:%d", r.Tab.ID)
 	case r.HiddenWorktrees:

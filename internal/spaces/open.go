@@ -194,6 +194,23 @@ func OpenWindow(cfg config.Config, st kitty.State, id int, session string) error
 	return kitty.FocusWindow(id)
 }
 
+// OpenKeptTab opens wt, another host's copy with no windows here, with all the tabs its host keeps of it,
+// as opening it does, and focuses its tab at index among them, see KeptTabs: they open in their order. A
+// tab it could not open leaves the copy as opened.
+func OpenKeptTab(cfg config.Config, st kitty.State, wt Worktree, index int) error {
+	if err := OpenWorktree(cfg, st, wt, OpenOptions{}); err != nil {
+		return err
+	}
+	now, err := kitty.LoadState(kitty.SelfWindowID())
+	if err != nil {
+		return err
+	}
+	if tabs := now.Tabs[wt.Session]; index >= 0 && index < len(tabs) {
+		return kitty.FocusWindow(tabs[index].Window)
+	}
+	return nil
+}
+
 // OpenFromOverlay switches to the worktree's session from an overlay that has focus, such as the new
 // worktree form. There is no window of the tab to hand back to: the tab's own window gets focus again
 // when the overlay closes.

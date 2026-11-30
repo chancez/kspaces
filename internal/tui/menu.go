@@ -398,7 +398,14 @@ func (m *sidebar) keepHiding() {
 
 // hasTabs reports whether r is a worktree's row whose session has tabs to list, see spaces.WithTabs.
 func (m *sidebar) hasTabs(r spaces.Row) bool {
-	return r.Worktree != nil && r.Tab == nil && !r.Folded && !r.Missing && !m.filtering && len(m.kitty.Tabs[r.Worktree.Session]) > 0
+	if r.Worktree == nil || r.Tab != nil || r.Folded || r.Missing || m.filtering {
+		return false
+	}
+	if len(m.kitty.Tabs[r.Worktree.Session]) > 0 {
+		return true
+	}
+	kept := m.keptTabs(r.Worktree.Host)
+	return kept != nil && len(kept(r.Worktree.Session)) > 0
 }
 
 // toggleTabs folds the tabs of session away, or lists them again, in every sidebar, the cursor going to the

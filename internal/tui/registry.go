@@ -39,6 +39,11 @@ type tabSubject struct {
 	session string
 	window  int
 	host    string
+	// kept is a tab the host keeps of a copy with no windows here, opened with the copy, wt, at its place
+	// among them, index.
+	kept  bool
+	wt    spaces.Worktree
+	index int
 }
 
 // hiddenWorktreesSubject is a space's hidden worktrees' row, by the space's host and root.
@@ -348,7 +353,11 @@ var (
 		Run: func(m *sidebar, s tabSubject) tea.Cmd {
 			cfg, st := m.cfg, m.kitty
 			return func() tea.Msg {
-				if err := spaces.OpenWindow(cfg, st, s.window, s.session); err != nil {
+				open := func() error { return spaces.OpenWindow(cfg, st, s.window, s.session) }
+				if s.kept {
+					open = func() error { return spaces.OpenKeptTab(cfg, st, s.wt, s.index) }
+				}
+				if err := open(); err != nil {
 					return failedMsg{err}
 				}
 				return nil
@@ -1831,7 +1840,8 @@ func (m *sidebar) entryTarget(i int) (interact.Target[*sidebar], bool) {
 	case i >= 0 && i < len(m.rows) && m.rows[i].HostHeader:
 		return hostHeaders.Target(hostSubject{host: m.rows[i].Host}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].Tab != nil:
-		return tabRows.Target(tabSubject{session: m.rows[i].Worktree.Session, window: m.rows[i].Tab.Window, host: m.rows[i].Host}), true
+		r := m.rows[i]
+		return tabRows.Target(tabSubject{session: r.Worktree.Session, window: r.Tab.Window, host: r.Host, kept: r.Kept, wt: *r.Worktree, index: r.Tab.ID}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].HiddenWorktrees:
 		return hiddenWorktreeRows.Target(hiddenWorktreesSubject{host: m.rows[i].Host, root: m.rows[i].Space.Root}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].Group != nil && m.rows[i].Group.Hidden:

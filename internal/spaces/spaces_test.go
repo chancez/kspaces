@@ -491,7 +491,7 @@ func TestWithTabs(t *testing.T) {
 		return []kitty.SessionTab{{ID: id, Title: "a"}, {ID: id + 1, Title: "b"}}
 	}
 	tabs := map[string][]kitty.SessionTab{"gr": two(1), "gr@dev": two(3), "gr@gone": two(5), "docs": two(7), "kitty": {{ID: 9}}}
-	rows := WithTabs(BuildRows(nil, spaces, map[string]bool{"/src/docs": true}, nil, Order{}), tabs, func(s string) bool { return s == "gr@dev" })
+	rows := WithTabs(BuildRows(nil, spaces, map[string]bool{"/src/docs": true}, nil, Order{}), tabs, nil, func(s string) bool { return s == "gr@dev" })
 	var got []string
 	for _, r := range rows {
 		if r.Tab != nil {
@@ -503,5 +503,45 @@ func TestWithTabs(t *testing.T) {
 	want := []string{"gr", "  tab 1 gr", "  tab 2 gr", "gr@dev", "gr@gone", "", "docs (folded)", "", "kitty", "  tab 9 kitty"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// Another host's copy with no windows here lists the tabs its host keeps of it, each by its title, else its
+// first session's title, command or directory, with what runs in it, while any of their sessions runs
+// there; none once they all ended or were shelved, nor another host's, nor for one with windows here, which
+// lists kitty's.
+func TestKeptTabs(t *testing.T) {
+	v := RemoteView{Layouts: map[string][]KeptTab{
+		"homelab": {{Title: "logs", Sessions: []string{"@a"}}, {Sessions: []string{"@b", "@a"}}, {Sessions: []string{"@gone"}}},
+		"media":   {{Sessions: []string{"@c"}}},
+	}}
+	sessions := []ProviderSession{
+		{ID: "white:@a", State: "running", Title: "tail", Command: "/usr/bin/tail -f x", Cwd: "/srv"},
+		{ID: "white:@b", State: "running", Command: "nvim main.go", Cwd: "/home/me"},
+		{ID: "white:@c", State: "shelved", Command: "zsh"},
+	}
+	got := [][]kitty.SessionTab{
+		KeptTabs(v, "white", "white:homelab", sessions),
+		KeptTabs(v, "white", "white:media", sessions),
+		KeptTabs(v, "nas", "white:homelab", sessions),
+	}
+	want := [][]kitty.SessionTab{
+		{{ID: 0, Title: "logs", Program: "tail", Cwd: "/srv"}, {ID: 1, Title: "nvim main.go", Program: "nvim", Cwd: "/home/me"}, {ID: 2, Title: "tab 3"}},
+		nil,
+		nil,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+	// Under the copy's row, kitty's own tabs taking their place once it has windows here.
+	space := []Space{{Name: "homelab", Worktrees: []Worktree{{Session: "white:homelab", Host: "white"}}}}
+	kept := func(session string) []kitty.SessionTab { return KeptTabs(v, "white", session, sessions) }
+	var rows []string
+	for _, r := range WithTabs(BuildRows(nil, space, nil, nil, Order{}), nil, kept, func(string) bool { return false }) {
+		rows = append(rows, fmt.Sprint(r.Worktree.Session, " kept=", r.Kept, " tab=", r.Tab != nil))
+	}
+	open := WithTabs(BuildRows(nil, space, nil, nil, Order{}), map[string][]kitty.SessionTab{"white:homelab": {{ID: 9}}}, kept, func(string) bool { return false })
+	if want := []string{"white:homelab kept=false tab=false", "white:homelab kept=true tab=true", "white:homelab kept=true tab=true", "white:homelab kept=true tab=true"}; !reflect.DeepEqual(rows, want) || len(open) != 2 || open[1].Kept {
+		t.Errorf("rows %q, open %+v", rows, open)
 	}
 }

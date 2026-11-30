@@ -123,3 +123,35 @@ func TestSessionTabsEverywhere(t *testing.T) {
 		t.Errorf("after going over every row:\n%q\nwant\n%q", got, before)
 	}
 }
+
+// Another host's copy with no windows here lists the tabs its host keeps of it, faint, while its sessions
+// run there; a click on one opens the copy, all of its tabs.
+func TestKeptTabRows(t *testing.T) {
+	e := newSidebarEnv(t)
+	calls := fakeKittenCalls(t)
+	snap := remoteFixture()
+	rv := snap.Remotes["white"]
+	rv.Layouts = map[string][]spaces.KeptTab{"homelab": {{Title: "logs", Sessions: []string{"@a"}}, {Sessions: []string{"@b"}}}}
+	snap.Remotes["white"] = rv
+	snap.Sessions = []spaces.ProviderSession{
+		{ID: "white:@a", Host: "white", Space: "homelab", State: "running", Command: "tail -f x"},
+		{ID: "white:@b", Host: "white", Space: "homelab", State: "running", Command: "nvim main.go"},
+	}
+	e.m.Update(snap)
+	e.m.render()
+	row := e.hostRow("white", "white:homelab")
+	got := e.spacesScreen()[headerRows+row : headerRows+row+3]
+	want := []string{"\u25bc " + repoIcon + "homelab main", "    \uf489  logs", "    \ue62b  nvim main.go"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("white's homelab:\n%q\nwant\n%q", got, want)
+	}
+	if !e.m.rows[row+1].Kept {
+		t.Error("the tab row is not white's kept tab")
+	}
+	if cmd := e.clickRow(row + 2); cmd != nil {
+		cmd()
+	}
+	if got := calls(); !slices.ContainsFunc(got, func(c []string) bool { return slices.Contains(c, "--add-to-session=white:homelab") }) {
+		t.Errorf("a click on a kept tab ran %q", got)
+	}
+}

@@ -117,7 +117,11 @@ status when it reports one, then that window's title. The sidebar's own tab is m
 bold. A click or `enter` on one switches to it. **Fold tabs**, or `T`, on the session's row or a tab's,
 leaves them out, and **Unfold tabs** lists them again; a fold is kept with the folded spaces as
 `tabs:SESSION`. A session without windows, a folded space's row and the filter list none.
-Another host's copy lists its tabs too, as they are kitty's here.
+Another host's copy lists its tabs too, as they are kitty's here. One with no windows here lists the tabs
+its host keeps of it, faint, while any of their sessions still runs there, as when it is open on another
+machine: each by its title, else what its first pane runs, or where. A click on one opens the copy with all
+of its tabs, its panes showing those sessions, and focuses that tab. One whose sessions all ended or were
+shelved lists none.
 
 ## Groups
 
