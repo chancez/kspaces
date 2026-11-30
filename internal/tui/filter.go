@@ -267,12 +267,24 @@ func (m *sidebar) listRows(host string, others, list []spaces.Space, detached ma
 	return spaces.WithSessions(rows, detached)
 }
 
-// hiddenOn are host's groups left out, this machine's alone, which the list's menu hides.
+// hiddenOn are host's groups the list's menu leaves out, by name.
 func (m *sidebar) hiddenOn(host string) map[string]bool {
-	if host != "" {
-		return nil
+	if host == "" {
+		return m.hidden
 	}
-	return m.hidden
+	out := map[string]bool{}
+	for _, name := range m.groupNamesOn(host) {
+		if m.hidden[hiddenKey(host, name)] {
+			out[name] = true
+		}
+	}
+	return out
+}
+
+// hiddenKey is what host's group called name is hidden by: its name for this machine's, as it was before
+// there were other hosts, and spaces.FoldKey's for another host's, so each host's groups hide apart.
+func hiddenKey(host, name string) string {
+	return spaces.FoldKey(host, name)
 }
 
 // computeRows are the rows as the list is now: by host, or this machine's, with its own sessions: a host

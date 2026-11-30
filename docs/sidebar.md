@@ -133,14 +133,15 @@ makes the group on that host, with no spaces until some are dragged into it. `ks
 without a name in a form. Folded groups are kept with
 the folded spaces, in `$XDG_STATE_HOME/kspaces/state.json`, as `group:NAME`, which no space's root is, and
 `HOST:group:NAME` for another host's: each host's groups fold on their own, as each host keeps its own.
-Hiding, from the list's menu, is of this machine's groups alone. A
+Hiding, from the list's menu, is this machine's view alone, of any host's groups. A
 folded group's header stands for its spaces' sessions, as a folded space does for its worktrees: it is
 marked as the sidebar's own session's row while that session is in it, and the attention filter shows it
 when any of them is not
 idle.
 
-The list's menu has a Groups section, each group ticked while it shows; choosing one hides it, header and
-spaces, and choosing it again shows it. Hidden groups are kept in `$XDG_STATE_HOME/kspaces/state.json`, so
+The list's menu has a Groups section, each group ticked while it shows, of the host whose rows it was
+opened under; choosing one hides it, header and spaces, and choosing it again shows it. Hidden groups are
+kept in `$XDG_STATE_HOME/kspaces/state.json`, by name, `HOST:NAME` for another host's, so
 they stay hidden across restarts, unlike the attention filter: hiding work for the evening should not
 come back with a restart.
 A hidden group is out of sight, so its sessions no longer call for attention: their entries leave the

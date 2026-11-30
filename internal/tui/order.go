@@ -51,13 +51,13 @@ func (m *sidebar) setSort(mode spaces.SortMode) {
 
 // openSortMenu opens the spaces list's menu, of the sort button, the title and the list's empty rows,
 // drawn from screen row y: the sort modes, the one chosen now marked and selected, the attention, open
-// and suspended filters, each marked while it is on, each group, marked while it is shown, and what makes
-// a space or a group, on the host whose part of the list y is in, see hostAt.
+// and suspended filters, each marked while it is on, and, of the host whose part of the list y is in, see
+// hostAt, each group, marked while it is shown, and what makes a space or a group there.
 func (m *sidebar) openSortMenu(y int) {
 	host := m.hostAt(y)
 	targets := []interact.Target[*sidebar]{theSort.Target(sortSubject{}), theSpacesMenu.Target(spacesSubject{host: host})}
-	for _, name := range m.order.GroupNames(m.spaces) {
-		targets = append(targets, theGroups.Target(groupFilterSubject{name: name}))
+	for _, name := range m.groupNamesOn(host) {
+		targets = append(targets, theGroups.Target(groupFilterSubject{host: host, name: name}))
 	}
 	targets = append(targets, theNewGroup.Target(newGroupSubject{host: host}))
 	m.openMenu(y, targets...)
@@ -76,7 +76,7 @@ func (m *sidebar) openSortMenu(y int) {
 		case it.Is(actAwakeItem):
 			m.menu.chosen[i] = m.awakeOnly
 		case it.Is(actShowGroup):
-			m.menu.chosen[i] = !m.hidden[it.Title]
+			m.menu.chosen[i] = !m.hidden[hiddenKey(host, it.Title)]
 		}
 	}
 }

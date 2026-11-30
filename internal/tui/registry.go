@@ -43,8 +43,11 @@ type hostSubject struct{ host string }
 // list's menu, this machine's.
 type newGroupSubject struct{ host string }
 
-// groupFilterSubject is a group in the spaces list's menu, which shows or hides it.
-type groupFilterSubject struct{ name string }
+// groupFilterSubject is host's group in the spaces list's menu, which shows or hides it.
+type groupFilterSubject struct {
+	host string
+	name string
+}
 
 // statusSubject is an entry of the sidebar's status list, by its index in the statuses.
 type statusSubject struct {
@@ -636,7 +639,7 @@ var actShowGroup = &interact.Action[*sidebar, groupFilterSubject]{
 	Title:   "group",
 	Name:    func(_ *sidebar, s groupFilterSubject) string { return s.name },
 	Section: "Groups",
-	Run:     func(m *sidebar, s groupFilterSubject) tea.Cmd { m.toggleHidden(s.name); return nil },
+	Run:     func(m *sidebar, s groupFilterSubject) tea.Cmd { m.toggleHidden(s.host, s.name); return nil },
 }
 
 // The filter's: moving over the rows it shows, opening one, and closing it. Every other key types.

@@ -306,12 +306,12 @@ func TestSelectGroupHeader(t *testing.T) {
 	if got := e.spacesScreen(); !reflect.DeepEqual(got, want) {
 		t.Errorf("work ticked, dev unticked, kitty ticked:\n%q\nwant\n%q", got, want)
 	}
-	e.m.toggleHidden("work")
+	e.m.toggleHidden("", "work")
 	if got, want := e.tickedSessions(), []string{"kitty"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("work hidden, ticked %q, want %q", got, want)
 	}
 	// Shown again, its rows come back unticked.
-	e.m.toggleHidden("work")
+	e.m.toggleHidden("", "work")
 	if got := e.tickedSessions(); !reflect.DeepEqual(got, []string{"kitty"}) {
 		t.Errorf("work shown, ticked %q", got)
 	}

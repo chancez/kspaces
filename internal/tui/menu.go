@@ -424,13 +424,14 @@ func uniqueSpaces(rows []spaces.Row) []spaces.Row {
 	return out
 }
 
-// toggleHidden leaves the group called name out of the list, or puts it back, in every sidebar. Its
+// toggleHidden leaves host's group called name out of the list, or puts it back, in every sidebar. Its
 // status entries go and come with it, see spaces.Shown.
-func (m *sidebar) toggleHidden(name string) {
+func (m *sidebar) toggleHidden(host, name string) {
 	if m.hidden == nil {
 		m.hidden = map[string]bool{}
 	}
-	m.hidden[name] = !m.hidden[name]
+	k := hiddenKey(host, name)
+	m.hidden[k] = !m.hidden[k]
 	if err := spaces.SaveHidden(m.hidden); err != nil {
 		m.failed = err
 	}

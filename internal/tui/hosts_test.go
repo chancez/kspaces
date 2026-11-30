@@ -621,3 +621,61 @@ func TestByHostMoveWorktree(t *testing.T) {
 		t.Errorf("loaded, got %+v, want %+v", got, want)
 	}
 }
+
+// The list's menu below another host's rows lists that host's groups, and hides one of them alone, kept by
+// host, so this machine's group of the same name stays.
+func TestByHostHideGroup(t *testing.T) {
+	e := newSidebarEnv(t)
+	e.m.Update(tea.WindowSizeMsg{Width: 30, Height: 60})
+	snap := groupsFixture()
+	snap.Remotes = remoteFixture().Remotes
+	rv := snap.Remotes["white"]
+	rv.Spaces[0].Group, rv.Groups = "work", []string{"work"}
+	snap.Remotes["white"] = rv
+	e.m.Update(snap)
+	e.m.render()
+	type groups struct {
+		Names []string
+		Shown []bool
+	}
+	menu := func(y int) groups {
+		e.m.openSortMenu(y)
+		var g groups
+		for i, it := range e.m.menu.items {
+			if it.Is(actShowGroup) {
+				g.Names, g.Shown = append(g.Names, it.Title), append(g.Shown, e.m.menu.chosen[i])
+			}
+		}
+		return g
+	}
+	if got, want := menu(headerRows+len(e.m.rows)-e.m.offset), (groups{[]string{"work"}, []bool{true}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("white's groups %+v, want %+v", got, want)
+	}
+	e.m.render()
+	e.menuItem("work")
+	spacesOf := func(host string) []string {
+		var out []string
+		for _, r := range e.m.rows {
+			if r.Host == host && r.Main && !r.Other {
+				out = append(out, r.Space.Name)
+			}
+		}
+		return out
+	}
+	type state struct {
+		Saved []string
+		White []string
+		Local []string
+		Menu  groups
+	}
+	e.m.menu = nil
+	got := state{savedHidden(), spacesOf("white"), spacesOf(""), menu(0)}
+	want := state{
+		Saved: []string{"white:work"},
+		Local: []string{"broken", "gr", "docs", "kitty"},
+		Menu:  groups{[]string{"work", "personal"}, []bool{true, true}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
