@@ -787,3 +787,18 @@ func TestByHostHiddenGroupStatuses(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// A host that answers but runs another kspaces is said to need an update, not to be unreachable.
+func TestHostNeedsUpdate(t *testing.T) {
+	e := newSidebarEnv(t)
+	snap := remoteFixture()
+	rv := snap.Remotes["nas"]
+	rv.Outdated = true
+	snap.Remotes["nas"] = rv
+	e.m.Update(snap)
+	e.m.render()
+	want := "\u25bc nas needs update " + strings.Repeat("\u2500", 11)
+	if got := e.spacesScreen(); !slices.Contains(got, want) {
+		t.Errorf("no %q in\n%q", want, got)
+	}
+}

@@ -536,6 +536,12 @@ func TestClientOlderRemote(t *testing.T) {
 		if !reflect.DeepEqual(got, wantErrs) {
 			t.Errorf("errors %q, want %q", got, wantErrs)
 		}
+		// Each says what runs there is to update, as the hosts tab shows.
+		for _, err := range []error{dirErr, editErr} {
+			if !errors.As(err, new(spaces.VersionError)) {
+				t.Errorf("%v is no spaces.VersionError", err)
+			}
+		}
 
 		local := NewClient(same.dial, "v3")
 		defer local.Close()

@@ -2,6 +2,7 @@ package spaces
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"sync"
 	"testing"
@@ -254,4 +255,21 @@ func TestPollerRefreshesRemotes(t *testing.T) {
 			t.Errorf("refreshed, loaded and the other refreshed at %v, want %v", got, want)
 		}
 	})
+}
+
+// A host that answers that it runs another kspaces is outdated, one that does not answer only failed.
+func TestRemotesOutdated(t *testing.T) {
+	r := newRemotes(nil)
+	h := &remote{}
+	r.hosts = map[string]*remote{"white": h, "nas": {}}
+	r.loaded("white", h, HostData{}, fmt.Errorf("the kspaces server hung up: %w", VersionError{Msg: "white runs an older kspaces"}))
+	r.loaded("nas", r.hosts["nas"], HostData{}, errors.New("connection refused"))
+	got := r.known()
+	want := map[string]RemoteHost{
+		"white": {Err: "the kspaces server hung up: white runs an older kspaces", Outdated: true},
+		"nas":   {Err: "connection refused"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
 }

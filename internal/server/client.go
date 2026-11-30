@@ -336,7 +336,7 @@ func (c *Client) older(cn *clientConn, err error) error {
 	if !ok || !strings.HasPrefix(what, `method "`) && !strings.HasPrefix(what, `edit "`) {
 		return err
 	}
-	return fmt.Errorf("%s runs an older kspaces, %s, with no %s: update it there", c.hostName(cn), cmp.Or(cn.hello.Version, "of no version"), what)
+	return spaces.VersionError{Msg: fmt.Sprintf("%s runs an older kspaces, %s, with no %s: update it there", c.hostName(cn), cmp.Or(cn.hello.Version, "of no version"), what)}
 }
 
 // hostName is what the errors call the server's host: as it says, else as the client knows it.
@@ -393,15 +393,15 @@ func (c *Client) connected() (*clientConn, error) {
 	case cn.hello.Protocol > Protocol && c.replace == nil:
 		cn.close(ErrNewer)
 		// Another host's: it is this kspaces that is to update, not kitty to restart.
-		return nil, fmt.Errorf("%s runs a newer kspaces, %s, of protocol %d, where this one speaks %d: update this one", c.hostName(cn), cmp.Or(cn.hello.Version, "of no version"), cn.hello.Protocol, Protocol)
+		return nil, spaces.VersionError{Msg: fmt.Sprintf("%s runs a newer kspaces, %s, of protocol %d, where this one speaks %d: update this one", c.hostName(cn), cmp.Or(cn.hello.Version, "of no version"), cn.hello.Protocol, Protocol)}
 	case cn.hello.Protocol > Protocol:
 		cn.close(ErrNewer)
 		return nil, ErrNewer
 	case cn.hello.Protocol < Protocol:
 		cn.close(errGone)
 		// Another host's, which is not this client's to replace: what runs there is to update.
-		return nil, fmt.Errorf("%s runs an older kspaces, %s, of protocol %d, where this one speaks %d: update it there",
-			c.hostName(cn), cmp.Or(cn.hello.Version, "of no version"), cn.hello.Protocol, Protocol)
+		return nil, spaces.VersionError{Msg: fmt.Sprintf("%s runs an older kspaces, %s, of protocol %d, where this one speaks %d: update it there",
+			c.hostName(cn), cmp.Or(cn.hello.Version, "of no version"), cn.hello.Protocol, Protocol)}
 	}
 	if c.closed.Load() {
 		cn.close(errClosed)

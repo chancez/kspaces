@@ -247,6 +247,9 @@ func Gone() Span { return sp(elMuted, "gone") }
 // Unreachable marks another host whose server could not load, on its row of the hosts tab.
 func Unreachable() Span { return sp(elMuted, "unreachable") }
 
+// Outdated follows the name of a host that answers but runs another kspaces than this one's.
+func Outdated() Span { return sp(elMuted, "needs update") }
+
 // stateGroups name the groups of status entries in a state, in the order the list sorts them.
 var stateGroups = map[string]string{"blocked": "Blocked", "error": "Failed", "done": "Done", "working": "Working", "idle": "Idle"}
 

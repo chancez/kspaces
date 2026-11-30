@@ -42,7 +42,16 @@ func remoteDialer() func(name string, h config.HostSettings) Host {
 type RemoteHost struct {
 	Data *HostData `json:"data,omitempty"`
 	Err  string    `json:"err,omitempty"`
+	// Outdated is whether Err is that the host runs another kspaces, see VersionError: it answers, but
+	// one of them is to update.
+	Outdated bool `json:"outdated,omitempty"`
 }
+
+// VersionError is another host's server running a kspaces of another protocol than this one, or one
+// without a method this one asks for: what runs on one of them is to update.
+type VersionError struct{ Msg string }
+
+func (e VersionError) Error() string { return e.Msg }
 
 // How often another host is asked for what it has, which it pushes as it changes, see remotes.load, and the
 // longest wait between tries at one that fails, each failure in a row doubling it from remoteEvery.
@@ -193,7 +202,7 @@ func (r *remotes) loaded(name string, h *remote, hd HostData, err error) bool {
 	}
 	was := h.known
 	if err != nil {
-		h.known.Err = err.Error()
+		h.known.Err, h.known.Outdated = err.Error(), errors.As(err, new(VersionError))
 	} else {
 		h.known = RemoteHost{Data: &hd}
 	}
@@ -302,6 +311,8 @@ type RemoteView struct {
 	// Loaded is whether it has loaded at all, so its spaces are what it has.
 	Loaded bool
 	Err    string
+	// Outdated is whether Err is another kspaces running there, see RemoteHost.Outdated.
+	Outdated bool
 }
 
 // RemoteViewsOf are the other hosts' views, and git's states of their worktrees, by GitKey.
@@ -312,7 +323,7 @@ func RemoteViewsOf(hosts map[string]RemoteHost) (map[string]RemoteView, map[stri
 	views := make(map[string]RemoteView, len(hosts))
 	git := map[string]gitstate.State{}
 	for name, rh := range hosts {
-		v := RemoteView{Err: rh.Err}
+		v := RemoteView{Err: rh.Err, Outdated: rh.Outdated}
 		if hd := rh.Data; hd != nil {
 			v.Loaded, v.AdHoc = true, hd.AdHoc
 			for _, s := range hd.Spaces {
