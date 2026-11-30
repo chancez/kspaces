@@ -1,6 +1,9 @@
 package tui
 
 import (
+	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -19,7 +22,16 @@ func (m *sidebar) lastError() error {
 	if m.failed != nil {
 		return m.failed
 	}
-	return m.err
+	if m.err != nil {
+		return m.err
+	}
+	// Another host's config not loading leaves it without its repositories, which would look like none.
+	for _, host := range slices.Sorted(maps.Keys(m.remotes)) {
+		if e := m.remotes[host].ConfigErr; e != "" {
+			return fmt.Errorf("%s: %s", host, e)
+		}
+	}
+	return nil
 }
 
 // oneLine is text with its runs of spaces, tabs and line breaks each made one space, for a line of its

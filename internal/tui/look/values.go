@@ -247,6 +247,9 @@ func Gone() Span { return sp(elMuted, "gone") }
 // Unreachable marks another host whose server could not load, on its row of the hosts tab.
 func Unreachable() Span { return sp(elMuted, "unreachable") }
 
+// ConfigError follows the name of a host whose config does not load there.
+func ConfigError() Span { return sp(elError, "config error") }
+
 // Outdated follows the name of a host that answers but runs another kspaces than this one's.
 func Outdated() Span { return sp(elMuted, "needs update") }
 

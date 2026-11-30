@@ -70,7 +70,7 @@ func (m *sidebar) tabTitle() []look.Span {
 
 // renderHostHeader draws row i, a host's row on the hosts tab, marked as its entry: its caret, its name,
 // local for this machine, unreachable when its server could not load, needs update when it runs another
-// kspaces, and a rule across the rest, as it is
+// kspaces, config error when its config does not load there, and a rule across the rest, as it is
 // the outermost of what the tab lists.
 func (m *sidebar) renderHostHeader(i int) string {
 	r, width, th := m.rows[i], m.contentWidth(), m.th
@@ -80,6 +80,8 @@ func (m *sidebar) renderHostHeader(i int) string {
 		spans = append(spans, look.Muted(" "), look.Outdated())
 	case rv.Err != "":
 		spans = append(spans, look.Muted(" "), look.Unreachable())
+	case rv.ConfigErr != "":
+		spans = append(spans, look.Muted(" "), look.ConfigError())
 	}
 	if rest := width - th.Width(spans...) - 1; rest > 0 {
 		spans = append(spans, look.Muted(" "), th.GroupRule(rest))

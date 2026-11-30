@@ -274,3 +274,12 @@ func TestRemotesOutdated(t *testing.T) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }
+
+// A host whose config does not load there is loaded still, saying why.
+func TestRemoteConfigErr(t *testing.T) {
+	views, _ := RemoteViewsOf(map[string]RemoteHost{"white": {Data: &HostData{Err: "kspaces.toml: unknown keys: spaces"}}})
+	want := map[string]RemoteView{"white": {Loaded: true, ConfigErr: "kspaces.toml: unknown keys: spaces"}}
+	if !reflect.DeepEqual(views, want) {
+		t.Errorf("got %+v\nwant %+v", views, want)
+	}
+}

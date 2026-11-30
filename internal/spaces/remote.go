@@ -313,6 +313,8 @@ type RemoteView struct {
 	Err    string
 	// Outdated is whether Err is another kspaces running there, see RemoteHost.Outdated.
 	Outdated bool
+	// ConfigErr is why its config did not load there, which leaves it no repositories' spaces.
+	ConfigErr string
 	// Layouts are the tabs of the layouts it keeps of its copies, by the copy's session there, see
 	// HostData.Layouts.
 	Layouts map[string][]KeptTab
@@ -328,7 +330,7 @@ func RemoteViewsOf(hosts map[string]RemoteHost) (map[string]RemoteView, map[stri
 	for name, rh := range hosts {
 		v := RemoteView{Err: rh.Err, Outdated: rh.Outdated}
 		if hd := rh.Data; hd != nil {
-			v.Loaded, v.AdHoc, v.Layouts = true, hd.AdHoc, hd.Layouts
+			v.Loaded, v.AdHoc, v.Layouts, v.ConfigErr = true, hd.AdHoc, hd.Layouts, hd.Err
 			for _, s := range hd.Spaces {
 				v.Spaces = append(v.Spaces, remoteSpace(name, hd, s))
 			}
