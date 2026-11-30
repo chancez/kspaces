@@ -29,7 +29,7 @@ Two copies of one worktree on two hosts are two things, with nothing tying them 
 
 2. **"I want to do some homelab work on white."** The repository is on white.
    `kspaces open white:homelab` opens white's copy of the space: its tabs on white, in homelab's directory
-   there, which white's kspaces knows from white's config. The sidebar lists it under white.
+   there, which white's kspaces server keeps. The sidebar lists it under white.
 
 3. **"I'm working on my desktop and want to resume that work on my laptop."**
    On the laptop the sidebar lists the desktop's copies under the desktop. Opening `desktop:gr@dev` builds the desktop's

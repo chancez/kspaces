@@ -91,7 +91,6 @@ JSON, one message per line, over the socket, or over ssh to another host:
 | `cleanups` | `{"root", "sessions"}` | the space's linked worktrees that look done with, or the host's `sessions` given, each with why, its changes, its branch and why it cannot be removed, as the clean up form lists them |
 | `new-space` | `{"name", "dir", "root", "group"}` | the space kept, `{"name", "dir", "root", "group", ...}`: an ad hoc space by its name, or a repository by its root, in the host data's `ad_hoc` too, checked and resolved there |
 | `remove-space` | `{"name"}` | `{}`; ends the provider's sessions in it there, removes the provider's space, and forgets it |
-| `remove-config-space` | `{"root"}` | `{}`; takes the repository out of the host's kspaces.toml, as `remove-space` does here, and forgets its place; the repository and its sessions there stay |
 | `complete-dir` | `{"prefix"}` | the host's directories the path typed completes to, `~/` for its home, as a form completes a directory there |
 | `edit-spaces` | a `SpaceEdit`: `{"op", "key", "group", "name", "keys", ...}` | `{}`; places, arranges, renames and hides the spaces the host keeps, and makes, renames, orders and removes its groups, in the host data's `ad_hoc` and `groups` |
 | `load-layouts` | `{"layouts": [{"key", "revision"}...]}` | `{"layouts": [...]}`: those at another revision, 0 for none |

@@ -89,22 +89,11 @@ map f4 kspaces_toggle
 [docs/kitty.md](docs/kitty.md) has the rest: the actions to map, keeping the files up to date, the session
 saver, commands and layouts.
 
-Then list your spaces in `~/.config/kspaces/kspaces.toml`:
+Then make your spaces with New space in the sidebar, or `kspaces new-space`: a directory in a repository
+makes that repository's space, any other an ad hoc space starting there. This machine's kspaces server
+keeps them, their order and their groups. Settings go in `~/.config/kspaces/kspaces.toml`:
 
 ```toml
-# Repositories, in the sidebar's manual order, which moving a space there rewrites. ~/ is expanded. An
-# entry is a path, or a table of its path and what a [space.NAME] table below says, such as the group
-# the sidebar lists it under.
-spaces = [
-  { path = "~/projects/gr", group = "work" },
-  { path = "~/projects/kitty", group = "personal" },
-  "~/.dotfiles",
-]
-
-# The order of the groups the sidebar lists spaces under; any group not listed after them, by name, and
-# spaces in none first.
-groups = ["work", "personal"]
-
 # Where kitty session files are kept, as SESSION.kitty-session, to reopen a worktree's session from.
 # Unset by default.
 sessions = "~/.local/share/kitty/sessions"
@@ -161,8 +150,7 @@ tabs = [{ panes = [{ command = "claude", inputs = { prompt = "Review PR #{pr}" }
 # worktree form's at first. `layout` is the main worktree's, and a top-level `layout`, before any table,
 # the default for every space. A layout needing an input with no default, as claude's prompt, is opened
 # afresh as one shell tab, and the sidebar says so. `pr_layout` and `issue_layout`, here or top-level, are
-# the new worktree form's on its Pull request and Issue tabs. `group` is the group the sidebar lists it
-# under.
+# the new worktree form's on its Pull request and Issue tabs.
 [space.gr]
 worktree_layout = "agent"
 pr_layout = "review"
@@ -207,7 +195,7 @@ vim = true
 ```
 
 Every key is optional. An unknown key is an error. The `.toml` files in `conf.d` beside kspaces.toml,
-such as a `conf.d/work.toml` kept out of dotfiles, are read after it and add their spaces, groups, commands
+such as a `conf.d/work.toml` kept out of dotfiles, are read after it and add their commands
 and layouts; a setting in two files is an error. Last, `kspaces.HOST.toml` beside it is read on that host
 alone and `kspaces.local.toml` on every host, each taking the place of what it sets. See
 [docs/kitty.md](docs/kitty.md#more-config-files).
@@ -295,8 +283,6 @@ kspaces edit-space [HOST:]NAME  change an ad hoc space's --name, with its sessio
   --name NEW, --dir DIR  closed here, or the --dir it starts in; without either, in a form
 kspaces hide [HOST:]NAME[@DIR]...  list spaces apart, under the sidebar's folded hidden spaces, or
                          with @DIR fold a worktree away, kept; kspaces unhide lists them as before
-kspaces import           have this machine's kspaces server keep the config's spaces and groups, so the
-                         config need no longer list them
 kspaces group new|rename|remove  make, rename or remove a group, with --host another host's; without the
                          name, in a form
 kspaces kitty install    install the files kitty needs; kspaces kitty check says if they are current

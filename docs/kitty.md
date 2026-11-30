@@ -2,49 +2,26 @@
 
 ## Spaces and sessions
 
-A space is a repository root, kept by this machine's kspaces server, as New space or `kspaces add` leaves
-it, or listed in the config; or an ad hoc space, a name with no repository, which the server keeps
-too. The server keeps the order of every space and its group, see [Order](sidebar.md#order). `kspaces
-import` has it keep the config's spaces and groups, so the config need no longer list them. Its worktrees
-come from `git worktree list`, so new ones show up on their own. Each worktree is a kitty session: the main worktree's is named after the space
+A space is a repository, or an ad hoc space: a name and a directory to start in, with no repository.
+This machine's kspaces server keeps both, as New space or `kspaces new-space` makes them, in
+`$XDG_STATE_HOME/kspaces/spaces.json`, with the order of every space and its group, see
+[Order](sidebar.md#order). A directory in a repository makes that repository's space; any other an ad hoc
+space. The config does not list spaces or groups: `spaces`, `groups` and a `[space.NAME]` table's `group`
+are ignored, which kspaces logs once. A repository's worktrees come from `git worktree list`, so new ones
+show up on their own. Each worktree is a kitty session: the main worktree's is named after the space
 (`gr`), a linked worktree's `SPACE@DIR` (`gr@dev`).
 
-An entry of `spaces` is the root's path, or an inline table of its `path` and any of the keys a
-`[space.NAME]` table takes, `group`, `layout`, `worktree_layout`, `pr_layout` and `issue_layout`, meaning
-the same:
+A `[space.NAME]` table, by the space's name, its directory's, takes `layout`, `worktree_layout`,
+`pr_layout` and `issue_layout`; a key it does not take is an error:
 
 ```toml
-spaces = [
-  { path = "~/projects/work/hubble-timescape", group = "work" },
-  { path = "~/projects/gr", group = "tools" },
-  "~/.dotfiles",
-]
-
-[space.gr]                     # by the space's name, its directory's
+[space.gr]
 worktree_layout = "agent"
 ```
 
-The inline form suits a setting or two, kept on the space's line; a `[space.NAME]` table suits more, or
-values too long for one line, as TOML's inline tables cannot span lines. The key is `path` rather than
-`name`: a space's name is its directory's, `hubble-timescape` here, and `name =` would read as a name
-to show it by. A space can use both, for different keys: the two are merged. A key set in both, or by
-two entries whose directories have one name, is an error naming them, rather than one silently winning.
-An inline table needs a non-empty `path`, and a key a `[space.NAME]` table does not take is an error.
-Moving a space in the sidebar moves its inline table whole, with its comments; adding one appends its
-path.
-
 Spaces can be put in groups, such as work and personal, which the [sidebar](sidebar.md#groups) lists each
-under a header of its own and can fold or hide:
-
-```toml
-groups = ["work", "personal"]  # the order of the groups; any other after them, by name
-spaces = [{ path = "~/projects/gr", group = "work" }]
-```
-
-A space with no `group` is in none, and is listed before the groups, under no header. Only kspaces.toml
-says a space's group: a group is about how every space is shown, so a space's
-[own config](#per-space-config) setting `group` is an error. `groups` cannot name a group twice; a group
-it names that no space is in is left out.
+under a header of its own and can fold or hide. `kspaces group new|rename|remove` and the sidebar make
+them, and moving a space puts it in one. A space in no group is listed before the groups, under no header.
 
 Opening a worktree:
 
@@ -185,7 +162,7 @@ ls` has them: its id, its own process, its program, the command lines in the for
 its user variables, and its directory. kspaces' own windows are left out.
 
 **Listing.** The sidebar runs `list` at each refresh, with every window. `spaces` names the provider's
-spaces; one no configured space is named after is a topic space, below. Each session P is:
+spaces; one no space this machine keeps is named after is a topic space, below. Each session P is:
 
 | Field | |
 | --- | --- |
@@ -233,7 +210,7 @@ discards one that has ended, and `move` puts one in another space, which the pro
 `remove-space` removes one of its spaces, refusing as it must, such as one that still holds sessions, or
 `default`. kspaces confirms `kill`, `remove` and `remove-space`, and refreshes after each.
 
-**Topic spaces.** A space in `spaces` that no configured space has the name of is listed with the sessions in
+**Topic spaces.** A space in `spaces` that no space this machine keeps has the name of is listed with the sessions in
 no space, as a topic space: one kitty session of its name, opened with a shell tab in the home directory, and
 its sessions its own, as a worktree's are.
 
@@ -558,16 +535,11 @@ a program does when it starts again, are not kept.
 ## More config files
 
 The config can be split across files: `~/.config/kspaces/kspaces.toml`, then every `.toml` file in
-`~/.config/kspaces/conf.d`, by name, hidden ones left out. A `conf.d/work.toml` kept out of dotfiles can add a job's spaces,
-groups, commands and layouts, and kspaces.toml stays the same on every machine:
+`~/.config/kspaces/conf.d`, by name, hidden ones left out. A `conf.d/work.toml` kept out of dotfiles can add a job's commands
+and layouts, and kspaces.toml stays the same on every machine:
 
 ```toml
 # conf.d/work.toml
-spaces = [
-  { path = "~/projects/work/api", group = "work" },
-  { path = "~/projects/work/web", group = "work" },
-]
-
 [space.api]                    # a key kspaces.toml's [space.api] does not set
 worktree_layout = "review"
 
@@ -578,22 +550,17 @@ tabs = [{ panes = [{ command = "gr" }] }]
 
 They add up as one file saying all of it would:
 
-- `spaces`, `groups`, `[[commands]]` and `[[layouts]]` are listed one file's after another's. kspaces.toml's
-  `groups` can name a group only another file has spaces in: `groups = ["work", "tools"]` puts `work` first
-  where `conf.d/work.toml` exists, and a group no space is in is left out elsewhere.
-- `[space.NAME]` tables, and inline `spaces` entries, are merged by key.
+- `[[commands]]` and `[[layouts]]` are listed one file's after another's.
+- `[space.NAME]` tables are merged by key.
 - Every other setting, `launch`, `sessions`, `layout`, a key of `[worktrees]`, `[sidebar]` or `[kitty]`, and
-  each key of a space, is one file's to set. Set in two files, or a command, layout or group defined in two,
+  each key of a space, is one file's to set. Set in two files, or a command or layout defined in two,
   it is an error naming both, rather than one silently winning.
 
 An error in one file names that file, and one only the files together have, such as a layout running a
 command none defines, names the directory. Without kspaces.toml the other files are the config.
 
-Edits go to the file they belong to, checked with the other files: adding a space appends it to
-kspaces.toml; saving a layout replaces it in the last file that has it, and adds a new one to kspaces.toml.
-Moving a space reorders its own file's `spaces`. The sidebar lists a group's spaces as the files do, one
-file's after another's, so moving a space before one from a file earlier than its own is an error, and
-the files are left as they were.
+Saving a layout replaces it in the last file that has it, checked with the other files, and adds a new
+one to kspaces.toml.
 
 ### Per-host config
 
@@ -605,12 +572,10 @@ Overlays beside kspaces.toml are read after the rest, on the machines they are f
 - `kspaces.local.toml`, last, on every machine: for what stays out of dotfiles.
 
 An overlay for a host that is not this one is left alone. Commit `kspaces.mbp.toml` with kspaces.toml to
-list spaces on that host alone:
+set what that host alone uses:
 
 ```toml
 # kspaces.mbp.toml
-spaces = [{ path = "~/projects/nas", group = "home" }]
-
 [sidebar]
 width = 32                     # in place of kspaces.toml's
 
@@ -619,8 +584,8 @@ name = "gr"
 run = ["gr", "--wide"]
 ```
 
-An overlay adds its `spaces` as another file does, but takes the place of what the files before it set: a
-setting, a key of a space, a command or layout called the same. A group already listed stays where it was.
+An overlay takes the place of what the files before it set: a setting, a key of a space, a command or
+layout called the same.
 A later overlay does the same to an earlier one.
 
 ## Per-space config
@@ -650,8 +615,8 @@ tabs = [{ panes = [{ command = "test" }, { command = "claude", split = "right" }
 
 It can have `[[layouts]]`, `[[commands]]`, `layout`, `worktree_layout`, `pr_layout`, `issue_layout` and
 `[worktrees]`'s `dir`, `branch_prefix` and `delete_branch`, checked as kspaces.toml's are; anything else is
-an error naming the key, `spaces`, `launch`, `sessions`, `groups`, `[sidebar]`, `[kitty]` and `[space.NAME]`
-included, which only kspaces.toml has, and so is `group`, which is the space's `[space.NAME]`'s. For
+an error naming the key, `launch`, `sessions`, `[sidebar]`, `[kitty]` and `[space.NAME]` included, which only
+kspaces.toml has, and so is `group`, which the space's host keeps. For
 that space alone, in its forms, its rows' menus, opening its worktrees and `kspaces layout` and `kspaces
 run` in them, its layouts and commands are added to kspaces.toml's, one called as one of kspaces.toml's in
 that one's place, and a layout of either can run a command of either. Its `layout` and `worktree_layout`

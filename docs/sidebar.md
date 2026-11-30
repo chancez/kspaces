@@ -107,7 +107,7 @@ for it drops it. While any filter is on the funnel is lit, and the SPACES title 
 A right click on the SPACES title or its buttons, or on an empty row of the list, opens the list's menu:
 the sort modes, see [Order](#order), in a Filter section `Only what is not idle`, `Only open
 sessions` and `Hide suspended sessions`, each ticked while its filter is on, which turn them on and off, in a Rows section **Select**, see
-[Selecting](#selecting), and with [groups](#groups) configured a Groups section.
+[Selecting](#selecting), and with [groups](#groups) a Groups section.
 
 ### Tabs
 
@@ -125,10 +125,9 @@ shelved lists none.
 
 ## Groups
 
-A host keeps its groups, as it keeps its spaces' order, see [Order](#order); a configured space's group in
-kspaces.toml, see [groups](kitty.md#spaces-and-sessions), is where it starts, until it is moved. The spaces
+A host keeps its groups, as it keeps its spaces' order, see [Order](#order). The spaces
 in no group come first, under no header, after the sessions in no space; then each group, in the host's
-order, kspaces.toml's `groups` after it, those neither lists after by name, and a group the host keeps
+order, and a group the host keeps
 with no space in it yet shows with only its header. A group has a header row above its spaces, drawn as a divider rather than a
 row: a rule in the column of the spaces' fold triangles, the group's name in capitals, its fold icon,
 and the rule on to the right edge, all muted, as a quieter SPACES. The icon is an open folder while the
@@ -217,7 +216,7 @@ died counts for no state.
 `kspaces sessions kill ID...`, `remove ID...`, `move ID... [--to SPACE]` and `cleanup SPACE` act on the
 provider's sessions by their ids, each in a form; `--yes`, or `--to`, without asking.
 
-A space the provider lists that is no configured space's is a topic space: one kitty session named after
+A space the provider lists that is no kept space's is a topic space: one kitty session named after
 it, listed with the sessions in no space above the spaces, whether or not it has windows. Opening it makes
 the session with one shell tab in the home directory, as for any session in no space, and its sessions
 are its own, as a worktree's are. `default` is one too.
@@ -248,9 +247,8 @@ removed one's windows close, its host having ended what ran in them. Each machin
 of the space follows too. `kspaces edit-space [HOST:]NAME [--name NEW] [--dir DIR]` does the same, without
 either in the form; `rename-space [HOST:]NAME NEW` is its old name.
 
-A host keeps the order of its spaces and their groups, ad hoc and configured alike: first the configured
-spaces it holds no place for, in the config's order and groups, then the rest in the order it keeps, each
-in its group there. A repository the host keeps is a space as a configured one is, to every command.
+A host keeps the order of its spaces and their groups, repositories and ad hoc spaces alike, each in its
+group there.
 
 Without a provider, or one that does not list, there are no running worktrees and no topic spaces, and
 nothing says so. A list that fails leaves the last one that did not showing, so a provider restarting
@@ -261,7 +259,7 @@ under the sidebar blanks nothing; after three failures in a row it is asked agai
 
 With [other hosts](kitty.md#other-hosts) in the config, the list is by host: a row for each, this machine
 first by its short hostname, then the rest by name, and under it what the list has of that host. Each
-host's spaces are its copies, see [the stories](stories.md): this machine's are its configured spaces, and
+host's spaces are its copies, see [the stories](stories.md): this machine's are the spaces its server keeps, and
 another host's are its own, as its kspaces server says, with their worktrees there and their git state.
 Each host's sessions in no space are under it, another host's by their space's name, and its sessions no
 window shows are its own spaces' alone. A host the provider lists sessions on but the config does not name
@@ -323,8 +321,7 @@ while a filter is on, nor by dragging in the [select mode](#selecting), where a 
 them. Dragging a space onto another group's space, or onto its header, first in it, moves the space into
 that group; onto a session in no space, first in no group. Groups are not reordered by moving: they keep
 the order the host keeps. Moving a space keeps the order of every space and its group on this machine's
-kspaces server, in `$XDG_STATE_HOME/kspaces/spaces.json`, configured spaces too: the config is left as it
-is, and a configured space's group there gives way to the one it was moved into. Moving a worktree keeps its
+kspaces server, in `$XDG_STATE_HOME/kspaces/spaces.json`. Moving a worktree keeps its
 space's order, by the worktrees' directories, in `$XDG_STATE_HOME/kspaces/state.json`. Either moves the order of
 every sidebar.
 
@@ -425,7 +422,7 @@ group, and New space.
 | Space | Fold / Unfold worktrees | `space` | hide or show a space's linked worktrees |
 | Space | Clean up worktrees | `p` | remove the space's linked worktrees that look done with, and its missing ones, on a space's row |
 | Space | Hide / Unhide space | `H` | list the space apart, under the folded [hidden spaces](#hidden-spaces), on its host, or in its group again; on a space's own row |
-| Space | Remove space | `D` | take a configured space out of the config, its repository kept, or remove an ad hoc or topic space, ending its sessions, on its host for another host's, closing its kitty sessions, in a form; on a space's row |
+| Space | Remove space | `D` | forget a repository's space, the repository kept, or remove an ad hoc or topic space, ending its sessions, on its host for another host's, closing its kitty sessions, in a form; on a space's row |
 | Space | Trust space config | | show what the space's own config adds, and trust it, in a form; while its `.kspaces.toml` is untrusted or changed |
 | Group | Fold / Unfold group | `space` | hide or show a group's spaces, on its header |
 | Hidden | Fold / Unfold hidden spaces | `space` | hide or show the hidden spaces, on their header |
@@ -628,15 +625,13 @@ shelves an idle session and detaches a busy one, so a removed worktree's session
 space's main worktree. `--sessions end`, `shelve` or `leave` on `kspaces close` and `kspaces remove-space
 --yes` choose without the form; `kspaces remove` has no `--sessions`, and always ends them. Suspend session has no choice: it is shelving them.
 
-**Remove space** takes a configured space out of the config, as text, its entry with its own comments and
-its `[space.NAME]` tables, from the file that has them; the repository stays as it is. A topic space is
+**Remove space** has the host forget a repository's space; the repository stays as it is. A topic space is
 removed from the provider with its `remove-space`, which refuses `default` and a space that still holds
 sessions, so a topic space's sessions are only ended, never shelved or left. Either way the space's kitty
 sessions close and their saved files go, as nothing lists them under a space any more, and the provider's
-sessions in it get the `sessions` choice: ended, a configured space's provider space is removed too; left
-running or shelved, it stays, listed as a topic space holding them. Under another host, a repository its
-kspaces.toml lists is taken out of it there, as here, and one its server keeps is forgotten, the
-repository and the provider's sessions there left as they are. `kspaces remove-space [HOST:]NAME` opens the
+sessions in it get the `sessions` choice: ended, a repository's provider space is removed too; left
+running or shelved, it stays, listed as a topic space holding them. Under another host, a repository is
+forgotten there, the repository and the provider's sessions there left as they are. `kspaces remove-space [HOST:]NAME` opens the
 same form; it runs as a kitty background process, so an error is shown by kitty.
 
 **Remove worktree** shows the directory, the session's windows and the files that are not committed, which
