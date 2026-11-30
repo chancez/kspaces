@@ -181,8 +181,7 @@ func TabsKey(session string) string {
 	return "tabs:" + session
 }
 
-// WithTabs is rows with, under each worktree's row whose session has two tabs or more, a row for each of
-// them, from tabs, kitty's, but for a session folded says is: a folded space's row, which stands for its
+// WithTabs is rows with, under each worktree's row whose session has windows, a row for each of its tabs, from tabs, kitty's, but for a session folded says is: a folded space's row, which stands for its
 // worktrees, has none, nor a missing worktree's.
 func WithTabs(rows []Row, tabs map[string][]kitty.SessionTab, folded func(session string) bool) []Row {
 	if len(tabs) == 0 {
@@ -195,7 +194,7 @@ func WithTabs(rows []Row, tabs map[string][]kitty.SessionTab, folded func(sessio
 			continue
 		}
 		ts := tabs[r.Worktree.Session]
-		if len(ts) < 2 || folded(r.Worktree.Session) {
+		if len(ts) == 0 || folded(r.Worktree.Session) {
 			continue
 		}
 		for i := range ts {

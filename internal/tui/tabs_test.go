@@ -14,18 +14,18 @@ import (
 )
 
 // tabsFixture is fixture with gr@dev, the sidebar's own session, in two tabs, its own the first, and
-// docs@notes in one.
+// default in one.
 func tabsFixture() spaces.Snapshot {
 	snap := fixture(time.Now())
 	snap.Kitty.Tabs = map[string][]kitty.SessionTab{
-		"gr@dev":     {{ID: 1, Window: 11, Title: "nvim main.go", Program: "nvim"}, {ID: 2, Window: 25, Title: "~/src/gr", Program: "zsh"}},
-		"docs@notes": {{ID: 3, Window: 13, Title: "make", Program: "make"}},
+		"gr@dev":  {{ID: 1, Window: 11, Title: "nvim main.go", Program: "nvim"}, {ID: 2, Window: 25, Title: "~/src/gr", Program: "zsh"}},
+		"default": {{ID: 3, Window: 12, Title: "make", Program: "make"}},
 	}
 	return snap
 }
 
 // A session of two tabs or more lists them under its worktree's row, each by its icon, for what runs in it,
-// and its title, the sidebar's own marked; one of one tab lists none. T folds them away, for good, and
+// and its title, the sidebar's own marked, one of one tab too. T folds them away, for good, and
 // lists them again; a tab's row has no box to tick and no popup, and offers opening it and folding them.
 // A click on one focuses its window.
 func TestSessionTabs(t *testing.T) {
@@ -36,8 +36,10 @@ func TestSessionTabs(t *testing.T) {
 	dev := e.row("gr@dev")
 	listed := []string{here + blocked + "dev pr/me/dev", here + "  \ue62b  nvim main.go", "    \uf120  ~/src/gr"}
 	lines := func() []string { return e.spacesScreen()[headerRows+dev : headerRows+dev+3] }
-	if got := lines(); !reflect.DeepEqual(got, listed) {
-		t.Errorf("tabs:\n%q\nwant\n%q", got, listed)
+	def := e.row("default")
+	one := []string{"  " + termIcon + "default", "    \uf489  make"}
+	if got := []any{lines(), e.spacesScreen()[headerRows+def : headerRows+def+2]}; !reflect.DeepEqual(got, []any{listed, one}) {
+		t.Errorf("tabs:\n%q\nwant\n%q", got, []any{listed, one})
 	}
 
 	// Focus puts the cursor on the session's row, not on one of its tabs'.

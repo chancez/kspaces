@@ -479,8 +479,8 @@ func TestNewSpaceRoot(t *testing.T) {
 	}
 }
 
-// A worktree's session of two tabs or more lists them under its row, but folded; a folded space's row, a
-// session of one tab and a missing worktree list none.
+// A worktree's session lists its tabs under its row, one tab too, but folded; a folded space's row and a
+// missing worktree list none.
 func TestWithTabs(t *testing.T) {
 	spaces := []Space{
 		{Name: "gr", Root: "/src/gr", Worktrees: []Worktree{{Session: "gr", Path: "/src/gr"}, {Session: "gr@dev", Path: "/w/dev"}}, Missing: []Worktree{{Session: "gr@gone"}}},
@@ -500,7 +500,7 @@ func TestWithTabs(t *testing.T) {
 		}
 		got = append(got, rowNames([]Row{r})...)
 	}
-	want := []string{"gr", "  tab 1 gr", "  tab 2 gr", "gr@dev", "gr@gone", "", "docs (folded)", "", "kitty"}
+	want := []string{"gr", "  tab 1 gr", "  tab 2 gr", "gr@dev", "gr@gone", "", "docs (folded)", "", "kitty", "  tab 9 kitty"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
