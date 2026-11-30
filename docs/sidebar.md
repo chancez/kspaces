@@ -695,7 +695,9 @@ worktree's; one with windows open is refused, and `--yes` deletes without asking
 [Per-space config](kitty.md#per-space-config) says: each command and the line it runs, each layout and
 what each of its panes runs, and the settings it sets. Trust, `y`, trusts what it shows; a file with an
 error says what it is, and cannot be trusted until fixed. `kspaces trust [PATH]` does the same for the
-space PATH is in; `--yes` without asking, `--revoke` to forget it.
+space PATH is in; `--yes` without asking, `--revoke` to forget it. On another host's copy the form shows
+the file as that host has it, merged with its config, and the host trusts it (`kspaces trust --host HOST
+SPACE`), as it is the host that runs its commands.
 
 **Add repository** has a field for a directory,
 filled in with the repository of the window the sidebar is beside, and shows the root it adds: the top of

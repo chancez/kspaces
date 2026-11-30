@@ -59,8 +59,8 @@ func TestPopupSizeFlag(t *testing.T) {
 }
 
 // --from in a window of another host's copy opens the copy's remove and new worktree forms, new's for the
-// copy's space, on a tab and from a base given, and the clean up form of its space; what has no form for a
-// copy says so.
+// copy's space, on a tab and from a base given, and the trust and clean up forms of its space; what has no
+// form for a copy says so.
 func TestPopupInCopy(t *testing.T) {
 	dir, config := t.TempDir(), t.TempDir()
 	log := filepath.Join(dir, "calls")
@@ -119,7 +119,8 @@ func TestPopupInCopy(t *testing.T) {
 		{Form: "new --host white gr"},
 		{Form: "new --host white --base dev gr"},
 		{Form: "new --host white --from-pr gr"},
-		unsupported, unsupported, unsupported, unsupported,
+		unsupported, unsupported, unsupported,
+		{Form: "trust --host white gr"},
 		{Form: "cleanup --host white gr"},
 	}
 	if !reflect.DeepEqual(got, want) {

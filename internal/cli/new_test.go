@@ -70,6 +70,15 @@ func (h recordingHost) NewIssueWorktree(root string, issue int, branch, base str
 	return spaces.Worktree{Path: root + "/.worktrees/issue", Branch: branch, Session: "homelab@issue"}, nil
 }
 
+func (h recordingHost) SpaceFile(root string) (spaces.SpaceFile, error) {
+	return spaces.SpaceFile{Path: root + "/.kspaces.toml", Data: []byte("[worktrees]\nbranch_prefix = \"cz\"\n")}, nil
+}
+
+func (h recordingHost) Trust(root string, data []byte, revoke bool) error {
+	*h.asked = append(*h.asked, fmt.Sprintf("trust %s %q %v", root, data, revoke))
+	return nil
+}
+
 func (h recordingHost) NewWorktree(root, branch, base string) (spaces.Worktree, error) {
 	*h.asked = append(*h.asked, root+" "+branch+" "+base)
 	return spaces.Worktree{Path: root + "/.worktrees/dns", Branch: branch, Session: "homelab@dns"}, nil

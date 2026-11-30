@@ -26,10 +26,15 @@ type trustForm struct {
 	data []byte
 	file config.SpaceFile
 	// bad is what is wrong with the file, which cannot be trusted until fixed.
-	bad   error
-	busy  bool
-	err   error
-	width int
+	bad error
+	// host is the host whose copy's file it is, empty for this machine's, and path where the file is.
+	host string
+	path string
+	// trusts trusts the content shown: here, or on the copy's host.
+	trusts func(data []byte) error
+	busy   bool
+	err    error
+	width  int
 	// zones and buttons are where the last frame drew its buttons, and what each runs, for a click.
 	zones   map[string][]look.Zone
 	buttons controls[*trustForm]
@@ -39,7 +44,9 @@ type trustedMsg struct{ err error }
 
 // newTrustForm is the form for trusting data, space's file, with global the config it merges with.
 func newTrustForm(global config.Config, space spaces.Space, data []byte) *trustForm {
-	f := &trustForm{th: look.New(true), global: global, space: space, data: data}
+	path := space.ConfigPath()
+	f := &trustForm{th: look.New(true), global: global, space: space, data: data, path: path,
+		trusts: func(data []byte) error { return spaces.Trust(path, data) }}
 	f.file, f.bad = config.ParseSpaceFile(string(data))
 	if f.bad == nil {
 		_, f.bad = global.WithSpace(space.Name, f.file)
@@ -52,8 +59,8 @@ func (f *trustForm) Init() tea.Cmd { return nil }
 // trust trusts the content shown and leaves.
 func (f *trustForm) trust() tea.Cmd {
 	f.busy, f.err = true, nil
-	path, data := f.space.ConfigPath(), f.data
-	return func() tea.Msg { return trustedMsg{spaces.Trust(path, data)} }
+	trusts, data := f.trusts, f.data
+	return func() tea.Msg { return trustedMsg{trusts(data)} }
 }
 
 func (f *trustForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -164,8 +171,13 @@ func (f *trustForm) render() string {
 		}
 		return lines
 	}
-	lines := []string{line(look.Heading("Trust " + f.space.Name + "'s config")), ""}
-	lines = append(lines, line(th.Cut(width, look.Muted(config.Tilde(f.space.ConfigPath())))...), "")
+	heading, path := "Trust "+f.space.Name+"'s config", config.Tilde(f.path)
+	if f.host != "" {
+		// Its home is not this machine's.
+		heading, path = heading+" on "+f.host, f.host+":"+f.path
+	}
+	lines := []string{line(th.Cut(width, look.Heading(heading))...), ""}
+	lines = append(lines, line(th.Cut(width, look.Muted(path))...), "")
 	if f.bad != nil {
 		lines = text(lines, look.Error(f.bad.Error()))
 		lines = text(append(lines, ""), look.Text("Fix it, then trust it."))
@@ -209,26 +221,73 @@ func RunTrust(ctx context.Context, cfg config.Config, path string, yes, revoke b
 	if err != nil {
 		return err
 	}
-	file := space.ConfigPath()
-	if revoke {
-		return spaces.Revoke(file)
+	if !revoke {
+		return runTrustForm(ctx, readSpaceFile(cfg, space), yes)
 	}
-	data, err := os.ReadFile(file)
-	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("%s has no %s", space.Name, config.SpaceFileName)
+	return spaces.Revoke(space.ConfigPath())
+}
+
+// readSpaceFile is the trust form of space's file as it is now, here.
+func readSpaceFile(cfg config.Config, space spaces.Space) func() (*trustForm, error) {
+	return func() (*trustForm, error) {
+		data, err := os.ReadFile(space.ConfigPath())
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("%s has no %s", space.Name, config.SpaceFileName)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return newTrustForm(cfg, space, data), nil
 	}
+}
+
+// runTrustForm runs the form read makes, or with yes trusts its file as it is without asking.
+func runTrustForm(ctx context.Context, read func() (*trustForm, error), yes bool) error {
+	f, err := read()
 	if err != nil {
 		return err
 	}
-	f := newTrustForm(cfg, space, data)
 	if yes {
 		if f.bad != nil {
-			return fmt.Errorf("%s: %w", config.Tilde(file), f.bad)
+			return fmt.Errorf("%s: %w", config.Tilde(f.path), f.bad)
 		}
-		return spaces.Trust(file, data)
+		return f.trusts(f.data)
 	}
 	if err := runPopup(ctx, f); err != nil {
 		return fmt.Errorf("running the trust form: %w", err)
 	}
 	return nil
+}
+
+// RunTrustCopy is RunTrust for host's copy of the space query names, its root or name there: its file
+// as the host has it, which the host trusts or forgets.
+func RunTrustCopy(ctx context.Context, cfg config.Config, host, query string, yes, revoke bool) error {
+	h, hangUp, err := spaces.HostOf(cfg, host)
+	if err != nil {
+		return err
+	}
+	defer hangUp()
+	space, err := copySpace(h, host, query)
+	if err != nil {
+		return err
+	}
+	if revoke {
+		return h.Trust(space.Root, nil, true)
+	}
+	return runTrustForm(ctx, func() (*trustForm, error) { return copyTrustForm(cfg, h, host, space) }, yes)
+}
+
+// copyTrustForm is the trust form of space, host's copy, whose server is h: its file as the host has it,
+// merged with the host's config, and trusted there.
+func copyTrustForm(cfg config.Config, h spaces.Host, host string, space spaces.Space) (*trustForm, error) {
+	file, err := h.SpaceFile(space.Root)
+	if err != nil {
+		return nil, fmt.Errorf("asking %s: %w", host, err)
+	}
+	// An untrusted copy's config is the host's own, its file left out.
+	f := newTrustForm(space.ConfigOf(cfg), space, file.Data)
+	f.host, f.path = host, file.Path
+	root := space.Root
+	f.trusts = func(data []byte) error { return h.Trust(root, data, false) }
+	return f, nil
 }

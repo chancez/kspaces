@@ -268,3 +268,62 @@ func TestTrustFormBroken(t *testing.T) {
 		t.Error("y trusted a broken file")
 	}
 }
+
+// trustingHost is a host whose space file is data, recording what it is asked to trust.
+type trustingHost struct {
+	spaces.Host
+	data    string
+	trusted *[]string
+}
+
+func (h trustingHost) SpaceFile(root string) (spaces.SpaceFile, error) {
+	return spaces.SpaceFile{Path: root + "/.kspaces.toml", Data: []byte(h.data)}, nil
+}
+
+func (h trustingHost) Trust(root string, data []byte, revoke bool) error {
+	*h.trusted = append(*h.trusted, fmt.Sprintf("%s %q %v", root, data, revoke))
+	return nil
+}
+
+// Another host's copy's trust form shows its file as the host has it, merged with the host's config, and
+// has the host trust the content shown; nothing is trusted here.
+func TestTrustFormCopy(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	hostCfg := config.Config{Commands: []config.Command{{Name: "review", Run: []string{"gr"}}}}
+	space := spaces.Space{Name: "homelab", Root: "/home/me/homelab", Untrusted: true, Config: &hostCfg,
+		Worktrees: []spaces.Worktree{{Path: "/home/me/homelab", Session: "white:homelab", Host: "white"}}}
+	trusted := new([]string)
+	text := "[[commands]]\nname = \"review\"\nrun = [\"gr\", \"--watch\"]\n"
+	f, err := copyTrustForm(config.Config{}, trustingHost{data: text, trusted: trusted}, "white", space)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Update(tea.WindowSizeMsg{Width: 70, Height: 30})
+	screen := formScreen(f)
+	_, cmd := f.Update(keyMsg("y"))
+	if cmd == nil {
+		t.Fatal("y ran nothing")
+	}
+	f.Update(cmd())
+	type result struct {
+		Screen  []string
+		Trusted []string
+		Here    map[string]string
+	}
+	got := result{screen, *trusted, state.Load().Trust}
+	want := result{
+		Screen: []string{
+			"", "  Trust homelab's config on white", "",
+			"  white:/home/me/homelab/.kspaces.toml", "",
+			"  Its commands run in homelab's worktrees once trusted, until it", "  changes:", "",
+			"  Commands",
+			"    review: gr --watch  in place of the global one",
+			"",
+			"   Trust y    Cancel n", "",
+		},
+		Trusted: []string{`/home/me/homelab "[[commands]]\nname = \"review\"\nrun = [\"gr\", \"--watch\"]\n" false`},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%q\nwant\n%q", got, want)
+	}
+}

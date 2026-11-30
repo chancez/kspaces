@@ -382,6 +382,12 @@ func AskTrust(cfg config.Config, st kitty.State, root string) error {
 	return launchForm(cfg, st, listPanel, "trust", root)
 }
 
+// AskTrustCopy opens the trust form of host's copy of the space at root, or of that name, there, in a
+// popup as AskTrust's.
+func AskTrustCopy(cfg config.Config, st kitty.State, host, root string) error {
+	return launchForm(cfg, st, listPanel, "trust", "--host", host, root)
+}
+
 // AskReply opens the form that replies to window, in a popup as NewWorktree's, of a list's size, as it
 // shows the window's screen.
 func AskReply(cfg config.Config, st kitty.State, window int) error {

@@ -274,7 +274,8 @@ kspaces resume SESSION   open a suspended session again, after confirming; HOST:
 kspaces sessions kill|remove ID...  kill or remove the session provider's sessions, after confirming;
 kspaces sessions move ID...  move them to another space, in a form; cleanup SPACE: the ones of a space no window shows
 kspaces trust [PATH]     trust the .kspaces.toml of the space PATH is in, after seeing what it adds in a
-  --yes, --revoke        form; --yes without asking, --revoke to forget it
+  --yes, --revoke        form; --yes without asking, --revoke to forget it; --host HOST that host's copy
+  --host HOST            of the space PATH names there, its file trusted on the host
 kspaces reply WINDOW_ID [TEXT]  type TEXT and Enter into a window without switching to it; no TEXT: a form
   --no-enter             showing its screen; --no-enter sends TEXT alone, as for a single key
 kspaces remove-space [HOST:]NAME  take a space out of the config, or a topic space out of the provider,

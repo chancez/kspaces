@@ -330,9 +330,14 @@ var (
 	rowTrustConfig = &rowAction{
 		title:   "Trust space config",
 		section: sectionSpace,
+		// Another host's copy's too, whose file its host shows and trusts.
+		remote: true,
 		// Its file is there, but not trusted as it is: never, or not since it changed.
 		applies: func(_ spaces.Snapshot, r spaces.Row) bool { return !r.Other && r.Space.Untrusted },
 		ask: func(snap spaces.Snapshot, r spaces.Row) error {
+			if r.Remote() {
+				return spaces.AskTrustCopy(*snap.Config, snap.Kitty, r.Worktree.Host, r.Space.Root)
+			}
 			return spaces.AskTrust(*snap.Config, snap.Kitty, r.Space.Root)
 		},
 	}

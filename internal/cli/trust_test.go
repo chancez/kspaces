@@ -83,3 +83,35 @@ func TestTrust(t *testing.T) {
 		t.Errorf("got\n%q\nwant\n%q", got, want)
 	}
 }
+
+// trust --host has the host trust its copy's file as it has it, by the space's name or root there, or
+// forget it with --revoke; nothing is trusted here.
+func TestTrustOnHost(t *testing.T) {
+	asked := useHomelab(t)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	var errs []string
+	for _, args := range [][]string{
+		{"trust", "--host", "white", "--yes", "homelab"},
+		{"trust", "--host", "white", "--revoke", "/home/me/homelab"},
+		{"trust", "--host", "white", "--yes"},
+	} {
+		var out bytes.Buffer
+		cmd := (&app{stdout: &out, stderr: &out}).rootCommand()
+		cmd.SetArgs(args)
+		if err := cmd.Execute(); err != nil {
+			errs = append(errs, err.Error())
+		}
+	}
+	type result struct {
+		Asked []string
+		Errs  []string
+	}
+	got := result{*asked, errs}
+	want := result{
+		Asked: []string{`trust /home/me/homelab "[worktrees]\nbranch_prefix = \"cz\"\n" false`, `trust /home/me/homelab "" true`},
+		Errs:  []string{"--host needs the space on that host, its root or name"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
