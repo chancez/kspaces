@@ -50,11 +50,13 @@ are the directory's. A second server for the directory, as one started where `KS
 names another socket, is refused, and a client that would start it says which server holds the directory,
 to run kspaces as it was started or stop it.
 
-**Versions.** The first message each way says the protocol's version and kspaces' own. A client of a newer
-protocol than its local server asks it to exit and starts its own, as after installing a new kspaces; a
-client of an older one fails, saying to restart kitty, so an old sidebar never replaces a newer server.
-A remote server of another protocol is an error on that host's rows: an older one's names the host and
-its version, to update there.
+**Versions.** The first message each way says the protocol's version and kspaces' own, and the server its
+host's name. A client of a newer protocol than its local server asks it to exit and starts its own, as
+after installing a new kspaces; a client of an older one fails, saying to restart kitty, so an old sidebar
+never replaces a newer server. Another host's server is not the client's to replace: an older protocol
+there is an error on that host's rows naming the host, by its name or its ssh destination, and its
+version, to update kspaces there. So is a server there of the same protocol that answers `no method` or
+`no edit`, as one built before what it was asked was added. A newer one fails as a newer local one does.
 
 ## Protocol
 
@@ -73,9 +75,9 @@ JSON, one message per line, over the socket, or over ssh to another host:
 | `refresh` | `{}` | `{}`; git and gh are asked again at the next load |
 | `subscribe` | `{}` | the host data; then `update`s with it whenever it changes |
 | `exit` | `{}` | `{}`, then the server exits |
-| `new-worktree` | `{"root", "branch", "base", "dir"}` | the host data with it |
-| `remove-worktree` | `{"path", "delete_branch", "force"}` | the host data without it |
-| `new-space` | `{"name", "dir", "root", "group"}` | `{}`; an ad hoc space by its name, or a repository by its root, the host keeps, in the host data's `ad_hoc`, checked and resolved there |
+| `new-worktree` | `{"root", "branch", "base"}` | the worktree made, `{"Path", "Branch", "Session", ...}`; `base` empty for the main worktree's branch |
+| `remove-worktree` | `{"path", "force", "delete_branch", "force_branch"}` | `{}` |
+| `new-space` | `{"name", "dir", "root", "group"}` | the space kept, `{"name", "dir", "root", "group", ...}`: an ad hoc space by its name, or a repository by its root, in the host data's `ad_hoc` too, checked and resolved there |
 | `remove-space` | `{"name"}` | `{}`; ends the provider's sessions in it there, removes the provider's space, and forgets it |
 | `complete-dir` | `{"prefix"}` | the host's directories the path typed completes to, `~/` for its home, as a form completes a directory there |
 | `edit-spaces` | a `SpaceEdit`: `{"op", "key", "group", "name", "keys", ...}` | `{}`; places, arranges, renames and hides the spaces the host keeps, and makes, renames, orders and removes its groups, in the host data's `ad_hoc` and `groups` |
@@ -98,7 +100,9 @@ kspaces = "kspaces"      # the kspaces to run there
 A client reaches another host by `ssh DEST KSPACES server proxy`, which connects its stdin and stdout to
 that host's server, starting it as a local client would. ssh does the authentication; the remote host needs
 kspaces installed, not kitty. A host that does not answer keeps its last host data, marked stale on the hosts
-tab, and is asked again with a backoff.
+tab, and is asked again with a backoff. ssh's keepalives hang up on a link that stops answering, as when
+the laptop sleeps, within 30 seconds; a call not answered in a minute gives its connection up, and the
+next connects again. A refresh in the sidebar has each host that answers `refresh` and load again too.
 
 ## Copies
 
