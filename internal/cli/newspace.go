@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"context"
+
 	"github.com/spf13/cobra"
 
 	"github.com/chancez/kspaces/internal/config"
@@ -22,42 +24,49 @@ host's, and the provider's sessions in it are filed under its name. Without NAME
 that asks for them.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cfg, err := config.Load()
-			if err != nil {
-				return err
-			}
 			var host, name string
 			if len(args) > 0 {
 				host, name = spaces.SplitCopy(args[0])
 			}
-			if name == "" && dir == "" {
-				return tui.RunNewSpace(cmd.Context(), cfg, host, dir, group)
-			}
-			h, hangUp := spaces.ThisHost(), func() {}
-			if host != "" {
-				if h, hangUp, err = spaces.HostOf(cfg, host); err != nil {
-					return err
-				}
-			} else if dir, err = spaces.AdHocDir(dir); err != nil {
-				return err
-			}
-			defer hangUp()
-			made, err := h.NewSpace(spaces.AdHocSpace{Name: name, Dir: dir, Group: group})
-			if err != nil {
-				return err
-			}
-			if stay {
-				return nil
-			}
-			wt, err := spaces.MadeWorktree(cfg, host, made, dir)
-			if err != nil {
-				return err
-			}
-			return spaces.OpenAdHoc(cfg, wt)
+			return makeSpace(cmd.Context(), host, name, dir, group, stay, name == "" && dir == "")
 		},
 	}
 	cmd.Flags().StringVar(&dir, "dir", "", "the directory its windows start in, the host's home directory by default; another host's as that host has it")
 	cmd.Flags().BoolVar(&stay, "background", false, "make it without switching to it")
 	cmd.Flags().StringVar(&group, "group", "", "put it in this group of its host's")
 	return cmd
+}
+
+// makeSpace makes a space on host, empty for this machine, named name or after dir, a repository's when
+// dir is in one, see spaces.LocalHost.NewSpace, in group, and switches to it but with stay; with form, in
+// the new space form, dir and group filled in.
+func makeSpace(ctx context.Context, host, name, dir, group string, stay, form bool) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if form {
+		return tui.RunNewSpace(ctx, cfg, host, dir, group)
+	}
+	h, hangUp := spaces.ThisHost(), func() {}
+	if host != "" {
+		if h, hangUp, err = spaces.HostOf(cfg, host); err != nil {
+			return err
+		}
+	} else if dir, err = spaces.AdHocDir(dir); err != nil {
+		return err
+	}
+	defer hangUp()
+	made, err := h.NewSpace(spaces.AdHocSpace{Name: name, Dir: dir, Group: group})
+	if err != nil {
+		return err
+	}
+	if stay {
+		return nil
+	}
+	wt, err := spaces.MadeWorktree(cfg, host, made, dir)
+	if err != nil {
+		return err
+	}
+	return spaces.OpenAdHoc(cfg, wt)
 }

@@ -62,9 +62,9 @@ func TestOpenMenu(t *testing.T) {
 	want := []string{
 		menuRule("Sort"), "\uf00c Manual", "  Activity", "  Status",
 		menuRule("Filter"), "  Only what is not idle", "\uf00c Only open sessions", "  Hide suspended sessions",
-		menuRule("Rows"), "  Select", menuRule("Space"), "  New space                 a", "  Add repository            A", menuRule("Groups"), "  New group", menuRule(""),
+		menuRule("Rows"), "  Select", menuRule("Space"), "  New space                 a", menuRule("Groups"), "  New group", menuRule(""),
 	}
-	if got := e.screen()[1:17]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[1:16]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu with the filter on:\n%q\nwant\n%q", got, want)
 	}
 	e.click(fmt.Sprintf(menuZone, 4), tea.MouseLeft)

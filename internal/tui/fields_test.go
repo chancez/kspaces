@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
@@ -122,15 +123,15 @@ func TestSaveLayoutFormClickField(t *testing.T) {
 	}
 }
 
-// A click on the add space form's path puts its cursor there.
-func TestAddSpaceFormClickField(t *testing.T) {
-	f := newAddSpaceForm(nil, nil, "/src/gr", "")
+// A click in a one-line field's text puts its cursor there.
+func TestLineFieldClick(t *testing.T) {
+	f := newNewSpaceForm(config.Config{}, "", "/src/gr")
 	f.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
+	f.View()
 	clickInto(t, f, "/src/gr", 4)
 	typeInto(f, "x")
-	want := []string{"", "  Add a repository", "", "  repository /srcx/gr", "", "  /srcx/gr is not a directory", "", "   Add    Cancel esc", ""}
-	if got := formScreen(f); !reflect.DeepEqual(got, want) {
-		t.Errorf("clicked:\n%q\nwant\n%q", got, want)
+	if got, want := f.dir.Value(), "/srcx/gr"; got != want {
+		t.Errorf("clicked and typed: %q, want %q", got, want)
 	}
 }
 

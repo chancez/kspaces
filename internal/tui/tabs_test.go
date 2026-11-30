@@ -70,7 +70,7 @@ func TestSessionTabs(t *testing.T) {
 	e.press("v")
 	_, ticks := e.m.tick(tab)
 	e.press("esc")
-	if got := []any{titles, popup == nil, ticks}; !reflect.DeepEqual(got, []any{[]string{"Open", "Fold tabs", "New space", "Add repository"}, true, false}) {
+	if got := []any{titles, popup == nil, ticks}; !reflect.DeepEqual(got, []any{[]string{"Open", "Fold tabs", "New space"}, true, false}) {
 		t.Errorf("a tab's row: menu, no popup, no box: %q", got)
 	}
 

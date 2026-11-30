@@ -2,8 +2,8 @@
 
 ## Spaces and sessions
 
-A space is a repository root, kept by this machine's kspaces server, as Add repository or `kspaces add`
-leaves it, or listed in the config; or an ad hoc space, a name with no repository, which the server keeps
+A space is a repository root, kept by this machine's kspaces server, as New space or `kspaces add` leaves
+it, or listed in the config; or an ad hoc space, a name with no repository, which the server keeps
 too. The server keeps the order of every space and its group, see [Order](sidebar.md#order). `kspaces
 import` has it keep the config's spaces and groups, so the config need no longer list them. Its worktrees
 come from `git worktree list`, so new ones show up on their own. Each worktree is a kitty session: the main worktree's is named after the space
@@ -757,8 +757,8 @@ With no other session open it fails, saying so in kitty's output, as the other a
 The form actions open the sidebar's forms in a popup for the focused window, on its session, worktree or
 space: `kspaces_new`, `kspaces_new_pr` and `kspaces_new_issue` create a worktree, `kspaces_remove`,
 `kspaces_cleanup`, `kspaces_close`, `kspaces_suspend`, `kspaces_layout NAME`, `kspaces_save_layout`,
-`kspaces_run NAME` and `kspaces_trust` act on what they say, and `kspaces_add` adds the repository of the
-window's directory. Each runs its command with `--from @active-kitty-window-id`, as `kspaces_pick` does in
+`kspaces_run NAME` and `kspaces_trust` act on what they say, and `kspaces_add` makes a space of the window's
+directory, a repository's when it is in one. Each runs its command with `--from @active-kitty-window-id`, as `kspaces_pick` does in
 a panel, and kitty appends a mapping's words, such as the layout's or command's name, to it.
 
 The watcher and the actions find `kspaces` the way kitty's `launch` does: kitty's `exe_search_path`, its

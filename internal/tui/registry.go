@@ -79,12 +79,11 @@ type spacesSubject struct{ group, host string }
 type menuSubject struct{}
 
 // pickerSubject is the picker, formSubject the new worktree form, removeSubject the remove worktree form,
-// closeSubject the close session form and addSubject the add space form.
+// and closeSubject the close session form.
 type pickerSubject struct{}
 type formSubject struct{}
 type removeSubject struct{}
 type closeSubject struct{}
-type addSubject struct{}
 
 // endSessionsSubject is the form that ends the provider's sessions.
 type endSessionsSubject struct{}
@@ -502,16 +501,6 @@ var (
 		Run: func(m *sidebar, s spacesSubject) tea.Cmd {
 			m.remote = false
 			return m.newSpace(s.host, s.group)
-		},
-	}
-	// actAddSpace adds a repository to the spaces of the host under the cursor.
-	actAddSpace = &interact.Action[*sidebar, spacesSubject]{
-		Title:   "Add repository",
-		Name:    func(m *sidebar, s spacesSubject) string { return m.onHost("Add repository", s.host) },
-		Section: sectionSpace,
-		Run: func(m *sidebar, s spacesSubject) tea.Cmd {
-			m.remote = false
-			return m.addSpace(s.group, s.host)
 		},
 	}
 )
@@ -1300,40 +1289,6 @@ var (
 	actTrustQuit = quit[*trustForm, trustSubject]()
 )
 
-// The add space form's.
-var (
-	actAdd = &interact.Action[*addSpaceForm, addSubject]{
-		Title:   "add",
-		Applies: func(f *addSpaceForm, _ addSubject) bool { return !f.busy && f.problem == nil },
-		Run:     cmd[*addSpaceForm, addSubject]((*addSpaceForm).add),
-	}
-	actAddCancel    = quit[*addSpaceForm, addSubject]()
-	actAddClear     = clearDraft[*addSpaceForm, addSubject]()
-	actAddNextField = &interact.Action[*addSpaceForm, addSubject]{
-		Title: "next field",
-		Run:   cmd[*addSpaceForm, addSubject]((*addSpaceForm).nextField),
-	}
-	actAddPrevField = &interact.Action[*addSpaceForm, addSubject]{
-		Title: "previous field",
-		Run:   cmd[*addSpaceForm, addSubject]((*addSpaceForm).prevField),
-	}
-	actAddNextGroup = &interact.Action[*addSpaceForm, addSubject]{
-		Title:   "next group",
-		Applies: func(f *addSpaceForm, _ addSubject) bool { return f.onGroup() },
-		Run:     func(f *addSpaceForm, _ addSubject) tea.Cmd { return f.cycleGroup(1) },
-	}
-	actAddPrevGroup = &interact.Action[*addSpaceForm, addSubject]{
-		Title:   "previous group",
-		Applies: func(f *addSpaceForm, _ addSubject) bool { return f.onGroup() },
-		Run:     func(f *addSpaceForm, _ addSubject) tea.Cmd { return f.cycleGroup(-1) },
-	}
-	actAddList = &interact.Action[*addSpaceForm, addSubject]{
-		Title:   "list",
-		Applies: func(f *addSpaceForm, _ addSubject) bool { return !f.busy && f.onGroup() },
-		Run:     do[*addSpaceForm, addSubject](func(f *addSpaceForm) { f.group.openList() }),
-	}
-)
-
 // The reply form's. Every other key types.
 var (
 	actReplySend = &interact.Action[*replyForm, replySubject]{
@@ -1381,7 +1336,6 @@ var (
 	resumeKind      *interact.Kind[*resumeSessionForm, resumeSubject]
 	endSessionsKind *interact.Kind[*endSessionsForm, endSessionsSubject]
 	moveKind        *interact.Kind[*moveSessionsForm, moveSubject]
-	addKind         *interact.Kind[*addSpaceForm, addSubject]
 	cleanKind       *interact.Kind[*cleanupForm, cleanupSubject]
 	runKind         *interact.Kind[*runForm, runSubject]
 	layoutKind      *interact.Kind[*layoutForm, layoutSubject]
@@ -1422,7 +1376,6 @@ var (
 	theResumeForm      *interact.Place[*resumeSessionForm, resumeSubject]
 	theEndSessionsForm *interact.Place[*endSessionsForm, endSessionsSubject]
 	theMoveForm        *interact.Place[*moveSessionsForm, moveSubject]
-	theAddForm         *interact.Place[*addSpaceForm, addSubject]
 	theCleanup         *interact.Place[*cleanupForm, cleanupSubject]
 	theRunForm         *interact.Place[*runForm, runSubject]
 	theLayoutForm      *interact.Place[*layoutForm, layoutSubject]
@@ -1441,12 +1394,11 @@ var (
 func init() {
 	// Every row and the sidebar carry the list's own, so a row's menu offers them, even a row that has
 	// nothing else, and their keys work wherever the cursor is.
-	spacesKind = interact.NewKind(func(spacesSubject) string { return "Spaces" }, actNewSpace, actAddSpace)
+	spacesKind = interact.NewKind(func(spacesSubject) string { return "Spaces" }, actNewSpace)
 	theSpacesMenu = interact.List(spacesKind)
 	newGroupKind = interact.NewKind(func(newGroupSubject) string { return "Groups" }, actNewGroup)
 	theNewGroup = interact.List(newGroupKind)
 	spacesKind.Bind(actNewSpace, "a", "new space", "a")
-	spacesKind.Bind(actAddSpace, "A", "add a repository", "A")
 
 	entryKind = interact.NewKind(func(s entrySubject) string { return s.row.Space.Name },
 		actOpenWorktree, actOpenPlain, actRunCommand, actOpenLayout, actSaveAsLayout, actCloseSession, actSuspendSession, actOpenPR, actRemoveWorktree, actForgetSession, actNewWorktree, actNewWorktreeFromPR, actNewWorktreeFromIssue, actFold, actUnfold, actCleanup, actTrustConfig, actRenameSpaceRow, actHideWorktree, actShowWorktree, actHideSpace, actShowSpace, actRemoveSpaceRow, actFoldTabs, actUnfoldTabs, actSelectRow)
@@ -1713,18 +1665,6 @@ func init() {
 	trustKind.Bind(actTrustCancel, "n/esc", "cancel", "n", "esc")
 	trustKind.Bind(actTrustQuit, "ctrl+c", "quit", "ctrl+c")
 	theTrustForm = interact.List(trustKind)
-
-	addKind = interact.NewKind(func(addSubject) string { return "Add repository" },
-		actAddNextField, actAddPrevField, actAddNextGroup, actAddPrevGroup, actAddList, actAdd, actAddCancel, actAddClear)
-	addKind.Bind(actAddNextField, "tab", "next field", "tab", "down")
-	addKind.Bind(actAddPrevField, "shift+tab", "previous field", "shift+tab", "up")
-	addKind.Bind(actAddNextGroup, "left/right", "group", "right", "l")
-	addKind.Bind(actAddPrevGroup, "", "", "left", "h")
-	addKind.Bind(actAddList, "space", "list", "space")
-	addKind.Bind(actAdd, "enter", "add", "enter")
-	addKind.Bind(actAddCancel, "esc", "cancel", "esc", "ctrl+c")
-	addKind.Bind(actAddClear, "ctrl+r", "clear what was typed", "ctrl+r")
-	theAddForm = interact.List(addKind)
 
 	replyKind = interact.NewKind(func(replySubject) string { return "Reply" }, actReplySend, actReplyType, actReplyCancel, actReplyClear)
 	replyKind.Bind(actReplySend, "enter", "send", "enter")

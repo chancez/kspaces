@@ -3,7 +3,6 @@ package tui
 import (
 	"errors"
 	"fmt"
-	"os"
 	"reflect"
 	"regexp"
 	"slices"
@@ -203,9 +202,9 @@ func TestFoldGroupClick(t *testing.T) {
 	}
 
 	e.click(fmt.Sprintf(entryZone, work), tea.MouseRight)
-	want := []string{menuRule("Group"), menuItem("Fold group", "space"), " Rename group", menuRule("Space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"),
+	want := []string{menuRule("Group"), menuItem("Fold group", "space"), " Rename group", menuRule("Space"), " Select", menuItem("New space", "a"),
 		menuRule("Groups"), " New group", menuRule("")}
-	if got := e.screen()[y+1 : y+11]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[y+1 : y+10]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, want)
 	}
 	e.click(fmt.Sprintf(menuZone, 0), tea.MouseLeft)
@@ -224,13 +223,13 @@ func TestGroupsMenu(t *testing.T) {
 			menuRule("Sort"), "\uf00c Manual", "  Activity", "  Status",
 			menuRule("Filter"), "  Only what is not idle", "  Only open sessions", "  Hide suspended sessions",
 			menuRule("Rows"), "  Select",
-			menuRule("Space"), "  New space                 a", "  Add repository            A",
+			menuRule("Space"), "  New space                 a",
 			menuRule("Groups"), mark(work) + " work", mark(personal) + " personal", "  New group",
 			menuRule(""),
 		}
 	}
 	e.click(sortZone, tea.MouseRight)
-	if got := e.screen()[1:19]; !reflect.DeepEqual(got, menu(true, true)) {
+	if got := e.screen()[1:18]; !reflect.DeepEqual(got, menu(true, true)) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, menu(true, true))
 	}
 	type state struct {
@@ -245,13 +244,13 @@ func TestGroupsMenu(t *testing.T) {
 		}
 		return state{e.spacesScreen(), windows, savedHidden()}
 	}
-	e.click(fmt.Sprintf(menuZone, 9), tea.MouseLeft)
+	e.click(fmt.Sprintf(menuZone, 8), tea.MouseLeft)
 	hidden := state{groupsScreen("", homeHeader, groupKitty), []int{21, 23}, []string{"work"}}
 	if got := now(); e.m.menu != nil || !reflect.DeepEqual(got, hidden) {
 		t.Errorf("work hidden, menu open %v:\n%#v\nwant\n%#v", e.m.menu != nil, got, hidden)
 	}
 	e.click(sortZone, tea.MouseRight)
-	if got := e.screen()[1:19]; !reflect.DeepEqual(got, menu(false, true)) {
+	if got := e.screen()[1:18]; !reflect.DeepEqual(got, menu(false, true)) {
 		t.Errorf("menu with work hidden:\n%q\nwant\n%q", got, menu(false, true))
 	}
 	e.press("esc")
@@ -273,7 +272,7 @@ func TestGroupsMenu(t *testing.T) {
 	}
 
 	e.click(sortZone, tea.MouseRight)
-	e.click(fmt.Sprintf(menuZone, 9), tea.MouseLeft)
+	e.click(fmt.Sprintf(menuZone, 8), tea.MouseLeft)
 	shown := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupDocs, "", homeHeader, groupKitty), []int{20, 21, 22, 23}, nil}
 	if got := now(); !reflect.DeepEqual(got, shown) {
 		t.Errorf("work shown:\n%#v\nwant\n%#v", got, shown)
@@ -372,33 +371,6 @@ func TestDragAcrossGroups(t *testing.T) {
 		groupsConfig, []string{"/src/broken", "work:/src/docs", "work:/src/gr", "work:/src/kitty"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("docs onto work's header:\n%#v\nwant\n%#v", got, want)
-	}
-}
-
-// Add repository on a group's header, or on one of its spaces' rows, opens the form on that group; on a
-// session in no space, on none.
-func TestAddSpaceInGroup(t *testing.T) {
-	e := newGroupsEnv(t)
-	e.m.Update(tea.FocusMsg{})
-	calls := fakeKittenCalls(t)
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, at := range []int{e.headerRow("personal"), e.row("docs"), e.row("default")} {
-		e.m.cursor = at
-		if cmd := e.press("A"); cmd != nil {
-			cmd()
-		}
-	}
-	var got [][]string
-	for _, call := range calls() {
-		if i := slices.Index(call, exe); i >= 0 {
-			got = append(got, call[i+1:])
-		}
-	}
-	if want := [][]string{{"add", "--group", "personal"}, {"add", "--group", "work"}, {"add"}}; !reflect.DeepEqual(got, want) {
-		t.Errorf("launched %q\nwant %q", got, want)
 	}
 }
 

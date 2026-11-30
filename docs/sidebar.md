@@ -228,8 +228,8 @@ sees it, and it is listed among its host's spaces, its tab starting in its direc
 provider's sessions in it are filed in its space of the same name, so a topic space the provider already
 has is one under another name. **New space**, `a`, makes a space on the host under the cursor, as does the
 plus at the right end of the SPACES title on this machine: a form asks for a name, a directory, or both,
-and the host decides what it is. A directory in a repository there adds the repository, as Add repository
-does, named after it; any other directory makes an ad hoc space starting there, named as typed or after
+and the host decides what it is, as it was when the space was made. A directory in a repository there makes
+that repository's space, named after it; any other directory makes an ad hoc space starting there, named as typed or after
 the directory; a name alone, one starting in the host's home directory. It then opens the space. An ad hoc
 space is not tied to a directory: its tabs and panes can be anywhere. `kspaces new-space [HOST:]NAME
 [--dir DIR]`, or `--dir DIR` alone, does the same from a shell and switches to it; without either it
@@ -398,10 +398,10 @@ section names none. Each item shows its key at its right edge, when the sidebar 
 the label, and the key runs the item from the menu as it does on the row. `j` / `k` and the mouse go over
 the items only. `esc`, a click outside it, or a click in another window closes it. On a hover popup, a right click is on the entry it shows. On the SPACES
 title, its buttons or an empty row of the list, a right click opens the list's own menu, of the sort modes,
-the attention filter, New space and Add repository, and the groups with New group; see [Spaces](#spaces).
+the attention filter, New space, and the groups with New group; see [Spaces](#spaces).
 On the list by host these make the space or group on the host whose part of the list was clicked, the
 last host's below every row, this machine's above the list, and name the host. A group's header's has Fold group or Unfold
-group, New space, and Add repository.
+group, and New space.
 
 | Section | Item | Key | Does |
 |---|---|---|---|
@@ -431,7 +431,6 @@ group, New space, and Add repository.
 | Hidden | Fold / Unfold hidden spaces | `space` | hide or show the hidden spaces, on their header |
 | Space | Select | | turn on the [select mode](#selecting) with the row ticked, a group's header too |
 | Space | New space | `a` | make an ad hoc space on the cursor's host, in a form; on every row |
-| Space | Add repository | `A` | add a repository to the spaces of the cursor's host, in a form; on a group's header or its spaces' rows in that group |
 
 Each item that changes something opens a form in a popup, with buttons and keys to confirm or cancel: an
 overlay over the window beside the sidebar, or with `[sidebar] popup = "panel"` a centered panel of its own,
@@ -710,18 +709,10 @@ space PATH is in; `--yes` without asking, `--revoke` to forget it. On another ho
 the file as that host has it, merged with its config, and the host trusts it (`kspaces trust --host HOST
 SPACE`), as it is the host that runs its commands.
 
-**Add repository** has a field for a directory,
-filled in with the repository of the window the sidebar is beside, and shows the root it adds: the top of
-the directory's work tree, `~/` for the home directory. A directory in no repository, or a repository
-already in the spaces, is refused before you confirm. With spaces in [groups](#groups), a `group` choice
-below it puts the new space in one, `none` or the groups in the sidebar's order: from a group's header, or
-one of its spaces' rows, that group at first, else `none`. Add has this machine's kspaces server keep the
-repository, last, in the group chosen, see [Order](#order); the config is left as it is, and every command
-then has it as a space, as one the config lists. Every sidebar shows the new space at its next refresh.
-**Remove space** on such a space forgets it there, its repository left as it is. Under another host the
-form takes a path there, absolute or `~/` for its home, and that host's server finds the repository it is
-in and adds it; `kspaces add --host HOST PATH` does the same. `kspaces add [PATH] --group NAME` opens the form on a group. Left without adding, the form keeps
-its path and group for the next time it opens on the same PATH and group.
+`kspaces add [PATH]` is New space for a directory: the form with PATH filled in, or with `--yes` the
+space made at once, a repository's when PATH is in one; `--from WINDOW` fills in that window's directory,
+as the `kspaces_add` mapping does, `--group NAME` a group and `--host HOST` another host's, PATH a path
+there. **Remove space** on a repository's space forgets it there, the repository left as it is.
 
 **Reply**, on a status entry, is for answering a program that waits, a blocked one above all, without
 switching to it. It shows the last lines of the entry's window's screen that fit, with their colors,
@@ -788,7 +779,6 @@ sidebar's own session and goes after `enter`, `esc` or ten seconds without a key
 | `o` | open without the default layout, where it would open |
 | `b` | open the worktree's PR in the browser, when its row shows one |
 | `a` | make an ad hoc space, on the cursor's host |
-| `A` | add a repository to the spaces, under this machine |
 | `!` | focus the window that needs you most, wherever the cursor is |
 | `t` | reply to the cursor's status entry: write to its window without switching to it |
 | `x` | clear the done and failed records of the cursor's status entry, without focusing its window; see [Status](#status) |

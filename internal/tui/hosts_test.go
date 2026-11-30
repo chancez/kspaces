@@ -365,9 +365,8 @@ func TestByHostOpensAdHoc(t *testing.T) {
 	}
 }
 
-// a opens the form that makes a space on the host under the cursor, and A the one that adds a repository
-// there.
-func TestByHostAddSpace(t *testing.T) {
+// a opens the form that makes a space, of a repository or ad hoc, on the host under the cursor.
+func TestByHostNewSpace(t *testing.T) {
 	e := newSidebarEnv(t)
 	calls := fakeKittenCalls(t)
 	exe, err := os.Executable()
@@ -378,7 +377,7 @@ func TestByHostAddSpace(t *testing.T) {
 	e.m.Update(tea.FocusMsg{})
 	var got [][]string
 	for _, host := range []string{"white", ""} {
-		for _, key := range []string{"a", "A"} {
+		for _, key := range []string{"a"} {
 			e.m.cursor = e.hostHeaderRow(host)
 			before := len(calls())
 			if cmd := e.press(key); cmd != nil {
@@ -391,7 +390,7 @@ func TestByHostAddSpace(t *testing.T) {
 			}
 		}
 	}
-	want := [][]string{{"a", "new-space", "white:"}, {"A", "add", "--host", "white"}, {"a", "new-space"}, {"A", "add"}}
+	want := [][]string{{"a", "new-space", "white:"}, {"a", "new-space"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("launched %q\nwant %q", got, want)
 	}
@@ -504,8 +503,8 @@ func TestByHostListMenuHost(t *testing.T) {
 	got := [][]string{items(below), items(0)}
 	local := hostName("")
 	want := [][]string{
-		{"New space on white", "Add repository on white", "New group on white"},
-		{"New space on " + local, "Add repository on " + local, "New group on " + local},
+		{"New space on white", "New group on white"},
+		{"New space on " + local, "New group on " + local},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)

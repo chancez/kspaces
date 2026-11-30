@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/spaces"
 )
 
@@ -20,7 +22,7 @@ import (
 // anything is made; a directory in a repository adds the repository, and any other makes a space starting
 // there, named as typed or after it; it opens what it made.
 func TestNewSpaceForm(t *testing.T) {
-	home, _ := addSpaceEnv(t)
+	home := newSpaceEnv(t)
 	cfg := config.Config{}
 	f := newNewSpaceForm(cfg, "", "")
 	f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
@@ -242,4 +244,26 @@ func TestNewSpaceFormCompletes(t *testing.T) {
 	if !shown || completed != "~/sr" || f.focus != 2 {
 		t.Errorf("shown %v, completed to %q, focus %d, asked %q", shown, completed, f.focus, asked)
 	}
+}
+
+// newSpaceEnv is a home directory of the test's own with a repository, repo, with a directory in it, and a
+// directory in none, plain, and this machine's server, in memory.
+func newSpaceEnv(t *testing.T) string {
+	t.Helper()
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".state"))
+	spaces.UseHost(nil)
+	t.Cleanup(func() { spaces.UseHost(nil) })
+	for _, dir := range []string{filepath.Join(home, "repo", "sub"), filepath.Join(home, "plain"), filepath.Join(home, ".config", "kspaces")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gittest.At(t, filepath.Join(home, "repo"))
+	return home
 }

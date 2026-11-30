@@ -31,7 +31,6 @@ type popupModel interface {
 	keys() (sections []interact.Section, typing bool)
 }
 
-func (f *addSpaceForm) theme() *look.Theme       { return f.th }
 func (f *cleanupForm) theme() *look.Theme        { return f.th }
 func (f *closeSessionForm) theme() *look.Theme   { return f.th }
 func (f *forgetSessionForm) theme() *look.Theme  { return f.th }
@@ -46,7 +45,6 @@ func (f *errorForm) theme() *look.Theme          { return f.th }
 func (f *replyForm) theme() *look.Theme          { return f.th }
 func (m *picker) theme() *look.Theme             { return m.th }
 
-func (f *addSpaceForm) working() bool       { return f.busy }
 func (f *cleanupForm) working() bool        { return f.busy }
 func (f *closeSessionForm) working() bool   { return f.busy }
 func (f *forgetSessionForm) working() bool  { return f.busy }
@@ -59,7 +57,6 @@ func (f *saveLayoutForm) working() bool     { return f.busy }
 func (f *trustForm) working() bool          { return f.busy }
 func (m *picker) working() bool             { return m.choosing }
 
-func (f *addSpaceForm) failed() bool       { return f.err != nil }
 func (f *cleanupForm) failed() bool        { return f.err != nil }
 func (f *closeSessionForm) failed() bool   { return f.err != nil }
 func (f *forgetSessionForm) failed() bool  { return f.err != nil }
@@ -73,9 +70,6 @@ func (f *trustForm) failed() bool          { return f.err != nil }
 func (m *picker) failed() bool             { return m.err != nil }
 
 // A form with fields types ? but while a choice has focus, its list closed.
-func (f *addSpaceForm) keys() ([]interact.Section, bool) {
-	return interact.Help(f, theAddForm.Target(addSubject{})), !f.onGroup() || f.group.listOpen()
-}
 func (f *cleanupForm) keys() ([]interact.Section, bool) {
 	return interact.Help(f, theCleanup.Target(cleanupSubject{})), false
 }

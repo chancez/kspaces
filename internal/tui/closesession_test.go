@@ -182,3 +182,11 @@ func TestCloseSessionAppliesToCopy(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+func formScreen(f interface{ render() string }) []string {
+	var out []string
+	for _, l := range strings.Split(ansi.Strip(f.render()), "\n") {
+		out = append(out, strings.TrimRight(l, " "))
+	}
+	return out
+}

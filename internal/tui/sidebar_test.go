@@ -401,10 +401,10 @@ func TestRightClickMenu(t *testing.T) {
 	want := []string{
 		menuRule("Session"), " Open", " Save as layout", menuItem("Close session", "c"),
 		menuRule("Worktree"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
-		menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"),
+		menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"),
 		menuRule(""),
 	}
-	if got := e.screen()[y+1 : y+17]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[y+1 : y+16]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, want)
 	}
 	if got := e.highlighted(); !reflect.DeepEqual(got, []string{" Open"}) {
@@ -426,8 +426,8 @@ func TestRightClickMenu(t *testing.T) {
 	def := e.row("default")
 	e.click(fmt.Sprintf(entryZone, def), tea.MouseRight)
 	_, y = e.zone(fmt.Sprintf(entryZone, def))
-	want = []string{menuRule("Session"), " Open", menuItem("Close session", "c"), menuRule("Space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")}
-	if got := e.screen()[y+1 : y+9]; !reflect.DeepEqual(got, want) {
+	want = []string{menuRule("Session"), " Open", menuItem("Close session", "c"), menuRule("Space"), " Select", menuItem("New space", "a"), menuRule("")}
+	if got := e.screen()[y+1 : y+8]; !reflect.DeepEqual(got, want) {
 		t.Errorf("default's menu:\n%q\nwant\n%q", got, want)
 	}
 	// A click elsewhere closes it; a right click elsewhere opens that row's instead.
@@ -448,7 +448,7 @@ func TestMenuOneSection(t *testing.T) {
 	broken := len(e.m.rows) - 1
 	e.click(fmt.Sprintf(entryZone, broken), tea.MouseRight)
 	_, y := e.zone(fmt.Sprintf(entryZone, broken))
-	if got, want := e.screen()[y+1:y+7], []string{menuRule(""), menuItem("Hide space", "H"), menuItem("Remove space", "D"), menuItem("New space", "a"), menuItem("Add repository", "A"), menuRule("")}; !reflect.DeepEqual(got, want) {
+	if got, want := e.screen()[y+1:y+6], []string{menuRule(""), menuItem("Hide space", "H"), menuItem("Remove space", "D"), menuItem("New space", "a"), menuRule("")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("the broken space's menu:\n%q\nwant\n%q", got, want)
 	}
 }
@@ -465,10 +465,10 @@ func TestMenuNarrow(t *testing.T) {
 	want := []string{
 		"\u2500 Session \u2500\u2500", " Open", " Save as la\u2026", " Close sess\u2026",
 		"\u2500 Worktree \u2500", " Remove wor\u2026", " Hide workt\u2026",
-		"\u2500 Space \u2500\u2500\u2500\u2500", " New worktr\u2026", " New worktr\u2026", " New worktr\u2026", " Fold workt\u2026", " Select", " New space", " Add reposi\u2026",
+		"\u2500 Space \u2500\u2500\u2500\u2500", " New worktr\u2026", " New worktr\u2026", " New worktr\u2026", " Fold workt\u2026", " Select", " New space",
 		rule,
 	}
-	if got := e.screen()[y+1 : y+17]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[y+1 : y+16]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, want)
 	}
 }
@@ -639,10 +639,10 @@ func TestMenuAbove(t *testing.T) {
 	want := []string{
 		menuRule("Session"), " Open",
 		menuRule("Worktree"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
-		menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuItem("Add repository", "A"),
+		menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"),
 		menuRule(""),
 	}
-	if got := e.screen()[y-14 : y]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[y-13 : y]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu above row %d:\n%q\nwant\n%q", y, got, want)
 	}
 }

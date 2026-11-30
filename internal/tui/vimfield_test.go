@@ -62,14 +62,14 @@ func TestFieldNoVim(t *testing.T) {
 
 // A line field edits with vim as a text field does, in a form whose only field it is.
 func TestLineFieldVim(t *testing.T) {
-	f := newAddSpaceForm(nil, nil, "/src/gr", "")
+	f := newNameForm("New group", "name", "Make", "/src/gr", func(string) error { return nil }, nil, func(n string) string { return "Makes " + n })
 	f.theme().SetVim(true)
 	f.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
 	if _, cmd := f.Update(keyMsg("esc")); quits(cmd) {
 		t.Fatal("esc in insert mode left the form")
 	}
 	typeInto(f, "0xx")
-	if got, want := f.path.Value(), "rc/gr"; got != want {
+	if got, want := f.name.Value(), "rc/gr"; got != want {
 		t.Errorf("value %q, want %q", got, want)
 	}
 	if _, cmd := f.Update(keyMsg("esc")); !quits(cmd) {

@@ -287,8 +287,9 @@ kspaces remove PATH      close a linked worktree's session and remove the worktr
 kspaces cleanup SPACE    remove the worktrees whose PR is merged, upstream gone or branch merged, and the
   --session SESSION      missing ones, in a form; --session, repeated, lists those sessions in place of SPACE,
   --host HOST            HOST:SESSION another host's; --host HOST in that host's copy of SPACE
-kspaces add [PATH]       add the repository at PATH to this machine's spaces, or --host HOST's, in a form;
-  --yes, --group NAME    --yes without asking, --group in a group, PATH with --host a path there
+kspaces add [PATH]       make a space of PATH, a repository's when it is in one, on this machine or
+  --yes, --group NAME    --host HOST's, in the new space form; --yes without asking, --group in a group,
+                         PATH with --host a path there; the same as new-space --dir PATH
   --host HOST
 kspaces edit-space [HOST:]NAME  change an ad hoc space's --name, with its sessions and layout, once
   --name NEW, --dir DIR  closed here, or the --dir it starts in; without either, in a form

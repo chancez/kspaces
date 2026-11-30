@@ -184,8 +184,8 @@ func TestSidebarFormInPanel(t *testing.T) {
 	e := newSidebarEnv(t)
 	launched := fakeKitten(t)
 	e.m.cfg.Sidebar.Popup = config.PopupPanel
-	if msg := e.m.addSpace("", "")(); msg != nil {
-		t.Fatalf("adding a space said %v", msg)
+	if msg := e.m.newSpace("", "")(); msg != nil {
+		t.Fatalf("making a space said %v", msg)
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -194,7 +194,7 @@ func TestSidebarFormInPanel(t *testing.T) {
 	want := []string{
 		"@", "launch", "--type=os-panel", "--os-panel", "edge=center-sized", "--os-panel", "columns=90",
 		"--os-panel", "lines=24", "--os-panel", "focus-policy=exclusive", "--os-panel", "layer=overlay",
-		"--var=kspaces_form=1", "--var=kspaces_popup=1", "--env", "KSPACES_FROM=11", exe, "add",
+		"--var=kspaces_form=1", "--var=kspaces_popup=1", "--env", "KSPACES_FROM=11", exe, "new-space",
 	}
 	if got := launched(); !reflect.DeepEqual(got, want) {
 		t.Errorf("launched %q\nwant %q", got, want)
