@@ -4,6 +4,7 @@ package spaces
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -183,8 +184,15 @@ func Find(cfg config.Config, query string) (Space, error) {
 	return Space{}, fmt.Errorf("%s is not a configured space", query)
 }
 
-// Current is the space and worktree of st's current session, the space's file read as cfg's.
+// ErrOtherHost is a command asked of another host's copy that it does not do for one.
+var ErrOtherHost = errors.New("another host's worktree, which this does not support yet")
+
+// Current is the space and worktree of st's current session, the space's file read as cfg's; ErrOtherHost
+// for another host's copy.
 func Current(cfg config.Config, st kitty.State) (Space, Worktree, error) {
+	if isCopy(&cfg, st.Current) {
+		return Space{}, Worktree{}, fmt.Errorf("%s is %w", st.Current, ErrOtherHost)
+	}
 	for _, root := range cfg.Spaces {
 		s := LoadSpace(root)
 		for _, wt := range s.Worktrees {

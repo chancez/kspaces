@@ -178,22 +178,29 @@ func OpenCopy(cfg config.Config, host, session string, opts OpenOptions) error {
 	return OpenWorktree(cfg, st, wt, opts)
 }
 
+// HostCopy is the host and the session there of name, the kitty session of a copy, see CopyName, when cfg
+// names the host; ok is false for one of this machine's.
+func HostCopy(cfg config.Config, name string) (host, session string, ok bool) {
+	host, session = SplitCopy(name)
+	_, ok = cfg.Hosts[host]
+	return host, session, host != "" && ok
+}
+
 // isCopy says whether name is the kitty session of a copy of a host cfg names, which the hosts tab lists
 // under its host rather than as a session in no space.
 func isCopy(cfg *config.Config, name string) bool {
-	host, _ := SplitCopy(name)
-	_, ok := cfg.Hosts[host]
-	return host != "" && ok
+	_, _, ok := HostCopy(*cfg, name)
+	return ok
 }
 
-// AskNewCopyWorktree opens the form that creates a worktree in host's copy of the space at root, there,
-// in a popup as NewWorktree's.
+// AskNewCopyWorktree opens the form that creates a worktree in host's copy of the space at root, or of
+// that name, there, in a popup as NewWorktree's.
 func AskNewCopyWorktree(cfg config.Config, st kitty.State, host, root string) error {
 	return launchForm(cfg, st, formPanel, "new", "--host", host, root)
 }
 
-// AskRemoveCopyWorktree opens the form that removes host's worktree at path, in a popup as
-// AskRemoveWorktree's.
+// AskRemoveCopyWorktree opens the form that removes host's worktree at path, or whose session there path
+// is, in a popup as AskRemoveWorktree's.
 func AskRemoveCopyWorktree(cfg config.Config, st kitty.State, host, path string) error {
 	return launchForm(cfg, st, formPanel, "remove", "--host", host, path)
 }

@@ -37,7 +37,14 @@ host's worktree, closing its copy here first. HOST is one of [hosts] in the conf
 			case window != 0 && len(args) > 0:
 				return fmt.Errorf("--from removes the window's worktree; give no PATH")
 			case window != 0:
-				return a.popupForWorktree(window, func(cfg config.Config, st kitty.State, s spaces.Space, wt spaces.Worktree) error {
+				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
+					if h, session, ok := spaces.HostCopy(cfg, st.Current); ok {
+						return spaces.AskRemoveCopyWorktree(cfg, st, h, session)
+					}
+					s, wt, err := spaces.Current(cfg, st)
+					if err != nil {
+						return err
+					}
 					if wt.Path == s.Worktrees[0].Path {
 						return fmt.Errorf("%s is the main worktree of %s, which cannot be removed", config.Tilde(wt.Path), s.Name)
 					}

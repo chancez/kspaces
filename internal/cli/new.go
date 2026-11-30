@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -52,6 +53,14 @@ func (a *app) newCommand() *cobra.Command {
 				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
 					var space spaces.Space
 					var err error
+					if h, session, ok := spaces.HostCopy(cfg, st.Current); ok && query == "" {
+						if fromPR || fromIssue || base != "" {
+							return fmt.Errorf("--from-pr, --from-issue and --base in %s: %w", st.Current, spaces.ErrOtherHost)
+						}
+						// The copy's space, by its name there.
+						name, _, _ := strings.Cut(session, "@")
+						return spaces.AskNewCopyWorktree(cfg, st, h, name)
+					}
 					if query == "" {
 						space, _, err = spaces.Current(cfg, st)
 					} else {
