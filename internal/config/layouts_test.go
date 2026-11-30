@@ -8,7 +8,6 @@ import (
 // layoutCommands are the commands the layouts below use: two asking for a prompt the same way, and one
 // with none.
 const layoutCommands = `
-spaces = ["/src/gr", "/src/kitty"]
 
 [[commands]]
 name = "claude"

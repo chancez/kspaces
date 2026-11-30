@@ -10,6 +10,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gittest"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // Removing a repository's space ends the provider's sessions in it, closes its kitty sessions and forgets
@@ -43,7 +44,8 @@ func TestRemoveRepositorySpace(t *testing.T) {
 			{"id": "b", "space": "` + name + `", "state": "shelved"}, {"id": "c", "space": "other", "state": "running"}]}`,
 	}, nil)
 	kitten := fakeKittenLs(t, dir, `[{"tabs": [{"windows": [{"id": 10, "session_name": "`+name+`"}]}]}]`)
-	cfg := config.Config{Spaces: []string{r.Dir}, Provider: []string{"prov"}, SessionsDir: sessions}
+	spacestest.Keep(t, r.Dir)
+	cfg := config.Config{Provider: []string{"prov"}, SessionsDir: sessions}
 	plan, err := PlanSpaceRemoval(cfg, name)
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +119,7 @@ func TestRemoveKeptSpace(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(cfgPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(cfgPath, []byte("spaces = [\"/src/kitty\"]\n"), 0o644); err != nil {
+	if err := os.WriteFile(cfgPath, []byte("# mine\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ThisHost().NewSpace(AdHocSpace{Root: r.Dir, Group: "work"}); err != nil {
@@ -143,7 +145,7 @@ func TestRemoveKeptSpace(t *testing.T) {
 	hd, _ := ThisHost().Load(false)
 	data, _ := os.ReadFile(cfgPath)
 	got := []any{hd.AdHoc, string(data)}
-	if want := []any{[]AdHocSpace{}, "spaces = [\"/src/kitty\"]\n"}; !reflect.DeepEqual(got, want) {
+	if want := []any{[]AdHocSpace{}, "# mine\n"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

@@ -9,7 +9,6 @@ import (
 
 // savedCommands are what the saved layouts below run.
 const savedCommands = `# mine
-spaces = ["/src/gr"] # the one
 
 [[commands]]
 name = "claude"

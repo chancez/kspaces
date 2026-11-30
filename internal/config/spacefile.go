@@ -54,9 +54,8 @@ type spaceFileWorktrees struct {
 }
 
 // globalOnly are the global config's keys a space file cannot have: they are about every space, or name
-// spaces, which a space's own file has no say in. group is its host's
-// server's to keep, there for a file that sets it at its top, as it sets its layouts.
-var globalOnly = []string{"spaces", "launch", "sessions", "provider", "keeper", "sidebar", "kitty", "editor", "space", "groups", "group", "hosts"}
+// spaces, which a space's own file has no say in.
+var globalOnly = []string{"launch", "sessions", "provider", "keeper", "sidebar", "kitty", "editor", "space", "hosts"}
 
 // ParseSpaceFile reads a space file, its commands checked as the global config's are. Its layouts are
 // checked when merged, by Config.WithSpace, as they can run the global config's commands. A key it does
@@ -84,8 +83,6 @@ func ParseSpaceFile(data string) (SpaceFile, error) {
 	switch {
 	case slices.Contains(global, "space"):
 		return SpaceFile{}, fmt.Errorf("space tables are for the global config; a space's file sets its own layout, worktree_layout, pr_layout and issue_layout at the top")
-	case slices.Contains(global, "group"):
-		return SpaceFile{}, fmt.Errorf("a space's group is kept by its host's kspaces server, see kspaces group")
 	case len(global) > 0:
 		return SpaceFile{}, fmt.Errorf("only the global config can have %s", strings.Join(global, ", "))
 	case len(unknown) > 0:

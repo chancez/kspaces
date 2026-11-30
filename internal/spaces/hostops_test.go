@@ -11,6 +11,7 @@ import (
 	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/gittest"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // A host's server creates a worktree where the space's config puts it, and removes one ending the
@@ -38,7 +39,8 @@ func TestHostWorktrees(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("KITTY_INSTALLATION_DIR", "")
-	cfg := config.Config{Spaces: []string{r.Dir}, Provider: []string{filepath.Join(bin, "prov")}, Worktrees: config.Worktrees{Dir: ".worktrees", BranchPrefix: "pr/me"}}
+	spacestest.Keep(t, r.Dir)
+	cfg := config.Config{Provider: []string{filepath.Join(bin, "prov")}, Worktrees: config.Worktrees{Dir: ".worktrees", BranchPrefix: "pr/me"}}
 
 	wt, err := CreateOnHost(cfg, r.Dir, "pr/me/dev", "")
 	if err != nil {
@@ -73,7 +75,8 @@ func TestHostPRAndIssueWorktrees(t *testing.T) {
 	fakeGH(t, map[string]string{
 		"3": `{"headRefName":"feat","headRepositoryOwner":{"id":"U_1","login":"o"},"isCrossRepository":false,"number":3,"title":"Add feat","url":"https://github.com/o/r/pull/3"}`,
 	})
-	cfg := config.Config{Spaces: []string{root}, Worktrees: config.Worktrees{Dir: ".worktrees", BranchPrefix: "pr/me"}}
+	spacestest.Keep(t, root)
+	cfg := config.Config{Worktrees: config.Worktrees{Dir: ".worktrees", BranchPrefix: "pr/me"}}
 	type result struct {
 		Typed, Listed PR
 		PRWT, IssueWT Worktree
@@ -129,7 +132,8 @@ func TestHostClosing(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "prov"), []byte(prov), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Config{Spaces: []string{r.Dir}, Provider: []string{filepath.Join(bin, "prov")}, Worktrees: config.Worktrees{Dir: ".worktrees"}}
+	spacestest.Keep(t, r.Dir)
+	cfg := config.Config{Provider: []string{filepath.Join(bin, "prov")}, Worktrees: config.Worktrees{Dir: ".worktrees"}}
 	dev, err := ClosingOnHost(cfg, name+"@dev")
 	if err != nil {
 		t.Fatal(err)

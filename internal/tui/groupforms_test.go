@@ -57,7 +57,7 @@ func TestGroupForms(t *testing.T) {
 func TestGroupHeaderActions(t *testing.T) {
 	e := newGroupsEnv(t)
 	calls := fakeKittenCalls(t)
-	newConfig(t, groupsConfig)
+	keepFixture(t, groupsConfig)
 	if err := spaces.ThisHost().EditSpaces(spaces.SpaceEdit{Op: spaces.EditNewGroup, Group: "play"}); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestGroupHeaderActions(t *testing.T) {
 // it there; the host's server keeps the order, the rows showing it at once.
 func TestMoveGroups(t *testing.T) {
 	e := newGroupsEnv(t)
-	newConfig(t, groupsConfig)
+	keepFixture(t, groupsConfig)
 	e.m.Update(tea.FocusMsg{})
 	headers := func() []string {
 		var out []string

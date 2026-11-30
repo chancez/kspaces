@@ -77,12 +77,8 @@ func (f *editSpaceForm) typed() (name, dir string) {
 // this machine a directory that is none. Another host's are that host's to check.
 func (f *editSpaceForm) problem() error {
 	name, dir := f.typed()
-	cfg := f.cfg
-	if f.host != "" {
-		cfg = config.Config{}
-	}
 	if name != f.old {
-		if err := spaces.CheckAdHocName(cfg, name); err != nil {
+		if err := spaces.CheckSpaceName(name, f.host == ""); err != nil {
 			return err
 		}
 		if slices.Contains(f.taken, name) {

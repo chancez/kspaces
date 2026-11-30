@@ -126,7 +126,7 @@ func TestLoadFilesLegacy(t *testing.T) {
 		{"config.toml", "the config is kspaces.toml now; rename config.toml to it"},
 		{"work.toml", "move work.toml into conf.d, where the other config files are read from"},
 	} {
-		dir := configDir(t, map[string]string{c.name: "spaces = [\"~/api\"]\n"})
+		dir := configDir(t, map[string]string{c.name: "layout = \"x\"\n"})
 		if _, err := Load(); err == nil || err.Error() != dir+": "+c.want {
 			t.Errorf("%s: %v", c.name, err)
 		}
@@ -165,7 +165,7 @@ func TestLoadFilesErrors(t *testing.T) {
 // files: kspaces.toml's layout can run work.toml's command.
 func TestSaveLayoutFiles(t *testing.T) {
 	dir := configDir(t, map[string]string{
-		"kspaces.toml":     "spaces = [\"~/a\"]\n",
+		"kspaces.toml":     "# mine\n",
 		"conf.d/work.toml": "[[commands]]\nname = \"gr\"\nrun = [\"gr\"]\n\n[[layouts]]\nname = \"review\"\ntabs = [{ panes = [{}] }]\n",
 	})
 	l := Layout{Name: "review", Tabs: []LayoutTab{{Panes: []Pane{{Command: "gr"}}}}}
@@ -180,7 +180,7 @@ func TestSaveLayoutFiles(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(dir, "conf.d/work.toml"))
 	got := []string{string(a), string(b)}
 	want := []string{
-		"spaces = [\"~/a\"]\n\n[[layouts]]\nname = \"new\"\n[[layouts.tabs]]\npanes = [\n  { command = \"gr\" },\n]\n",
+		"# mine\n\n[[layouts]]\nname = \"new\"\n[[layouts.tabs]]\npanes = [\n  { command = \"gr\" },\n]\n",
 		"[[commands]]\nname = \"gr\"\nrun = [\"gr\"]\n\n[[layouts]]\nname = \"review\"\n[[layouts.tabs]]\npanes = [\n  { command = \"gr\" },\n]\n",
 	}
 	if !reflect.DeepEqual(got, want) {

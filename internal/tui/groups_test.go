@@ -23,9 +23,6 @@ import (
 // order, and broken in none.
 func groupsFixture() spaces.Snapshot {
 	snap := fixture(time.Now())
-	cfg := *snap.Config
-	cfg.Spaces = []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"}
-	snap.Config = &cfg
 	// The groups this machine's server keeps the spaces in.
 	groups := map[string]string{"gr": "work", "docs": "work", "kitty": "personal"}
 	for i := range snap.Spaces {
@@ -291,14 +288,13 @@ func mark(chosen bool) string {
 // space alone in its group, or in none, stays put.
 func TestMoveKeysInGroup(t *testing.T) {
 	e := newGroupsEnv(t)
-	cfg := newConfig(t, orderConfig)
+	keepFixture(t, orderConfig)
 	type state struct {
 		Screen, Cursor []string
-		Config         string
 		Kept           []string
 	}
-	now := func() state { return state{e.spacesScreen(), e.highlighted(), cfg(), keptOrder(t)} }
-	unmoved := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupDocs, "", homeHeader, groupKitty), []string{groupGr[0]}, orderConfig, []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"}}
+	now := func() state { return state{e.spacesScreen(), e.highlighted(), keptOrder(t)} }
+	unmoved := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupDocs, "", homeHeader, groupKitty), []string{groupGr[0]}, []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"}}
 
 	e.m.Update(tea.FocusMsg{})
 	e.press("k", "K")
@@ -307,7 +303,7 @@ func TestMoveKeysInGroup(t *testing.T) {
 	}
 	e.press("J")
 	moved := state{groupsScreen("", workHeader, groupDocs, "", groupGr[0], groupGr[1], groupGr[2], "", homeHeader, groupKitty), []string{groupGr[0]},
-		orderConfig, []string{"/src/broken", "work:/src/docs", "work:/src/gr", "personal:/src/kitty"}}
+		[]string{"/src/broken", "work:/src/docs", "work:/src/gr", "personal:/src/kitty"}}
 	if got := now(); !reflect.DeepEqual(got, moved) {
 		t.Errorf("J on gr:\n%#v\nwant\n%#v", got, moved)
 	}
@@ -334,7 +330,7 @@ func TestMoveKeysInGroup(t *testing.T) {
 	}
 }
 
-// groupsConfig is groupsFixture's spaces as kspaces.toml lists them, each with its group.
+// groupsConfig lists groupsFixture's spaces, each with its group, for keepListed to keep.
 const groupsConfig = "# Mine.\nspaces = [\n  { path = \"/src/gr\", group = \"work\" }, # work\n  # the terminal\n" +
 	"  { path = \"/src/kitty\", group = \"personal\" },\n  { path = \"/src/docs\", group = \"work\" },\n  \"/src/broken\",\n]\n"
 
@@ -343,24 +339,23 @@ const groupsConfig = "# Mine.\nspaces = [\n  { path = \"/src/gr\", group = \"wor
 // empty stays, until it is removed.
 func TestDragAcrossGroups(t *testing.T) {
 	e := newGroupsEnv(t)
-	cfg := newConfig(t, groupsConfig)
+	keepFixture(t, groupsConfig)
 	type state struct {
 		Screen []string
-		Config string
 		Kept   []string
 	}
-	now := func() state { return state{e.spacesScreen(), cfg(), keptOrder(t)} }
+	now := func() state { return state{e.spacesScreen(), keptOrder(t)} }
 	e.pressOn("kitty", headerRows+e.row("docs"))
 	e.letGo(headerRows + e.row("docs"))
 	want := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupKitty, "", groupDocs, "", homeHeader),
-		groupsConfig, []string{"/src/broken", "work:/src/gr", "work:/src/kitty", "work:/src/docs"}}
+		[]string{"/src/broken", "work:/src/gr", "work:/src/kitty", "work:/src/docs"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("kitty onto docs:\n%#v\nwant\n%#v", got, want)
 	}
 	e.pressOn("docs", headerRows+e.row("default"))
 	e.letGo(headerRows + e.row("default"))
 	want = state{[]string{spacesTitle, "", "  " + termIcon + "default", "", groupDocs, "", groupBroken, "", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupKitty, "", homeHeader},
-		groupsConfig, []string{"/src/docs", "/src/broken", "work:/src/gr", "work:/src/kitty"}}
+		[]string{"/src/docs", "/src/broken", "work:/src/gr", "work:/src/kitty"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("docs onto default:\n%#v\nwant\n%#v", got, want)
 	}
@@ -368,7 +363,7 @@ func TestDragAcrossGroups(t *testing.T) {
 	e.pressOn("docs", headerRows+e.headerRow("work"))
 	e.letGo(headerRows + e.headerRow("work"))
 	want = state{groupsScreen("", workHeader, groupDocs, "", groupGr[0], groupGr[1], groupGr[2], "", groupKitty, "", homeHeader),
-		groupsConfig, []string{"/src/broken", "work:/src/docs", "work:/src/gr", "work:/src/kitty"}}
+		[]string{"/src/broken", "work:/src/docs", "work:/src/gr", "work:/src/kitty"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("docs onto work's header:\n%#v\nwant\n%#v", got, want)
 	}
@@ -436,7 +431,7 @@ func keptHidden(t *testing.T) []string {
 // does the same, a linked worktree's row hides its space, and a session in no space has neither.
 func TestHideSpace(t *testing.T) {
 	e := newGroupsEnv(t)
-	newConfig(t, groupsConfig)
+	keepFixture(t, groupsConfig)
 	type state struct {
 		Screen []string
 		Kept   []string
@@ -547,7 +542,7 @@ func TestMoveWithHidden(t *testing.T) {
 	snap.Folded = map[string]bool{spaces.HiddenKey: true}
 	e.m.Update(snap)
 	e.m.render()
-	newConfig(t, groupsConfig)
+	keepFixture(t, groupsConfig)
 	unmoved := groupsScreen("", homeHeader, groupKitty, "", workHeader, groupGr[0], groupGr[1], groupGr[2], "", headerLine(false, "HIDDEN", 30),
 		"  \u25bc "+repoIcon+"docs main", "    \uf110  notes notes")
 	now := func() []any { return []any{e.spacesScreen(), keptOrder(t)} }
@@ -584,7 +579,7 @@ func TestMoveWithHidden(t *testing.T) {
 // its host has it so, after which the loads are as they say. A failed edit lets go of it.
 func TestHideOutlivesStaleLoad(t *testing.T) {
 	e := newGroupsEnv(t)
-	newConfig(t, groupsConfig)
+	keepFixture(t, groupsConfig)
 	docsHidden := func() bool {
 		return slices.ContainsFunc(e.m.rows, func(r spaces.Row) bool { return r.Group != nil && r.Group.Hidden })
 	}
@@ -620,7 +615,7 @@ func TestHideOutlivesStaleLoad(t *testing.T) {
 // mode; Unhide shows once a hidden one is ticked, and shows them again.
 func TestHideSelected(t *testing.T) {
 	e := newGroupsEnv(t)
-	newConfig(t, groupsConfig)
+	keepFixture(t, groupsConfig)
 	var run func(cmd tea.Cmd)
 	run = func(cmd tea.Cmd) {
 		if cmd == nil {
@@ -682,7 +677,7 @@ func TestHiddenRowsFaint(t *testing.T) {
 // drag. Unhide worktree on one of them lists it with the others again.
 func TestHiddenWorktreesRow(t *testing.T) {
 	e := newGroupsEnv(t)
-	newConfig(t, groupsConfig)
+	keepFixture(t, groupsConfig)
 	snap := groupsFixture()
 	for i := range snap.Spaces {
 		if snap.Spaces[i].Name == "gr" {

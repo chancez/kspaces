@@ -12,14 +12,15 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gittest"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // An ad hoc space is named as cm names a space, and is not default nor a repository's space.
-func TestCheckAdHocName(t *testing.T) {
-	cfg := config.Config{Spaces: []string{"/src/gr"}}
+func TestCheckSpaceName(t *testing.T) {
+	spacestest.Keep(t, "/src/gr")
 	got := map[string]bool{}
 	for _, name := range []string{"scratch", "incident-123", ".dotfiles", "a.b_c", "", ".", "..", "has space", "a/b", "default", "gr", string(make([]byte, 65))} {
-		got[name] = CheckAdHocName(cfg, name) == nil
+		got[name] = CheckSpaceName(name, true) == nil
 	}
 	want := map[string]bool{"scratch": true, "incident-123": true, ".dotfiles": true, "a.b_c": true, "": false, ".": false, "..": false,
 		"has space": false, "a/b": false, "default": false, "gr": false, string(make([]byte, 65)): false}
@@ -36,7 +37,7 @@ func TestAdHocSpaces(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte("spaces = []\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte(""), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(t.TempDir(), "state")
@@ -176,41 +177,19 @@ func TestRemoveAdHocSpace(t *testing.T) {
 	})
 }
 
-// The repositories this machine's server keeps are the config's spaces, to every command, the config's own
-// list ignored; an entry of a repository's space's place, from before, is one of them.
-func TestKeptRootsInConfig(t *testing.T) {
-	cfgDir, stateDir := t.TempDir(), t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+// The repositories this machine's server keeps are its repositories' spaces, in order, named as it keeps
+// them, its ad hoc spaces left out.
+func TestRepos(t *testing.T) {
+	stateDir := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", stateDir)
-	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte("spaces = [\"/src/gr\"]\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	h := NewLocalHost("", filepath.Join(stateDir, "kspaces"))
-	for _, a := range []AdHocSpace{{Root: "/src/kitty"}, {Name: "scratch"}} {
+	for _, a := range []AdHocSpace{{Name: "kitty", Root: "/src/kitty"}, {Name: "scratch"}, {Name: "api", Root: "/src/server"}} {
 		if err := h.adHoc.add(a); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// A repository's space's place, as a spaces file from before has it.
-	if err := h.adHoc.edit(func(k *spacesFile) error {
-		var old []AdHocSpace
-		if err := json.Unmarshal([]byte(`[{"root":"/src/gr","config":true}]`), &old); err != nil {
-			return err
-		}
-		k.Spaces = append(k.Spaces, old...)
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := []any{cfg.Spaces, cfg.Ignored}
-	if want := []any{[]string{"/src/kitty", "/src/gr"}, []string{"spaces"}}; !reflect.DeepEqual(got, want) {
+	got := []any{Repos(), SpaceName("/src/kitty"), SpaceName("/src/server"), SpaceName("/src/other")}
+	if want := []any{[]string{"/src/kitty", "/src/server"}, "kitty", "api", "other"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

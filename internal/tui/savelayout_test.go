@@ -13,13 +13,12 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // saveConfig has the commands a saved layout's panes can run, claude and gr as review, and the agent
 // layout, which saving under its name replaces.
-const saveConfig = `spaces = ["/src/gr"]
-
-[[commands]]
+const saveConfig = `[[commands]]
 name = "claude"
 run = ["claude", "{prompt}"]
 inputs = [{ name = "prompt", label = "Prompt" }]
@@ -242,9 +241,7 @@ func TestSaveLayoutFormSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `spaces = ["/src/gr"]
-
-[[commands]]
+	want := `[[commands]]
 name = "claude"
 run = ["claude", "{prompt}"]
 inputs = [{ name = "prompt", label = "Prompt" }]
@@ -310,7 +307,8 @@ func saveSpaceEnv(t *testing.T, root string) *saveLayoutForm {
 	t.Helper()
 	// saveConfig's commands and layout, without its space table, for gr.
 	body := saveConfig[strings.Index(saveConfig, "[[commands]]"):strings.Index(saveConfig, "[space.gr]")]
-	global, err := config.Parse(fmt.Sprintf("spaces = [%q]\n\n", root) + body)
+	spacestest.Keep(t, root)
+	global, err := config.Parse(body)
 	if err != nil {
 		t.Fatal(err)
 	}

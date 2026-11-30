@@ -9,7 +9,7 @@ import (
 // host's name, and runs kspaces from PATH, unless it says otherwise.
 func TestHosts(t *testing.T) {
 	configDir(t, map[string]string{
-		"kspaces.toml":       "spaces = []\n\n[hosts.white]\n\n[hosts.nas]\nssh = \"me@nas.lan\"\n",
+		"kspaces.toml":       "[hosts.white]\n\n[hosts.nas]\nssh = \"me@nas.lan\"\n",
 		"conf.d/desk.toml":   "[hosts.desk]\nkspaces = \"~/.local/bin/kspaces\"\n",
 		"kspaces.local.toml": "[hosts.nas]\nssh = \"nas\"\n",
 	})
@@ -34,7 +34,7 @@ func TestHosts(t *testing.T) {
 // A host defined in two files that are not overlays is an error naming both.
 func TestHostsTwice(t *testing.T) {
 	dir := configDir(t, map[string]string{
-		"kspaces.toml":     "spaces = []\n\n[hosts.white]\n",
+		"kspaces.toml":     "[hosts.white]\n",
 		"conf.d/work.toml": "[hosts.white]\nssh = \"white.lan\"\n",
 	})
 	_, err := Load()

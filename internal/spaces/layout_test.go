@@ -11,6 +11,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // fakeLayoutKitty records what building a layout asks of kitty, as the arguments of kitten @, and opens
@@ -265,8 +266,8 @@ func TestFreshLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Spaces = []string{r.Dir}
-	space := LoadSpace(config.Config{}, r.Dir)
+	spacestest.Keep(t, r.Dir)
+	space := LoadSpace(r.Dir)
 	type result struct {
 		Space, Worktree, Layout, Err string
 		OK                           bool
@@ -283,7 +284,7 @@ func TestFreshLayout(t *testing.T) {
 		{cfg, space.Worktrees[0]},
 		{cfg, Worktree{Path: linked.Dir, Session: space.Worktrees[1].Session}},
 		{cfg, Worktree{Session: "default"}},
-		{config.Config{Spaces: cfg.Spaces}, space.Worktrees[0]},
+		{config.Config{}, space.Worktrees[0]},
 	} {
 		got = append(got, fresh(c.cfg, c.wt))
 	}

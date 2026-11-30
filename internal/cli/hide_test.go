@@ -8,13 +8,14 @@ import (
 	"testing"
 
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // hide hides each space named on this machine's server, and says which it has none of; unhide shows it again. SPACE@DIR hides the space's worktree alone.
 func TestHide(t *testing.T) {
 	cfgDir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfgDir)
-	keepSpaces(t, "/src/gr")
+	spacestest.Keep(t, "/src/gr")
 	spaces.UseHost(nil)
 	defer spaces.UseHost(nil)
 	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o755); err != nil {

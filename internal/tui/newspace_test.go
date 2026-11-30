@@ -16,6 +16,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // The new space form refuses a name that is none and, on this machine, a directory that is none, before
@@ -103,7 +104,8 @@ func TestNewSpaceForm(t *testing.T) {
 // Another host's space may have a name this machine's repository's space has: only the host checks it
 // against its own.
 func TestNewSpaceFormOtherHostsNames(t *testing.T) {
-	cfg := config.Config{Spaces: []string{"/home/me/.dotfiles"}}
+	spacestest.Keep(t, "/home/me/.dotfiles")
+	cfg := config.Config{}
 	var got []string
 	for _, host := range []string{"", "white"} {
 		f := newNewSpaceForm(cfg, host, "")

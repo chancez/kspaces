@@ -568,8 +568,6 @@ func TestListenOnce(t *testing.T) {
 // The host data the server sends is the host data the client gets back, config and all.
 func TestHostDataRoundTrip(t *testing.T) {
 	cfg, err := config.Parse(`
-spaces = [{ path = "/src/gr", group = "work", worktree_layout = "agent" }, "/src/kitty"]
-groups = ["work"]
 provider = ["kspaces-provider-cm"]
 launch = ["launch", "--type=tab"]
 

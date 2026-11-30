@@ -167,9 +167,7 @@ func TestSpaceConfigMenus(t *testing.T) {
 func trustEnv(t *testing.T, text string) *trustForm {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	global, err := config.Parse(`spaces = ["/src/gr"]
-
-[[commands]]
+	global, err := config.Parse(`[[commands]]
 name = "review"
 run = ["gr"]
 

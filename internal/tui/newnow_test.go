@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // kspaces new --yes creates the worktree on the branch given, after the prefix, and opens its session
@@ -17,10 +17,10 @@ import (
 func TestNewWorktreeNow(t *testing.T) {
 	root := mainRepo(t)
 	cfg := testCommands(t)
-	cfg.Spaces = []string{root}
+	spacestest.Keep(t, root)
 	cfg.Worktrees.Dir, cfg.Worktrees.BranchPrefix = ".worktrees", "pr/me"
 	calls := fakeKittenLs(t, lsWith("other"))
-	space := spaces.LoadSpace(config.Config{}, root)
+	space := spaces.LoadSpace(root)
 
 	_, errNoBranch := NewWorktreeNow(cfg, space, NewWorktree{Command: "claude"})
 	_, errNoPrompt := NewWorktreeNow(cfg, space, NewWorktree{Branch: "nope", Command: "claude"})
@@ -38,7 +38,7 @@ func TestNewWorktreeNow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev, err := NewWorktreeNow(cfg, spaces.LoadSpace(config.Config{}, root), NewWorktree{Branch: "pr/me/dev", Args: []string{"go", "test", "{}"}})
+	dev, err := NewWorktreeNow(cfg, spaces.LoadSpace(root), NewWorktree{Branch: "pr/me/dev", Args: []string{"go", "test", "{}"}})
 	if err != nil {
 		t.Fatal(err)
 	}

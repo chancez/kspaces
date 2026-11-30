@@ -45,15 +45,13 @@ func (a AdHocSpace) Key() string { return cmp.Or(a.Root, a.Name) }
 // adHocJSON is how a space is written, in a spaces file and to other machines: its name and its
 // directory, which with Repo is the top of a repository, the space being that repository, as it was found
 // when the space was made, and else is where an ad hoc space starts. A repository's name missing, as before
-// it could be renamed, is its directory's. Root is how a repository was written before, and
-// Config a place kept for a repository the config listed, which reads as a repository kept.
+// it could be renamed, is its directory's. Root is how a repository was written before.
 type adHocJSON struct {
 	Name            string   `json:"name,omitempty"`
 	Dir             string   `json:"dir,omitempty"`
 	Repo            bool     `json:"repo,omitempty"`
 	Root            string   `json:"root,omitempty"`
 	Group           string   `json:"group,omitempty"`
-	Config          bool     `json:"config,omitempty"`
 	Hidden          bool     `json:"hidden,omitempty"`
 	HiddenWorktrees []string `json:"hidden_worktrees,omitempty"`
 }
@@ -91,19 +89,17 @@ func (a *AdHocSpace) UnmarshalJSON(b []byte) error {
 // and `-`, not `.` or `..`, so its sessions can be filed under it.
 var adHocName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 
-// CheckAdHocName says what is wrong with name as a space's in cfg: one cm would refuse, default, which
-// every host has, or a repository's space's.
-func CheckAdHocName(cfg config.Config, name string) error {
+// CheckSpaceName says what is wrong with name as a space's: one cm would refuse, default, which every host
+// has, or, here, the name of a repository's space this machine keeps.
+func CheckSpaceName(name string, here bool) error {
 	switch {
 	case !adHocName.MatchString(name) || name == "." || name == "..":
 		return fmt.Errorf("%q: a space's name is letters, digits, '.', '_' and '-'", name)
 	case name == defaultSpace:
 		return fmt.Errorf("%s is every host's own", name)
 	}
-	for _, root := range cfg.Spaces {
-		if cfg.SpaceName(root) == name {
-			return fmt.Errorf("%s is a repository's space", name)
-		}
+	if here && slices.Contains(repoNames(), name) {
+		return fmt.Errorf("%s is a repository's space", name)
 	}
 	return nil
 }
@@ -385,17 +381,13 @@ func MadeWorktree(cfg config.Config, host string, made AdHocSpace, dir string) (
 	if made.Root == "" {
 		return AdHocWorktree("", made.Name, made.Dir), nil
 	}
-	// The config again, which has the repository now, see config.KeptRoots.
-	fresh, err := config.Load()
-	if err != nil {
-		return Worktree{}, err
-	}
+	// Found among the repositories kept, which have it now, see Repos.
 	if dir != "" {
-		if _, wt, err := FindWorktree(fresh, expandHome(dir)); err == nil {
+		if _, wt, err := FindWorktree(cfg, expandHome(dir)); err == nil {
 			return wt, nil
 		}
 	}
-	_, wt, err := FindWorktree(fresh, made.Root)
+	_, wt, err := FindWorktree(cfg, made.Root)
 	return wt, err
 }
 

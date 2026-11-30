@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/chancez/kspaces/internal/gittest"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // layout save takes a name and the path of a worktree, and saves its session's tabs, which kitty must
@@ -18,7 +19,7 @@ func TestLayoutSave(t *testing.T) {
 	r.Commit("first")
 	cfgDir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfgDir)
-	keepSpaces(t, r.Dir)
+	spacestest.Keep(t, r.Dir)
 	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o755); err != nil {
 		t.Fatal(err)
 	}

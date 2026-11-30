@@ -1,31 +1,46 @@
 package spaces
 
 import (
+	"cmp"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 
-	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/state"
 )
 
-// The spaces a host keeps, see AdHocSpace, are first class: repositories added to it are spaces as the
-// config's are, to every command, see config.KeptRoots, and every space, configured or kept, is listed
-// in the order and the groups the host keeps, see arrangeSpaces.
+// The spaces a host keeps, see AdHocSpace, are the only spaces: the repositories among them are what every
+// command finds a space or a worktree in, see Repos, and every space is listed in the order and the groups
+// the host keeps, see arrangeSpaces.
 
-func init() {
-	config.KeptRoots = keptRoots
+// kept is this machine's spaces file as last read, see keptRepos.
+var kept struct {
+	mu    sync.Mutex
+	path  string
+	stamp stamp
+	roots []string
+	names map[string]string
 }
 
-// keptRoots are the repositories this machine's spaces file holds, and their names but their directories', see NewLocalHost, read as it is now.
-func keptRoots() ([]string, map[string]string) {
+// keptRepos are the roots of the repositories this machine's spaces file holds, see NewLocalHost, and
+// their names, by root, read again when the file changed.
+func keptRepos() ([]string, map[string]string) {
 	dir, err := state.Dir()
 	if err != nil {
 		return nil, nil
 	}
-	b, err := os.ReadFile(filepath.Join(dir, "spaces.json"))
+	path := filepath.Join(dir, "spaces.json")
+	now := fileStamp(path)
+	kept.mu.Lock()
+	defer kept.mu.Unlock()
+	if kept.path == path && kept.stamp == now && now != (stamp{}) {
+		return kept.roots, kept.names
+	}
+	kept.path, kept.stamp, kept.roots, kept.names = path, now, nil, map[string]string{}
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil
 	}
@@ -33,21 +48,34 @@ func keptRoots() ([]string, map[string]string) {
 	if json.Unmarshal(b, &f) != nil {
 		return nil, nil
 	}
-	var out []string
-	var names map[string]string
 	for _, a := range f.Spaces {
-		if a.Root == "" {
-			continue
-		}
-		out = append(out, a.Root)
-		if a.Name != filepath.Base(a.Root) {
-			if names == nil {
-				names = map[string]string{}
-			}
-			names[a.Root] = a.Name
+		if a.Root != "" {
+			kept.roots = append(kept.roots, a.Root)
+			kept.names[a.Root] = a.Name
 		}
 	}
-	return out, names
+	return kept.roots, kept.names
+}
+
+// Repos are the roots of the repositories this machine keeps as spaces, in order.
+func Repos() []string {
+	roots, _ := keptRepos()
+	return slices.Clone(roots)
+}
+
+// SpaceName is the name of this machine's space at root: the one it keeps, else its directory's.
+func SpaceName(root string) string {
+	_, names := keptRepos()
+	return cmp.Or(names[root], filepath.Base(root))
+}
+
+// repoNames are the names of the repositories' spaces this machine keeps.
+func repoNames() []string {
+	var out []string
+	for _, root := range Repos() {
+		out = append(out, SpaceName(root))
+	}
+	return out
 }
 
 // arrangeSpaces is loaded, the repositories a host lists with their worktrees, and its ad hoc spaces, in

@@ -73,9 +73,9 @@ func sessionName(space string, main bool, path string) string {
 	return space + "@" + filepath.Base(path)
 }
 
-// LoadSpace lists the worktrees of the space at root, named as cfg has it, see config.Config.SpaceName.
-func LoadSpace(cfg config.Config, root string) Space {
-	s := Space{Name: cfg.SpaceName(root), Root: root}
+// LoadSpace lists the worktrees of the space at root, named as this machine keeps it, see SpaceName.
+func LoadSpace(root string) Space {
+	s := Space{Name: SpaceName(root), Root: root}
 	wts, err := git.ListWorktrees(root)
 	if err != nil {
 		s.Err = err
@@ -175,8 +175,8 @@ func Find(cfg config.Config, query string) (Space, error) {
 		return s, err
 	}
 	abs, _ := filepath.Abs(query)
-	for _, root := range cfg.Spaces {
-		if s := LoadSpace(cfg, root); root == abs || s.Name == query {
+	for _, root := range Repos() {
+		if s := LoadSpace(root); root == abs || s.Name == query {
 			s.readConfig(cfg)
 			return s, s.Err
 		}
@@ -193,8 +193,8 @@ func Current(cfg config.Config, st kitty.State) (Space, Worktree, error) {
 	if isCopy(&cfg, st.Current) {
 		return Space{}, Worktree{}, fmt.Errorf("%s is %w", st.Current, ErrOtherHost)
 	}
-	for _, root := range cfg.Spaces {
-		s := LoadSpace(cfg, root)
+	for _, root := range Repos() {
+		s := LoadSpace(root)
 		for _, wt := range s.Worktrees {
 			if st.Current != "" && wt.Session == st.Current {
 				s.readConfig(cfg)

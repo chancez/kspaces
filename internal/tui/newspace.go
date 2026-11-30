@@ -110,7 +110,7 @@ func (f *newSpaceForm) problem() error {
 		if _, err := spaces.AdHocDir(dir); err != nil {
 			return err
 		}
-		if repo, ok := f.repo(); ok && slices.Contains(f.cfg.Spaces, repo) {
+		if repo, ok := f.repo(); ok && slices.Contains(spaces.Repos(), repo) {
 			// A space already, which making opens.
 			return nil
 		}
@@ -123,7 +123,7 @@ func (f *newSpaceForm) problem() error {
 		}
 	}
 	if name != "" {
-		return spaces.CheckAdHocName(f.configOf(), name)
+		return spaces.CheckSpaceName(name, f.host == "")
 	}
 	return nil
 }
@@ -142,15 +142,6 @@ func (f *newSpaceForm) repo() (string, bool) {
 func (f *newSpaceForm) adHocDir() string {
 	dir, _ := spaces.AdHocDir(f.dir.Value())
 	return dir
-}
-
-// configOf is the config the space's name is checked against: this machine's for its own, none for
-// another host's.
-func (f *newSpaceForm) configOf() config.Config {
-	if f.host != "" {
-		return config.Config{}
-	}
-	return f.cfg
 }
 
 // ready says whether there is a space to make.

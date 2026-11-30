@@ -6,8 +6,7 @@ A space is a repository, or an ad hoc space: a name and a directory to start in,
 This machine's kspaces server keeps both, as New space or `kspaces new-space` makes them, in
 `$XDG_STATE_HOME/kspaces/spaces.json`, with the order of every space and its group, see
 [Order](sidebar.md#order). A directory in a repository makes that repository's space; any other an ad hoc
-space. The config does not list spaces or groups: `spaces`, `groups` and a `[space.NAME]` table's `group`
-are ignored, which kspaces logs once. A repository's worktrees come from `git worktree list`, so new ones
+space. The config does not list spaces or groups. A repository's worktrees come from `git worktree list`, so new ones
 show up on their own. Each worktree is a kitty session: the main worktree's is named after the space
 (`gr`), a linked worktree's `SPACE@DIR` (`gr@dev`).
 

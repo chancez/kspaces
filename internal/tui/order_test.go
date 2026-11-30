@@ -199,32 +199,8 @@ func TestSortMenu(t *testing.T) {
 	}
 }
 
-// orderConfig is a kspaces.toml listing the fixture's spaces with comments, in a config directory of the
-// test's own.
+// orderConfig lists the fixture's spaces, as kspaces.toml once did, for keepListed to keep.
 const orderConfig = "# Mine.\nspaces = [\n  \"/src/gr\", # work\n  # the terminal\n  \"/src/kitty\",\n  \"/src/docs\",\n  \"/src/broken\",\n]\n"
-
-// newConfig writes text as the config, and returns a function that reads it back. The spaces it lists,
-// which kspaces no longer reads, this machine's server keeps, in their groups, as a host that had them in
-// its config now does.
-func newConfig(t *testing.T, text string) func() string {
-	t.Helper()
-	keepListed(t, text)
-	path := filepath.Join(t.TempDir(), "kspaces", "kspaces.toml")
-	t.Setenv("XDG_CONFIG_HOME", filepath.Dir(filepath.Dir(path)))
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return func() string {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(data)
-	}
-}
 
 // savedOrder is the worktrees' order saved.
 func savedOrder() map[string][]string {
@@ -236,16 +212,16 @@ func savedOrder() map[string][]string {
 // automatic mode switches to manual, from the order shown.
 func TestMoveKeys(t *testing.T) {
 	e := newOrderEnv(t)
-	cfg := newConfig(t, orderConfig)
+	keepFixture(t, orderConfig)
 	type state struct {
-		Screen       []string
-		Cursor       []string
-		Config, Sort string
-		Kept         []string
-		Order        map[string][]string
+		Screen []string
+		Cursor []string
+		Sort   string
+		Kept   []string
+		Order  map[string][]string
 	}
 	now := func() state {
-		return state{Screen: e.spacesScreen(), Cursor: e.highlighted(), Config: cfg(), Kept: keptOrder(t), Order: savedOrder(), Sort: savedSort()}
+		return state{Screen: e.spacesScreen(), Cursor: e.highlighted(), Kept: keptOrder(t), Order: savedOrder(), Sort: savedSort()}
 	}
 	gr := []string{"\u25bc " + repoIcon + "gr main", here + blocked + "dev pr/me/dev", "  " + branchIcon + "fix fix"}
 	dev, fix := gr[1], gr[2]
@@ -258,7 +234,7 @@ func TestMoveKeys(t *testing.T) {
 	e.press("J")
 	want := state{
 		Screen: screen(spacesTitle, "", gr[0], fix, dev, "", kitty, "", docs, "", broken),
-		Cursor: []string{dev}, Config: orderConfig, Kept: []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"}, Order: map[string][]string{"/src/gr": {"fix", "dev"}},
+		Cursor: []string{dev}, Kept: []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"}, Order: map[string][]string{"/src/gr": {"fix", "dev"}},
 	}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("J on dev:\n%#v\nwant\n%#v", got, want)
@@ -281,7 +257,7 @@ func TestMoveKeys(t *testing.T) {
 	e.press("s", "j", "j", "K")
 	want = state{
 		Screen: screen(spacesTitle, "", gr[0], dev, fix, "", kitty, "", docs, "", broken),
-		Cursor: []string{dev}, Config: orderConfig, Kept: []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"},
+		Cursor: []string{dev}, Kept: []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"},
 		Order: map[string][]string{"/src/docs": {"notes"}, "/src/gr": {"dev", "fix"}}, Sort: "manual",
 	}
 	if got := now(); !reflect.DeepEqual(got, want) {
@@ -349,7 +325,7 @@ func (e *sidebarEnv) letGo(y int) tea.Cmd {
 // than the dragged one is moved past only once the mouse is past where it would land.
 func TestDragSpace(t *testing.T) {
 	e := newOrderEnv(t)
-	cfg := newConfig(t, orderConfig)
+	keepFixture(t, orderConfig)
 	gr := []string{"\u25bc " + repoIcon + "gr main", here + blocked + "dev pr/me/dev", "  " + branchIcon + "fix fix"}
 	kitty, docs, broken := "  "+repoIcon+"kitty master", "\u25b6 \uf110  docs main", "  \uf00d  broken"
 	screen := func(rows ...string) []string {
@@ -357,19 +333,18 @@ func TestDragSpace(t *testing.T) {
 	}
 	type state struct {
 		Screen, Lit []string
-		Config      string
 		Kept        []string
 	}
-	now := func() state { return state{e.spacesScreen(), e.highlighted(), cfg(), keptOrder(t)} }
+	now := func() state { return state{e.spacesScreen(), e.highlighted(), keptOrder(t)} }
 
 	// kitty, on screen row 8, onto docs on 10.
 	e.pressOn("kitty", 9, 10)
-	want := state{screen(gr[0], gr[1], gr[2], "", docs, "", kitty, "", broken), []string{kitty}, orderConfig, []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"}}
+	want := state{screen(gr[0], gr[1], gr[2], "", docs, "", kitty, "", broken), []string{kitty}, []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("dragging kitty onto docs:\n%#v\nwant\n%#v", got, want)
 	}
 	e.letGo(10)
-	want = state{screen(gr[0], gr[1], gr[2], "", docs, "", kitty, "", broken), nil, orderConfig,
+	want = state{screen(gr[0], gr[1], gr[2], "", docs, "", kitty, "", broken), nil,
 		[]string{"/src/gr", "/src/docs", "/src/kitty", "/src/broken"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("dropped:\n%#v\nwant\n%#v", got, want)
@@ -383,7 +358,7 @@ func TestDragSpace(t *testing.T) {
 	}
 	e.m.Update(tea.MouseMotionMsg{X: 4, Y: 4, Button: tea.MouseLeft})
 	e.letGo(4)
-	want = state{screen(docs, "", gr[0], gr[1], gr[2], "", kitty, "", broken), nil, orderConfig,
+	want = state{screen(docs, "", gr[0], gr[1], gr[2], "", kitty, "", broken), nil,
 		[]string{"/src/docs", "/src/gr", "/src/kitty", "/src/broken"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("docs onto gr:\n%#v\nwant\n%#v", got, want)
@@ -394,26 +369,25 @@ func TestDragSpace(t *testing.T) {
 // last it stays its last. esc or a right click puts it back.
 func TestDragWorktree(t *testing.T) {
 	e := newOrderEnv(t)
-	cfg := newConfig(t, orderConfig)
+	keepFixture(t, orderConfig)
 	head, dev, fix := "\u25bc "+repoIcon+"gr main", here+blocked+"dev pr/me/dev", "  "+branchIcon+"fix fix"
 	type state struct {
 		Rows, Lit []string
-		Config    string
 		Order     map[string][]string
 	}
-	now := func() state { return state{e.spacesScreen()[4:7], e.highlighted(), cfg(), savedOrder()} }
+	now := func() state { return state{e.spacesScreen()[4:7], e.highlighted(), savedOrder()} }
 
 	for _, cancel := range []func(){
 		func() { e.press("esc") },
 		func() { e.m.Update(tea.MouseClickMsg{X: 4, Y: 6, Button: tea.MouseRight}) },
 	} {
 		e.pressOn("gr@dev", 6, 12)
-		if got, want := now(), (state{[]string{head, fix, dev}, []string{dev}, orderConfig, nil}); !reflect.DeepEqual(got, want) {
+		if got, want := now(), (state{[]string{head, fix, dev}, []string{dev}, nil}); !reflect.DeepEqual(got, want) {
 			t.Errorf("dragging dev past the space:\n%#v\nwant\n%#v", got, want)
 		}
 		cancel()
 		e.letGo(12)
-		if got, want := now(), (state{[]string{head, dev, fix}, nil, orderConfig, nil}); !reflect.DeepEqual(got, want) {
+		if got, want := now(), (state{[]string{head, dev, fix}, nil, nil}); !reflect.DeepEqual(got, want) {
 			t.Errorf("cancelled:\n%#v\nwant\n%#v", got, want)
 		}
 		if e.m.menu != nil {
@@ -423,7 +397,7 @@ func TestDragWorktree(t *testing.T) {
 
 	e.pressOn("gr@dev", 6)
 	e.letGo(6)
-	if got, want := now(), (state{[]string{head, fix, dev}, nil, orderConfig, map[string][]string{"/src/gr": {"fix", "dev"}}}); !reflect.DeepEqual(got, want) {
+	if got, want := now(), (state{[]string{head, fix, dev}, nil, map[string][]string{"/src/gr": {"fix", "dev"}}}); !reflect.DeepEqual(got, want) {
 		t.Errorf("dropped:\n%#v\nwant\n%#v", got, want)
 	}
 	// Let go on the row it was pressed on, it is a click, which opens it.
@@ -437,7 +411,7 @@ func TestDragWorktree(t *testing.T) {
 // server, and every space's worktrees as they were shown, then the move.
 func TestDragSwitchesToManual(t *testing.T) {
 	e := newOrderEnv(t)
-	cfg := newConfig(t, orderConfig)
+	keepFixture(t, orderConfig)
 	e.click(sortZone, tea.MouseLeft)
 	if got := e.spacesScreen(); !reflect.DeepEqual(got, activityScreen) {
 		t.Fatalf("activity:\n%q\nwant\n%q", got, activityScreen)
@@ -454,13 +428,12 @@ func TestDragSwitchesToManual(t *testing.T) {
 		t.Errorf("dropped:\n%q\nwant\n%q", got, want)
 	}
 	type saved struct {
-		Config, Sort string
-		Kept         []string
-		Order        map[string][]string
+		Sort  string
+		Kept  []string
+		Order map[string][]string
 	}
-	files := saved{cfg(), savedSort(), keptOrder(t), savedOrder()}
+	files := saved{savedSort(), keptOrder(t), savedOrder()}
 	wantFiles := saved{
-		orderConfig,
 		"manual",
 		[]string{"/src/gr", "/src/docs", "/src/kitty", "/src/broken"},
 		map[string][]string{"/src/docs": {"notes"}, "/src/gr": {"fix", "dev"}},
@@ -506,7 +479,7 @@ func TestDragOrLeave(t *testing.T) {
 // An ad hoc space moves among the spaces as a repository does, by its name on this machine's server.
 func TestMoveAdHocSpace(t *testing.T) {
 	e := newSidebarEnv(t)
-	newConfig(t, orderConfig)
+	keepFixture(t, orderConfig)
 	if _, err := spaces.ThisHost().NewSpace(spaces.AdHocSpace{Name: "scratch"}); err != nil {
 		t.Fatal(err)
 	}
@@ -526,7 +499,7 @@ func TestMoveAdHocSpace(t *testing.T) {
 // Dragging an ad hoc space onto another moves it there, each by its own name, as neither has a root.
 func TestDragAdHocSpace(t *testing.T) {
 	e := newSidebarEnv(t)
-	newConfig(t, orderConfig)
+	keepFixture(t, orderConfig)
 	for _, name := range []string{"scratch", "notes"} {
 		if _, err := spaces.ThisHost().NewSpace(spaces.AdHocSpace{Name: name}); err != nil {
 			t.Fatal(err)
@@ -553,7 +526,22 @@ func TestDragAdHocSpace(t *testing.T) {
 	}
 }
 
-// listedSpace is an entry of a config's spaces list in a test: "/src/gr", or { path = "/src/gr", group = "work" }.
+// keepFixture has this machine's server keep the spaces text lists, see keepListed, with an empty config
+// in a config directory of the test's own.
+func keepFixture(t *testing.T, text string) {
+	t.Helper()
+	keepListed(t, text)
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	if err := os.MkdirAll(filepath.Join(dir, "kspaces"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "kspaces", "kspaces.toml"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// listedSpace is an entry of a test's spaces list: "/src/gr", or { path = "/src/gr", group = "work" }.
 var listedSpace = regexp.MustCompile(`\{ path = "([^"]+)", group = "([^"]+)" \}|"(/src/[^"]+)"`)
 
 // keepListed has this machine's server keep the spaces text's spaces list names, in order, each in its

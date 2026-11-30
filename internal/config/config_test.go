@@ -55,7 +55,7 @@ vim = true
 		Kitty:       Kitty{AutoInstall: true},
 		Git:         Git{Timeout: time.Minute},
 		Editor:      Editor{Vim: true},
-		// A space's table, of a space the host keeps, which the config lists none of.
+		// A space's table, of a space the host keeps.
 		Space: map[string]SpaceSettings{"gr": {}},
 	}
 	if !reflect.DeepEqual(got, want) {

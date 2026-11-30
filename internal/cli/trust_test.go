@@ -11,6 +11,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // trust --yes trusts a space's file from any of its worktrees, so list no longer says it is untrusted;
@@ -24,7 +25,7 @@ func TestTrust(t *testing.T) {
 	other.Commit("first")
 	cfgDir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfgDir)
-	keepSpaces(t, r.Dir, other.Dir)
+	spacestest.Keep(t, r.Dir, other.Dir)
 	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o755); err != nil {
 		t.Fatal(err)
 	}

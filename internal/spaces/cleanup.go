@@ -88,7 +88,7 @@ func CleanupsOnHost(cfg config.Config, root string, sessions []string, known map
 		return Cleanups(space, nil, pr)
 	}
 	var snap Snapshot
-	for _, r := range cfg.Spaces {
+	for _, r := range Repos() {
 		snap.Spaces = append(snap.Spaces, ReadSpace(cfg, r))
 	}
 	return SessionCleanups(snap, sessions, pr), nil

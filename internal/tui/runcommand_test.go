@@ -17,6 +17,7 @@ import (
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/spacestest"
 	"github.com/chancez/kspaces/internal/state"
 )
 
@@ -212,8 +213,8 @@ func TestRunForm(t *testing.T) {
 func TestRunCommandNow(t *testing.T) {
 	root := mainRepo(t)
 	cfg := testCommands(t)
-	cfg.Spaces = []string{root}
-	space := spaces.LoadSpace(config.Config{}, root)
+	spacestest.Keep(t, root)
+	space := spaces.LoadSpace(root)
 	wt, err := spaces.CreateWorktree(space, "fix", filepath.Join(root, ".worktrees", "fix"))
 	if err != nil {
 		t.Fatal(err)
@@ -280,8 +281,8 @@ func errString(err error) string {
 func TestRunSeveral(t *testing.T) {
 	root := mainRepo(t)
 	cfg := testCommands(t)
-	cfg.Spaces = []string{root}
-	space := spaces.LoadSpace(config.Config{}, root)
+	spacestest.Keep(t, root)
+	space := spaces.LoadSpace(root)
 	var wts []spaces.Worktree
 	for _, name := range []string{"fix", "dev"} {
 		wt, err := spaces.CreateWorktree(space, name, filepath.Join(root, ".worktrees", name))
@@ -351,8 +352,8 @@ inputs = [{ name = "msg", default = "on {branch}" }]
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Spaces = []string{root}
-	space := spaces.LoadSpace(config.Config{}, root)
+	spacestest.Keep(t, root)
+	space := spaces.LoadSpace(root)
 	var dirs []string
 	for _, name := range []string{"fix", "dev"} {
 		wt, err := spaces.CreateWorktree(space, name, filepath.Join(root, ".worktrees", name))
@@ -436,8 +437,8 @@ func TestRunFormDraft(t *testing.T) {
 func TestRunArgsNow(t *testing.T) {
 	root := mainRepo(t)
 	cfg := testCommands(t)
-	cfg.Spaces = []string{root}
-	space := spaces.LoadSpace(config.Config{}, root)
+	spacestest.Keep(t, root)
+	space := spaces.LoadSpace(root)
 	wt, err := spaces.CreateWorktree(space, "fix", filepath.Join(root, ".worktrees", "fix"))
 	if err != nil {
 		t.Fatal(err)

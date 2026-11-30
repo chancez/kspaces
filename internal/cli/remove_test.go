@@ -12,6 +12,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // The flags for every path come first, then those for one path each, as the clean up form passes them.
@@ -176,7 +177,7 @@ func fakeRemoval(t *testing.T, root string) (func() []string, string) {
 			t.Fatal(err)
 		}
 	}
-	keepSpaces(t, root)
+	spacestest.Keep(t, root)
 	toml := fmt.Sprintf("sessions = %q\n", sessions)
 	if err := os.MkdirAll(filepath.Join(config, "kspaces"), 0o755); err != nil {
 		t.Fatal(err)

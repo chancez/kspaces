@@ -31,7 +31,7 @@ func TestBranchOf(t *testing.T) {
 		}
 	}
 	r.Git("merge", "-q", "--no-edit", "merged")
-	space := LoadSpace(config.Config{}, r.Dir)
+	space := LoadSpace(r.Dir)
 	byBranch := map[string]Worktree{}
 	for _, w := range space.Worktrees {
 		byBranch[w.Branch] = w
@@ -122,7 +122,7 @@ func TestRemoveWorktreeBranch(t *testing.T) {
 	}
 	cfg := config.Config{SessionsDir: t.TempDir()}
 	remove := func(name string, opts RemoveOptions) result {
-		space := LoadSpace(config.Config{}, r.Dir)
+		space := LoadSpace(r.Dir)
 		var w Worktree
 		for _, x := range space.Worktrees {
 			if x.Branch == name {
@@ -138,7 +138,7 @@ func TestRemoveWorktreeBranch(t *testing.T) {
 		}
 		res.Deleted = deleted()
 		res.Branches = r.Git("branch", "--format=%(refname:short)")
-		for _, x := range LoadSpace(config.Config{}, r.Dir).Worktrees[1:] {
+		for _, x := range LoadSpace(r.Dir).Worktrees[1:] {
 			res.Worktrees = append(res.Worktrees, x.Branch)
 		}
 		return res

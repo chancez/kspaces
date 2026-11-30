@@ -253,7 +253,7 @@ func TestRenameRepositorySpace(t *testing.T) {
 	}
 	hd, _ := h.Load(false)
 	var named []string
-	for _, wt := range LoadSpace(cfg, made.Root).Worktrees {
+	for _, wt := range LoadSpace(made.Root).Worktrees {
 		named = append(named, wt.Session)
 	}
 	files := map[string]string{}

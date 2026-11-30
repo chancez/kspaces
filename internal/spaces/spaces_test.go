@@ -214,7 +214,7 @@ func TestCreateWorktree(t *testing.T) {
 	if want := (Worktree{Path: filepath.Join(root, "elsewhere"), Branch: "old", Session: "repo@elsewhere"}); got != want {
 		t.Fatalf("got %#v\nwant %#v", got, want)
 	}
-	if ws := LoadSpace(config.Config{}, root).Worktrees; len(ws) != 3 || ws[1].Branch != "pr/me/fix" || ws[2].Branch != "old" {
+	if ws := LoadSpace(root).Worktrees; len(ws) != 3 || ws[1].Branch != "pr/me/fix" || ws[2].Branch != "old" {
 		t.Fatalf("git lists %#v", ws)
 	}
 	// git's own refusal comes back as the error: the directory is taken.

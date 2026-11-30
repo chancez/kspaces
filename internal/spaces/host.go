@@ -116,7 +116,7 @@ func ThisHost() Host {
 	defer hostMu.Unlock()
 	if thisHost == nil {
 		h := &LocalHost{load: loadHost}
-		// Its spaces where a server's are, so the config sees the repositories it keeps, see keptRoots.
+		// Its spaces where a server's are, so every command finds the repositories it keeps, see Repos.
 		if dir, err := state.Dir(); err == nil {
 			h.adHoc.path = filepath.Join(dir, "spaces.json")
 		}
@@ -172,7 +172,7 @@ func loadHost() HostData {
 	// Each load, so the host follows an edit.
 	git.SetTimeouts(cfg.Git.Timeout, cfg.Git.FetchTimeout)
 	hd := HostData{Config: &cfg}
-	for _, root := range cfg.Spaces {
+	for _, root := range Repos() {
 		s := ReadSpace(cfg, root)
 		ss := sharedSpace{Name: s.Name, Root: s.Root, Worktrees: s.Worktrees, Config: s.Config, Untrusted: s.Untrusted}
 		if s.Err != nil {
@@ -395,10 +395,7 @@ func (h *LocalHost) SaveLayout(key string, revision int64, l SharedLayout) (int6
 // ad hoc space starts in must be one, ~/ for this host's home, and a root is the top of the repository a
 // path is in, as git reports it.
 func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
-	cfg, err := config.Load()
-	if err != nil {
-		return AdHocSpace{}, err
-	}
+	var err error
 	if a.Group != "" {
 		if err := CheckGroupName(a.Group); err != nil {
 			return AdHocSpace{}, err
@@ -413,9 +410,9 @@ func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
 			return AdHocSpace{}, err
 		}
 		if top, err := repoRoot(dir); err == nil {
-			if slices.Contains(cfg.Spaces, top) {
+			if slices.Contains(Repos(), top) {
 				// A space already, which the caller opens.
-				return AdHocSpace{Name: cfg.SpaceName(top), Root: top, Group: a.Group}, nil
+				return AdHocSpace{Name: SpaceName(top), Root: top, Group: a.Group}, nil
 			}
 			a.Root = top
 		} else {
@@ -423,7 +420,7 @@ func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
 		}
 	}
 	if a.Root != "" {
-		root, err := NewSpaceRoot(cfg.Spaces, a.Root)
+		root, err := NewSpaceRoot(Repos(), a.Root)
 		if err != nil {
 			return AdHocSpace{}, err
 		}
@@ -431,7 +428,7 @@ func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
 	} else if a.Dir, err = AdHocDir(a.Dir); err != nil {
 		return AdHocSpace{}, err
 	}
-	if err := CheckAdHocName(cfg, a.Name); err != nil {
+	if err := CheckSpaceName(a.Name, true); err != nil {
 		return AdHocSpace{}, err
 	}
 	if err := h.adHoc.add(a); err != nil {
@@ -449,8 +446,8 @@ func (h *LocalHost) RemoveSpace(name string) error {
 		return err
 	}
 	// A repository's space is not one of its sessions in no space: refused before anything ends.
-	for _, root := range cfg.Spaces {
-		if cfg.SpaceName(root) == name {
+	for _, root := range Repos() {
+		if SpaceName(root) == name {
 			return fmt.Errorf("%s is a repository's space here, removed where it is kept, not as a space of its sessions", name)
 		}
 	}
@@ -475,7 +472,7 @@ func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 	}
 	switch e.Op {
 	case EditRename:
-		if err := CheckAdHocName(cfg, e.Name); err != nil {
+		if err := CheckSpaceName(e.Name, true); err != nil {
 			return err
 		}
 	case EditSetDir:
@@ -518,7 +515,7 @@ func keptSessions(cfg config.Config, a AdHocSpace) []string {
 		return []string{a.Name}
 	}
 	sessions := []string{a.Name}
-	s := LoadSpace(cfg, a.Root)
+	s := LoadSpace(a.Root)
 	for _, wt := range s.Worktrees[min(1, len(s.Worktrees)):] {
 		sessions = append(sessions, sessionName(a.Name, false, wt.Path))
 	}

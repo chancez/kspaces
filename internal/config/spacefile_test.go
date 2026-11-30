@@ -8,8 +8,7 @@ import (
 
 // spaceGlobal is a global config with a command and a layout for a space file to add to and override, and
 // defaults for it to take the place of.
-const spaceGlobal = `spaces = ["/src/gr", "/src/kitty"]
-layout = "plain"
+const spaceGlobal = `layout = "plain"
 
 [worktrees]
 dir = ".wt"
@@ -87,8 +86,7 @@ tabs = [{ panes = [{ command = "review" }, { command = "test", split = "below" }
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := mustParse(t, `spaces = ["/src/gr", "/src/kitty"]
-layout = "plain"
+	want := mustParse(t, `layout = "plain"
 
 [worktrees]
 dir = ".wt"
@@ -144,7 +142,7 @@ func TestWithSpaceDefaults(t *testing.T) {
 		{table, `layout = "mine"`},
 		{table, `worktree_layout = "mine"`},
 		{table, "layout = \"plain\"\nworktree_layout = \"mine\""},
-		{`spaces = ["/src/gr"]` + "\nlayout = \"g\"\n[[layouts]]\nname = \"g\"\ntabs = [{ panes = [{}] }]\n", ""},
+		{"layout = \"g\"\n[[layouts]]\nname = \"g\"\ntabs = [{ panes = [{}] }]\n", ""},
 		{table + "pr_layout = \"agent\"\nissue_layout = \"agent\"\n", `worktree_layout = "mine"`},
 		{table + "pr_layout = \"agent\"\nissue_layout = \"agent\"\n", `pr_layout = "mine"`},
 		{table + "pr_layout = \"agent\"\nissue_layout = \"agent\"\n", `issue_layout = "mine"`},
@@ -192,10 +190,9 @@ func TestWithSpaceDeleteBranch(t *testing.T) {
 func TestSpaceFileErrors(t *testing.T) {
 	for _, c := range []struct{ in, want string }{
 		{"nope = 1\n[worktrees]\ndirr = \"x\"", "unknown keys: nope, worktrees.dirr"},
-		{`spaces = ["/x"]` + "\n[sidebar]\nwidth = 30", "only the global config can have spaces, sidebar"},
+		{"[sidebar]\nwidth = 30", "only the global config can have sidebar"},
 		{"[space.gr]\nlayout = \"agent\"", "space tables are for the global config; a space's file sets its own layout, worktree_layout, pr_layout and issue_layout at the top"},
-		{`group = "work"`, "a space's group is kept by its host's kspaces server, see kspaces group"},
-		{`groups = ["work"]`, "only the global config can have groups"},
+		{`group = "work"`, "unknown keys: group"},
 		{"layout = \"nope\"", `layout is "nope", no layout has that name`},
 		{"worktree_layout = \"nope\"", `worktree_layout is "nope", no layout has that name`},
 		{"pr_layout = \"nope\"", `pr_layout is "nope", no layout has that name`},

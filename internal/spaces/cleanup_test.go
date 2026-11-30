@@ -14,6 +14,7 @@ import (
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // A linked worktree looks done with when its PR is merged, its upstream is gone, or its branch is merged
@@ -42,7 +43,7 @@ func TestCleanups(t *testing.T) {
 	wts["gone"].Write("notes", "x")
 	r.Git("worktree", "add", "-q", "--detach", wt("detached"))
 
-	space := LoadSpace(config.Config{}, root)
+	space := LoadSpace(root)
 	n := space.Name
 	space.Missing = []Worktree{{Session: n + "@lost"}, {Session: n + "@saved"}}
 	windows := map[string]int{n + "@lost": 2, n + "@gone": 1}
@@ -118,8 +119,9 @@ func TestCleanupsOnHost(t *testing.T) {
 		wt("pr"):     {PR: &gh.PR{Number: 12, State: "merged"}, PRAt: at, PRBranch: "pr"},
 		wt("fresh"):  {PRAt: at, PRBranch: "fresh"},
 	}
-	cfg := config.Config{Spaces: []string{root}}
-	space := LoadSpace(config.Config{}, root)
+	spacestest.Keep(t, root)
+	cfg := config.Config{}
+	space := LoadSpace(root)
 	n := space.Name
 	byBranch := map[string]Worktree{}
 	for _, w := range space.Worktrees {

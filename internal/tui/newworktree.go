@@ -121,12 +121,12 @@ const spaceZone = "space"
 // newSpaceFields are the fields that choose the space a new worktree goes in, by root, the one at root
 // chosen: the repositories kept, in order. There is no choice when root is not one of them.
 func newSpaceFields(th *look.Theme, cfg config.Config, root string) choiceFields[string] {
-	roots := cfg.Spaces
+	roots := spaces.Repos()
 	if !slices.Contains(roots, root) {
 		roots = nil
 	}
-	return newChoiceFields(th, spaceZone, roots, cfg.SpaceName, func(string) []config.Input { return nil },
-		func(r string) string { return r }, false, nil, cfg.SpaceName(root), nil, nil)
+	return newChoiceFields(th, spaceZone, roots, spaces.SpaceName, func(string) []config.Input { return nil },
+		func(r string) string { return r }, false, nil, spaces.SpaceName(root), nil, nil)
 }
 
 // newWorktreeForm creates a worktree, on a branch to create or check out, on a pull request, or on a

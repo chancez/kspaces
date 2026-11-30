@@ -54,7 +54,7 @@ and no branch.
 
 // listHere prints this machine's spaces: its repositories, then its ad hoc spaces.
 func (a *app) listHere(cfg config.Config) {
-	for _, root := range cfg.Spaces {
+	for _, root := range spaces.Repos() {
 		s := spaces.ReadSpace(cfg, root)
 		if s.Err != nil {
 			fmt.Fprintf(a.stdout, "%s\t%s\terror: %v\n", s.Name, s.Root, s.Err)

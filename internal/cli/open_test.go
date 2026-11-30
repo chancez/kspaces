@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/chancez/kspaces/internal/gittest"
+	"github.com/chancez/kspaces/internal/spacestest"
 )
 
 // open --no-layout opens the worktree's session with one tab though it has a default layout, the
@@ -22,7 +23,7 @@ func TestOpenNoLayout(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "kitten"), []byte(kitten), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	keepSpaces(t, r.Dir)
+	spacestest.Keep(t, r.Dir)
 	toml := "layout = \"two\"\n\n[[layouts]]\nname = \"two\"\ntabs = [{ panes = [{}, { split = \"right\" }] }]\n"
 	if err := os.MkdirAll(filepath.Join(config, "kspaces"), 0o755); err != nil {
 		t.Fatal(err)

@@ -12,6 +12,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gittest"
+	"github.com/chancez/kspaces/internal/spacestest"
 	"github.com/chancez/kspaces/internal/state"
 )
 
@@ -25,9 +26,9 @@ func TestSpaceFileTrust(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Spaces = []string{r.Dir}
+	spacestest.Keep(t, r.Dir)
 	name, file := filepath.Base(r.Dir), filepath.Join(r.Dir, config.SpaceFileName)
-	worktrees := LoadSpace(config.Config{}, r.Dir).Worktrees
+	worktrees := LoadSpace(r.Dir).Worktrees
 	space := func(c *config.Config, untrusted bool) Space {
 		return Space{Name: name, Root: r.Dir, Worktrees: worktrees, Config: c, Untrusted: untrusted}
 	}
@@ -106,7 +107,7 @@ func TestBrokenSpaceFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Spaces = []string{broken.Dir, good.Dir}
+	spacestest.Keep(t, broken.Dir, good.Dir)
 	// A kitten that fails, so no kitty is asked for its windows, an error of their own.
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "kitten"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
@@ -119,9 +120,9 @@ func TestBrokenSpaceFile(t *testing.T) {
 		t.Errorf("config %#v, want %#v", *sh.Config, cfg)
 	}
 	want := []sharedSpace{
-		{Name: filepath.Base(broken.Dir), Root: broken.Dir, Worktrees: LoadSpace(config.Config{}, broken.Dir).Worktrees,
+		{Name: filepath.Base(broken.Dir), Root: broken.Dir, Worktrees: LoadSpace(broken.Dir).Worktrees,
 			ConfigErr: config.Tilde(file) + `: layout is "nope", no layout has that name`},
-		{Name: filepath.Base(good.Dir), Root: good.Dir, Worktrees: LoadSpace(config.Config{}, good.Dir).Worktrees},
+		{Name: filepath.Base(good.Dir), Root: good.Dir, Worktrees: LoadSpace(good.Dir).Worktrees},
 	}
 	if !reflect.DeepEqual(sh.Spaces, want) {
 		t.Errorf("spaces:\n%#v\nwant\n%#v", sh.Spaces, want)
@@ -143,7 +144,7 @@ func TestSaveSpaceLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	global.Spaces = []string{r.Dir}
+	spacestest.Keep(t, r.Dir)
 	space := ReadSpace(global, r.Dir)
 	file := filepath.Join(r.Dir, config.SpaceFileName)
 	exclude := filepath.Join(r.Dir, ".git", "info", "exclude")
@@ -221,7 +222,8 @@ func TestTrustOnHost(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	r := gittest.New(t)
 	r.Commit("first")
-	cfg := config.Config{Spaces: []string{r.Dir}}
+	spacestest.Keep(t, r.Dir)
+	cfg := config.Config{}
 	path := filepath.Join(r.Dir, config.SpaceFileName)
 	missing, err := ReadSpaceFileOnHost(cfg, r.Dir)
 	if err != nil {
@@ -266,7 +268,7 @@ func TestSaveSpaceLayoutOnHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Spaces = []string{r.Dir}
+	spacestest.Keep(t, r.Dir)
 	data, err := json.Marshal(config.Layout{Name: "review", Tabs: []config.LayoutTab{{Panes: []config.Pane{{Command: "review"}}}}})
 	if err != nil {
 		t.Fatal(err)

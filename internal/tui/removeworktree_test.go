@@ -41,7 +41,7 @@ func TestRemoveFormDeleteBranch(t *testing.T) {
 	r.Git("worktree", "add", "-q", "--detach", wt("detached"))
 	r.Worktree("twice", wt("twice"))
 	r.Git("worktree", "add", "-q", "-f", wt("twice2"), "twice")
-	space := spaces.LoadSpace(config.Config{}, r.Dir)
+	space := spaces.LoadSpace(r.Dir)
 	formWith := func(cfg config.Config, space spaces.Space, name string, pr *gh.PR) *removeWorktreeForm {
 		for _, w := range space.Worktrees {
 			if w.Path == wt(name) {

@@ -239,8 +239,8 @@ func FindWorktree(cfg config.Config, path string) (Space, Worktree, error) {
 	// main one is its own.
 	var found Space
 	var best Worktree
-	for _, root := range cfg.Spaces {
-		s := LoadSpace(cfg, root)
+	for _, root := range Repos() {
+		s := LoadSpace(root)
 		for _, wt := range s.Worktrees {
 			if (wt.Path == path || strings.HasPrefix(path, strings.TrimSuffix(wt.Path, "/")+"/")) && len(wt.Path) > len(best.Path) {
 				found, best = s, wt
@@ -287,14 +287,13 @@ func OpenPath(cfg config.Config, path string, opts OpenOptions) error {
 		if a, ok := adHocAt(path); ok {
 			return OpenAdHoc(cfg, AdHocWorktree("", a.Name, a.Dir))
 		}
-		root, rerr := NewSpaceRoot(cfg.Spaces, path)
+		root, rerr := NewSpaceRoot(Repos(), path)
 		if rerr != nil {
 			return fmt.Errorf("%w, and %w: kspaces new-space NAME --dir %s makes a space starting there", err, rerr, path)
 		}
 		if _, err := ThisHost().NewSpace(AdHocSpace{Root: root}); err != nil {
 			return err
 		}
-		cfg.Spaces = append(cfg.Spaces, root)
 		_, wt, err = FindWorktree(cfg, path)
 	}
 	if err != nil {

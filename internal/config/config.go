@@ -12,13 +12,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/BurntSushi/toml"
 
 	"github.com/chancez/kspaces/internal/git"
-	"github.com/chancez/kspaces/internal/logs"
 )
 
 // Config is what ~/.config/kspaces/kspaces.toml says, with the other config files merged in, see readFiles:
@@ -54,15 +52,6 @@ import (
 //	name = "gr"
 //	run = ["gr"]
 type Config struct {
-	// Roots of the repositories this machine's kspaces server keeps as spaces, see KeptRoots, which Load
-	// fills in: the config lists none.
-	Spaces []string `toml:"-"`
-	// SpaceNames are the names of the spaces in Spaces not named after their directory, by root, see
-	// SpaceName.
-	SpaceNames map[string]string `toml:"-"`
-	// Ignored are the keys the files set that kspaces no longer reads, spaces and groups among them, which
-	// each host's server keeps now: for a warning, rather than an error that would stop kspaces working.
-	Ignored []string `toml:"-"`
 	// The kitty action every window kspaces opens for a session goes through, such as a worktree's first
 	// tab, with kspaces' own options appended: --type, --cwd, --add-to-session and the like, then any
 	// command. A kitten that passes them on to launch can stand in for it.
@@ -321,32 +310,11 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("reading the config: %w", files.missing)
 	}
 	cfg, err := parse(files.paths, files.texts)
-	if err == nil && KeptRoots != nil {
-		cfg.Spaces, cfg.SpaceNames = KeptRoots()
-	}
 	// This machine among the hosts, as one config shared by every host lists them all, is not another.
 	if host, herr := shortHostname(); herr == nil {
 		maps.DeleteFunc(cfg.Hosts, func(name string, _ HostSettings) bool { return strings.EqualFold(name, host) })
 	}
-	if len(cfg.Ignored) > 0 {
-		ignoredOnce.Do(func() {
-			logs.Error("reading the config", fmt.Errorf("%s no longer read: each host's kspaces server keeps its spaces and groups, see kspaces new-space and kspaces group", strings.Join(cfg.Ignored, ", ")))
-		})
-	}
 	return cfg, err
-}
-
-// ignoredOnce logs the keys the config sets that are no longer read once a process, as it loads often.
-var ignoredOnce sync.Once
-
-// KeptRoots, when set, are the repositories this machine's kspaces server keeps as spaces, and the names
-// of those not named after their directory, by root, which Load makes the config's, so every command has
-// them as spaces. The spaces package sets it.
-var KeptRoots func() ([]string, map[string]string)
-
-// SpaceName is the name of the space at root: the one its host keeps, else its directory's.
-func (c Config) SpaceName(root string) string {
-	return cmp.Or(c.SpaceNames[root], filepath.Base(root))
 }
 
 // Parse reads the config, filling in defaults and expanding a leading ~/ in paths. A key it does not
@@ -398,37 +366,20 @@ type decoded struct {
 	spaceKeys map[string][]string
 }
 
-// decode reads one config file, with what can be checked of it alone: its keys, its spaces entries, and
-// a key a space's entry and its [space.NAME] table both set. A leading ~/ in a path is expanded.
+// decode reads one config file, with what can be checked of it alone: its keys. A leading ~/ in a path is expanded.
 func decode(data string) (decoded, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return decoded{}, fmt.Errorf("finding the home directory: %w", err)
 	}
-	// spaces and groups, which each host's server keeps now, are read only to say they are ignored.
-	var file struct {
-		Config
-		Spaces any `toml:"spaces"`
-		Groups any `toml:"groups"`
-	}
-	md, err := toml.Decode(data, &file)
+	var cfg Config
+	md, err := toml.Decode(data, &cfg)
 	if err != nil {
 		return decoded{}, err
 	}
-	var names, ignored []string
-	for _, key := range []string{"spaces", "groups"} {
-		if md.IsDefined(key) {
-			ignored = append(ignored, key)
-		}
-	}
+	var names []string
 	for _, k := range md.Undecoded() {
-		switch {
-		case len(k) > 1 && (k[0] == "spaces" || k[0] == "groups"):
-		case len(k) == 3 && k[0] == "space" && k[2] == "group":
-			ignored = append(ignored, k.String())
-		default:
-			names = append(names, k.String())
-		}
+		names = append(names, k.String())
 	}
 	if len(names) > 0 {
 		return decoded{}, fmt.Errorf("unknown keys: %s", strings.Join(names, ", "))
@@ -437,8 +388,6 @@ func decode(data string) (decoded, error) {
 	if typ := md.Type("space"); typ != "" && typ != "Hash" {
 		return decoded{}, fmt.Errorf("space must be [space.NAME] tables")
 	}
-	cfg := file.Config
-	cfg.Ignored = ignored
 	expand := func(p string) string {
 		if rest, ok := strings.CutPrefix(p, "~/"); ok {
 			return filepath.Join(home, rest)
@@ -480,11 +429,6 @@ func merge(names []string, overlays []bool, parts []decoded) (Config, error) {
 		return nil
 	}
 	for i, p := range parts {
-		for _, key := range p.cfg.Ignored {
-			if !slices.Contains(cfg.Ignored, key) {
-				cfg.Ignored = append(cfg.Ignored, key)
-			}
-		}
 		for _, c := range p.cfg.Commands {
 			if err := once("commands."+c.Name, c.Name, i, "defined", "define"); err != nil {
 				return Config{}, fmt.Errorf("commands: %w", err)
