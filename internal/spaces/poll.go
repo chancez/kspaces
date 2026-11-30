@@ -85,6 +85,12 @@ func loadShared(h Host, pushed *HostData) Shared {
 		}
 	}
 	sh := Shared{Config: hd.Config, Err: hd.Err, Spaces: hd.Spaces, Pending: hd.Pending, Git: hd.Git, AdHoc: hd.AdHoc, Groups: hd.Groups, Gone: hd.Gone}
+	return withSessionFiles(sh)
+}
+
+// withSessionFiles is sh with the session files of the sessions directory its config names, as they are
+// now: saved, suspended, and being kept.
+func withSessionFiles(sh Shared) Shared {
 	if cfg := sh.Config; cfg != nil {
 		sh.Saved = savedSessions(cfg.SessionsDir)
 		sh.Suspended = suspendedSessions(cfg.SessionsDir)
@@ -357,8 +363,9 @@ func (p *Poller) poll(pushed *HostData) Shared {
 }
 
 // Windows is the latest poll with kitty's windows listed again: a `kitten @ ls` alone, for when only they
-// have changed, as when focus moves to another session, and the pending worktrees read again, as when a
-// form that closed has started removing one. Before the first poll it polls.
+// have changed, as when focus moves to another session, and the pending worktrees and the session files
+// read again, as when a form that closed has started removing one, or closing a session. Before the first
+// poll it polls.
 func (p *Poller) Windows() Shared {
 	p.lastMu.Lock()
 	if !p.have {
@@ -368,7 +375,12 @@ func (p *Poller) Windows() Shared {
 	defer p.lastMu.Unlock()
 	sh := p.last
 	if sh.Config != nil {
+		// What a window closing or a session being kept changed with them, as kitty's event for it is
+		// what asks for this list.
 		sh.Pending = pendingList()
+		if sh.Config.SessionsDir != "" {
+			sh = withSessionFiles(sh)
+		}
 	}
 	if p.remotes != nil {
 		sh.Remotes = p.remotes.known()

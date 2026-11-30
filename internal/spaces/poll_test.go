@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
@@ -137,7 +138,7 @@ func TestPollerWindows(t *testing.T) {
 	loads, lists := 0, 0
 	load := func() Shared {
 		loads++
-		return Shared{Config: &config.Config{}, Saved: []string{string(rune('0' + loads))}}
+		return Shared{Config: &config.Config{}, Groups: []string{string(rune('0' + loads))}}
 	}
 	p := polling(load)
 	p.list = func() ([]kitty.OSWindow, error) {
@@ -150,14 +151,30 @@ func TestPollerWindows(t *testing.T) {
 	got := []Shared{p.Windows(), p.Windows(), p.Windows(), p.Poll(), p.Windows()}
 	windows := func(tab int) []kitty.OSWindow { return []kitty.OSWindow{{Tabs: []kitty.Tab{{ID: tab}}}} }
 	want := []Shared{
-		{Config: &config.Config{}, Saved: []string{"1"}, Windows: windows(1)},
-		{Config: &config.Config{}, Saved: []string{"1"}, Windows: windows(2)},
-		{Config: &config.Config{}, Saved: []string{"1"}, KittyErr: "kitty is gone"},
-		{Config: &config.Config{}, Saved: []string{"2"}, Windows: windows(4)},
-		{Config: &config.Config{}, Saved: []string{"2"}, Windows: windows(5)},
+		{Config: &config.Config{}, Groups: []string{"1"}, Windows: windows(1)},
+		{Config: &config.Config{}, Groups: []string{"1"}, Windows: windows(2)},
+		{Config: &config.Config{}, Groups: []string{"1"}, KittyErr: "kitty is gone"},
+		{Config: &config.Config{}, Groups: []string{"2"}, Windows: windows(4)},
+		{Config: &config.Config{}, Groups: []string{"2"}, Windows: windows(5)},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// Windows reads the session files again too: a session a form started keeping shows so as kitty's event
+// for it asks for the windows.
+func TestPollerWindowsKeeping(t *testing.T) {
+	dir := t.TempDir()
+	p := polling(func() Shared { return withSessionFiles(Shared{Config: &config.Config{SessionsDir: dir}}) })
+	p.list = func() ([]kitty.OSWindow, error) { return nil, nil }
+	before := p.Poll().Keeping
+	if err := setKept(dir, "gr@dev", &Kept{Mode: KeepClosing, Since: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	got := []map[string]KeepMode{before, p.Windows().Keeping}
+	if want := []map[string]KeepMode{{}, {"gr@dev": KeepClosing}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 
