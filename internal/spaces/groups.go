@@ -10,7 +10,9 @@ import (
 )
 
 // EditOn has host's server, "" for this machine's, do e to the spaces and groups it keeps, see SpaceEdit.
-// A group renamed keeps being folded or hidden here under its new name.
+// A group renamed keeps being folded or hidden here under its new name. Another host's is asked over a
+// connection of its own, for the commands and the forms, which run apart from the sidebar: the sidebar
+// asks its edits of another host through its poller, see Poller.EditRemote, so they land in order.
 func EditOn(cfg config.Config, host string, e SpaceEdit) error {
 	h, hangUp := ThisHost(), func() {}
 	if host != "" {
