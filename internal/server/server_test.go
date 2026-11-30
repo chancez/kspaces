@@ -186,6 +186,13 @@ func (h *fakeHost) RemoveSpace(name string) error {
 	return nil
 }
 
+func (h *fakeHost) RemoveConfigSpace(root string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.asked = append(h.asked, "remove-config-space "+root)
+	return nil
+}
+
 func (h *fakeHost) EditSpaces(e spaces.SpaceEdit) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -634,11 +641,14 @@ func TestClientWorktrees(t *testing.T) {
 		if err := c.EditSpaces(spaces.SpaceEdit{Op: spaces.EditPlace, Key: "notes", Group: "work"}); err != nil {
 			t.Fatal(err)
 		}
+		if err := c.RemoveConfigSpace("/src/lab"); err != nil {
+			t.Fatal(err)
+		}
 		if dirs, err := c.CompleteDir("~/"); err != nil || !reflect.DeepEqual(dirs, []string{"~/src/"}) {
 			t.Errorf("CompleteDir = %q, %v", dirs, err)
 		}
 		want := []string{"new /src/gr dev main", "new /src/gr taken ", "remove /src/gr/.worktrees/dev {Force:true DeleteBranch:true ForceBranch:false}",
-			"new-space scratch /tmp/x", "remove-space scratch", "edit-spaces place notes work"}
+			"new-space scratch /tmp/x", "remove-space scratch", "edit-spaces place notes work", "remove-config-space /src/lab"}
 		if !reflect.DeepEqual(h.asked, want) {
 			t.Errorf("asked %q, want %q", h.asked, want)
 		}

@@ -15,7 +15,8 @@ import (
 // with groups: new-space's root and group, and edit-spaces. 3 added complete-dir, the set-dir and hide
 // edits, and the host data's gone. 4 added what another machine's forms ask of the host's spaces: their
 // branches, PRs and issues and the worktrees made of them, the worktrees to clean up, their own files to
-// trust and save layouts to, and the provider's sessions of a copy to end.
+// trust and save layouts to, the provider's sessions of a copy to end, and a repository to take out of the
+// config.
 const Protocol = 4
 
 // message is one line of the protocol: a request, with an id and a method, its response, with the id and
@@ -65,7 +66,9 @@ const (
 	// The host's ad hoc spaces, see spaces.AdHocSpace.
 	methodNewSpace    = "new-space"
 	methodRemoveSpace = "remove-space"
-	methodEditSpaces  = "edit-spaces"
+	// methodRemoveConfigSpace takes a repository out of the host's config, see spaces.RemoveConfigSpace.
+	methodRemoveConfigSpace = "remove-config-space"
+	methodEditSpaces        = "edit-spaces"
 	// The host's directories a path typed can be completed to, see spaces.CompleteDir.
 	methodCompleteDir = "complete-dir"
 	// methodUpdate is the push of the host data to a client that subscribed.

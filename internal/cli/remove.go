@@ -229,8 +229,8 @@ func (a *app) removeSpaceCommand() *cobra.Command {
 space from the session provider; its kitty sessions close and are forgotten.
 
 HOST:NAME is another host's space, HOST one of [hosts] in the config: an ad hoc space, which the host
-removes, ending its sessions there, or a repository it keeps, which it forgets, leaving the repository and
-its sessions there. One listed in kspaces.toml on that host is removed there.`,
+removes, ending its sessions there, or a repository, which it forgets or takes out of its kspaces.toml,
+leaving the repository and its sessions there.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := config.Load()

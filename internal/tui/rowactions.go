@@ -309,14 +309,15 @@ var (
 		key:     "D",
 		desc:    "remove the space",
 		section: sectionSpace,
-		// Another host's space of its sessions in no space too, which its host removes.
+		// Another host's spaces too: one of its sessions in no space, which its host removes, or a
+		// repository, which it forgets or takes out of its config.
 		remote: true,
 		applies: func(snap spaces.Snapshot, r spaces.Row) bool {
 			switch {
 			case r.Space == nil || !r.Main || r.Space.Name == "default":
 				return false
 			case r.Remote():
-				return r.Other
+				return true
 			case !r.Other:
 				return true
 			case slices.ContainsFunc(snap.AdHoc, func(a spaces.AdHocSpace) bool { return a.Name == r.Space.Name }):

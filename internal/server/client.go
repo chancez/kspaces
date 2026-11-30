@@ -222,6 +222,11 @@ func (c *Client) RemoveSpace(name string) error {
 	return c.call(methodRemoveSpace, spaceParams{Name: name}, nil)
 }
 
+// RemoveConfigSpace has the server's host take the repository at root out of its config.
+func (c *Client) RemoveConfigSpace(root string) error {
+	return c.call(methodRemoveConfigSpace, rootParams{Root: root}, nil)
+}
+
 // Exit asks the server to exit.
 func (c *Client) Exit() error {
 	return c.call(methodExit, struct{}{}, nil)

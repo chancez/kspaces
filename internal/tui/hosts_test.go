@@ -175,7 +175,8 @@ func TestByHostKeepsTheCursorsHost(t *testing.T) {
 	}
 }
 
-// The space's row of another host's copy opens the forms its host does the work of: p its clean up form.
+// The space's row of another host's copy opens the forms its host does the work of: p its clean up form,
+// D its remove space form.
 func TestByHostCopySpaceForms(t *testing.T) {
 	e := newSidebarEnv(t)
 	calls := fakeKittenCalls(t)
@@ -184,6 +185,7 @@ func TestByHostCopySpaceForms(t *testing.T) {
 	e.m.cursor = e.hostRow("white", "white:homelab")
 	for key, form := range map[string][]string{
 		"p": {"cleanup", "--host", "white", "/home/me/homelab"},
+		"D": {"remove-space", "white:homelab"},
 	} {
 		cmd := e.press(key)
 		if cmd == nil {

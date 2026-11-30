@@ -629,7 +629,9 @@ removed from the provider with its `remove-space`, which refuses `default` and a
 sessions, so a topic space's sessions are only ended, never shelved or left. Either way the space's kitty
 sessions close and their saved files go, as nothing lists them under a space any more, and the provider's
 sessions in it get the `sessions` choice: ended, a configured space's provider space is removed too; left
-running or shelved, it stays, listed as a topic space holding them. `kspaces remove-space NAME` opens the
+running or shelved, it stays, listed as a topic space holding them. Under another host, a repository its
+kspaces.toml lists is taken out of it there, as here, and one its server keeps is forgotten, the
+repository and the provider's sessions there left as they are. `kspaces remove-space [HOST:]NAME` opens the
 same form; it runs as a kitty background process, so an error is shown by kitty.
 
 **Remove worktree** shows the directory, the session's windows and the files that are not committed, which

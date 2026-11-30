@@ -9,8 +9,8 @@ import (
 	"github.com/chancez/kspaces/internal/spaces"
 )
 
-// The remove space form says what goes: a configured space from the config, its repository kept, or a
-// topic space from the provider, its kitty sessions, and the provider's sessions as chosen; a topic space
+// The remove space form says what goes: a configured space from the config, this machine's or another
+// host's, its repository kept, or a topic space from the provider, its kitty sessions, and the provider's sessions as chosen; a topic space
 // the provider cannot remove is refused.
 func TestRemoveSpaceForm(t *testing.T) {
 	sessions := []spaces.ProviderSession{{ID: "a", Name: "build", State: "running", Busy: true, Command: "make"}}
@@ -19,8 +19,9 @@ func TestRemoveSpaceForm(t *testing.T) {
 	topic := newRemoveSpaceForm(spaces.SpaceRemoval{Name: "notes", Sessions: []string{"notes"}, Provider: sessions, Fates: []spaces.Fate{spaces.FateEnd}})
 	refused := newRemoveSpaceForm(spaces.SpaceRemoval{Name: "notes"})
 	remote := newRemoveSpaceForm(spaces.SpaceRemoval{Ref: "white:gr", Name: "gr", Host: "white", Root: "/home/me/gr", Kept: true, Sessions: []string{"white:gr"}})
+	remoteConfigured := newRemoveSpaceForm(spaces.SpaceRemoval{Ref: "white:lab", Name: "lab", Host: "white", Root: "/home/me/lab"})
 	var got [][]string
-	for _, f := range []*removeSpaceForm{configured, topic, refused, remote} {
+	for _, f := range []*removeSpaceForm{configured, topic, refused, remote, remoteConfigured} {
 		f.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
 		got = append(got, formScreen(f))
 	}
@@ -38,6 +39,10 @@ func TestRemoveSpaceForm(t *testing.T) {
 			"   Remove    Cancel n", ""},
 		{"", "  Remove space gr on white", "", "  Takes /home/me/gr out of white's spaces. The repository and the sessions there stay as they are.",
 			"  Closes 1 kitty session and deletes the saved files: white:gr.", "",
+			"   Remove y    Cancel n", ""},
+		{"", "  Remove space lab on white", "",
+			"  Takes /home/me/lab out of the spaces in the config on white. The repository and the sessions",
+			"  there stay as they are.", "",
 			"   Remove y    Cancel n", ""},
 	}
 	if !reflect.DeepEqual(got, want) {

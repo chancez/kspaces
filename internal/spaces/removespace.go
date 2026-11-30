@@ -179,8 +179,11 @@ func RemoveSpace(cfg config.Config, ref string, fate Fate) error {
 			return errors.Join(append(errs, err)...)
 		}
 		defer hangUp()
-		if r.Root != "" {
+		switch {
+		case r.Root != "" && r.Kept:
 			return errors.Join(append(errs, h.EditSpaces(SpaceEdit{Op: EditForget, Key: r.Root}))...)
+		case r.Root != "":
+			return errors.Join(append(errs, h.RemoveConfigSpace(r.Root))...)
 		}
 		return errors.Join(append(errs, h.RemoveSpace(name))...)
 	}
@@ -225,8 +228,7 @@ func RemoveSpaceInBackground(name string, fate Fate) error {
 }
 
 // planRemoteSpace fills in r, another host's space, as its server has it: a repository it keeps, which it
-// forgets, or an ad hoc space. A repository its config lists is refused, as only its own kspaces.toml can
-// take it out.
+// forgets, one its config lists, which it takes out of its config, or an ad hoc space.
 func planRemoteSpace(cfg config.Config, r *SpaceRemoval) error {
 	h, hangUp, err := HostOf(cfg, r.Host)
 	if err != nil {
@@ -246,14 +248,24 @@ func planRemoteSpace(cfg config.Config, r *SpaceRemoval) error {
 		r.AdHoc = hasAdHoc(hd, r.Name)
 		return nil
 	}
-	if !slices.ContainsFunc(hd.AdHoc, func(a AdHocSpace) bool { return a.Root == r.Root && !a.Config }) {
-		return fmt.Errorf("%s is listed in kspaces.toml on %s, so it can only be removed there", r.Ref, r.Host)
-	}
-	r.Kept = true
+	r.Kept = slices.ContainsFunc(hd.AdHoc, func(a AdHocSpace) bool { return a.Root == r.Root && !a.Config })
 	return nil
 }
 
 // hasAdHoc says whether hd has the ad hoc space name, not a repository's.
 func hasAdHoc(hd HostData, name string) bool {
 	return slices.ContainsFunc(hd.AdHoc, func(a AdHocSpace) bool { return a.Name == name && a.Root == "" })
+}
+
+// RemoveConfigSpace takes the repository at root out of this host's config, as config.SaveRemoveSpace
+// does, for another machine, and forgets the place kept for it, if any; the repository and the provider's
+// sessions in it stay as they are.
+func RemoveConfigSpace(h Host, root string) error {
+	if err := config.SaveRemoveSpace(root); err != nil {
+		return err
+	}
+	if err := h.EditSpaces(SpaceEdit{Op: EditForget, Key: root}); err != nil && !strings.Contains(err.Error(), ErrNoSuchSpace.Error()) {
+		return err
+	}
+	return nil
 }

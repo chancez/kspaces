@@ -88,6 +88,8 @@ type Host interface {
 	NewSpace(a AdHocSpace) (AdHocSpace, error)
 	// RemoveSpace removes the host's ad hoc space name, ending the provider's sessions in it there.
 	RemoveSpace(name string) error
+	// RemoveConfigSpace takes the repository at root out of the host's config, see RemoveConfigSpace.
+	RemoveConfigSpace(root string) error
 	// EditSpaces changes the spaces and groups the host keeps, see SpaceEdit.
 	EditSpaces(e SpaceEdit) error
 	// CompleteDir are the host's directories prefix can be completed to, see CompleteDir.
@@ -465,6 +467,13 @@ func (h *LocalHost) RemoveSpace(name string) error {
 	if had {
 		err = errors.Join(err, endFile(cfg, name))
 	}
+	h.Load(true)
+	return err
+}
+
+// RemoveConfigSpace takes the repository at root out of the config here, and loads.
+func (h *LocalHost) RemoveConfigSpace(root string) error {
+	err := RemoveConfigSpace(h, root)
 	h.Load(true)
 	return err
 }

@@ -313,6 +313,12 @@ func (c *serverConn) answer(msg message) (any, error) {
 			return nil, err
 		}
 		return struct{}{}, h.SaveSpaceLayout(p.Root, p.Layout, p.Replace, p.Exclude)
+	case methodRemoveConfigSpace:
+		var p rootParams
+		if err := json.Unmarshal(msg.Params, &p); err != nil {
+			return nil, err
+		}
+		return struct{}{}, h.RemoveConfigSpace(p.Root)
 	case methodClosing, methodEndSessions:
 		var p sessionParams
 		if err := json.Unmarshal(msg.Params, &p); err != nil {

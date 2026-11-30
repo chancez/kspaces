@@ -174,14 +174,26 @@ func TestRemoveRemoteSpaceRefused(t *testing.T) {
 	}
 }
 
+// configHost is an editingHost that records the repositories it is asked to take out of its config.
+type configHost struct {
+	editingHost
+	removed []string
+}
+
+func (h *configHost) RemoveConfigSpace(root string) error {
+	h.removed = append(h.removed, root)
+	return nil
+}
+
 // Removing a repository another host keeps closes its copies here and forgets their files, and has the
-// host forget it, its sessions and repository there left as they are; one its config lists is refused.
+// host forget it, its sessions and repository there left as they are; one its config lists the host takes
+// out of its config.
 func TestRemoveKeptRemoteSpace(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	white := &editingHost{fakeHost: fakeHost{data: HostData{Config: &config.Config{},
+	white := &configHost{editingHost: editingHost{fakeHost: fakeHost{data: HostData{Config: &config.Config{},
 		Spaces: []sharedSpace{{Name: "gr", Root: "/home/me/gr"}, {Name: "lab", Root: "/home/me/lab"}},
-		AdHoc:  []AdHocSpace{{Root: "/home/me/gr"}, {Root: "/home/me/lab", Config: true}}}}}
+		AdHoc:  []AdHocSpace{{Root: "/home/me/gr"}, {Root: "/home/me/lab", Config: true}}}}}}
 	UseRemotes(func(string, config.HostSettings) Host { return white })
 	defer UseRemotes(nil)
 	sessions := t.TempDir()
@@ -209,8 +221,62 @@ func TestRemoveKeptRemoteSpace(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(sessions, "white:gr@old.kitty-session")); !os.IsNotExist(err) {
 		t.Errorf("the saved session is still there: %v", err)
 	}
-	_, err = PlanSpaceRemoval(cfg, "white:lab")
-	if want := "white:lab is listed in kspaces.toml on white, so it can only be removed there"; fmt.Sprint(err) != want {
-		t.Errorf("a configured space: %v, want %s", err, want)
+	lab, err := PlanSpaceRemoval(cfg, "white:lab")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveSpace(cfg, "white:lab", ""); err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		Plan    SpaceRemoval
+		Edits   []SpaceEdit
+		Removed []string
+	}
+	got := result{lab, white.edits, white.removed}
+	wantLab := result{SpaceRemoval{Ref: "white:lab", Name: "lab", Host: "white", Root: "/home/me/lab"}, []SpaceEdit{{Op: EditForget, Key: "/home/me/gr"}}, []string{"/home/me/lab"}}
+	if !reflect.DeepEqual(got, wantLab) {
+		t.Errorf("a configured space: got %+v, want %+v", got, wantLab)
+	}
+}
+
+// A host takes a repository its config lists out of it for another machine, and forgets the place kept
+// for it; the repository stays.
+func TestRemoveConfigSpaceOnHost(t *testing.T) {
+	r := gittest.New(t)
+	r.Commit("first")
+	cfgDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(cfgDir, "kspaces", "kspaces.toml")
+	if err := os.WriteFile(file, []byte("# mine\nspaces = [\""+r.Dir+"\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// No git states, so gh is never asked.
+	h := &LocalHost{load: loadHost}
+	h.adHoc.path = filepath.Join(t.TempDir(), "spaces.json")
+	h.Load(true)
+	if err := h.EditSpaces(SpaceEdit{Op: EditPlace, Key: r.Dir, Config: true, Group: "work"}); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := h.Load(false)
+	err := h.RemoveConfigSpace(r.Dir)
+	data, _ := os.ReadFile(file)
+	after, _ := h.Load(false)
+	_, statErr := os.Stat(r.Dir)
+	type result struct {
+		Err    error
+		Config string
+		Before []AdHocSpace
+		After  []AdHocSpace
+		Repo   bool
+	}
+	got := result{err, string(data), before.AdHoc, after.AdHoc, statErr == nil}
+	want := result{nil, "# mine\nspaces = []\n", []AdHocSpace{{Root: r.Dir, Config: true, Group: "work"}}, []AdHocSpace{}, true}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
