@@ -25,16 +25,22 @@ const EnvVar = "KSPACES_ENV"
 // localEnv is the overlay read last, on every machine.
 const localEnv = "local"
 
+// shortHostname is this machine's name up to its first dot.
+func shortHostname() (string, error) {
+	host, err := os.Hostname()
+	host, _, _ = strings.Cut(host, ".")
+	return host, err
+}
+
 // Envs are the environments whose overlays are read, in order, see EnvVar: its names, or the host's name,
 // up to its first dot, when it is unset. local is always read last, so it is not one of them.
 func Envs() ([]string, error) {
 	v, ok := os.LookupEnv(EnvVar)
 	if !ok {
-		host, err := os.Hostname()
-		if err != nil {
+		var err error
+		if v, err = shortHostname(); err != nil {
 			return nil, fmt.Errorf("finding the host's name for the config: %w", err)
 		}
-		v, _, _ = strings.Cut(host, ".")
 	}
 	var envs []string
 	for env := range strings.SplitSeq(v, ",") {

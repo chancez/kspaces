@@ -317,3 +317,25 @@ func TestSaveLayoutOverlay(t *testing.T) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
 }
+
+// This machine among [hosts], as a config every host shares lists it, is left out, whatever its case.
+func TestLoadHostsLeavesThisOut(t *testing.T) {
+	host, err := shortHostname()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := strings.ToLower(host)
+	if other == host {
+		other = strings.ToUpper(host)
+	}
+	configDir(t, map[string]string{
+		"kspaces.toml": "[hosts.white]\n[hosts." + other + "]\nssh = \"me@here\"\n",
+	})
+	got, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]HostSettings{"white": {}}; !reflect.DeepEqual(got.Hosts, want) {
+		t.Errorf("got %+v, want %+v", got.Hosts, want)
+	}
+}

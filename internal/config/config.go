@@ -321,6 +321,10 @@ func Load() (Config, error) {
 	if err == nil && KeptRoots != nil {
 		cfg.Spaces = KeptRoots()
 	}
+	// This machine among the hosts, as one config shared by every host lists them all, is not another.
+	if host, herr := shortHostname(); herr == nil {
+		maps.DeleteFunc(cfg.Hosts, func(name string, _ HostSettings) bool { return strings.EqualFold(name, host) })
+	}
 	if len(cfg.Ignored) > 0 {
 		ignoredOnce.Do(func() {
 			logs.Error("reading the config", fmt.Errorf("%s no longer read: each host's kspaces server keeps its spaces and groups, see kspaces new-space and kspaces group", strings.Join(cfg.Ignored, ", ")))

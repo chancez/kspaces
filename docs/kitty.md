@@ -287,7 +287,8 @@ of its own, not kitty. ssh must get in without asking, by a key or an agent: the
 password. The sidebar subscribes to each host's server, which pushes its host data as it changes, and asks
 it for what it has every 30 seconds, in the background, so a slow one holds nothing up; one that fails is
 asked again sooner, less and less often, up to once a minute, and keeps what it last said.
-A host is defined in one file; an overlay's takes its place. `hosts` is kspaces.toml's only, not a space's
+A host is defined in one file; an overlay's takes its place. The one named as this machine is, by its
+hostname up to the first dot, is left out, so one config can list every host. `hosts` is kspaces.toml's only, not a space's
 own config.
 
 **Opening a copy.** `kspaces open HOST:SESSION`, such as `kspaces open white:gr@dev`, or `enter` on its row,
