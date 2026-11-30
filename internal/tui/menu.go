@@ -461,7 +461,7 @@ func (m *sidebar) toggleHidden(host, name string) {
 		m.failed = err
 	}
 	at := m.cursorAt()
-	m.kitty.Statuses = spaces.Shown(m.cfg, m.hidden, m.statuses)
+	m.kitty.Statuses = spaces.Shown(m.cfg, m.hidden, m.remotes, m.statuses)
 	m.statusOffset = min(m.statusOffset, max(len(m.kitty.Statuses)-1, 0))
 	m.rebuildRows(at)
 	m.scrollToCursor()

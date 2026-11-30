@@ -16,6 +16,7 @@ import (
 	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/status"
 )
 
 // remoteFixture is fixture with two other hosts the config names: white, whose server has its copy of
@@ -757,5 +758,32 @@ func TestByHostSuspendsCopy(t *testing.T) {
 	got := launched()
 	if want := []string{"suspend", "white:homelab@dns"}; len(got) < len(want) || !slices.Equal(got[len(got)-len(want):], want) {
 		t.Errorf("z launched %q, want it to end in %q", got, want)
+	}
+}
+
+// Hiding another host's group takes its copies' status entries out with its rows, and showing it again
+// brings them back; this machine's statuses stay.
+func TestByHostHiddenGroupStatuses(t *testing.T) {
+	e := newSidebarEnv(t)
+	snap := remoteFixture()
+	white := snap.Remotes["white"]
+	white.Spaces[0].Group = "lab"
+	snap.Remotes["white"] = white
+	snap.Kitty.Statuses = append(snap.Kitty.Statuses, status.Status{Window: 30, Session: "white:homelab@dns", Record: status.Record{State: "blocked"}})
+	e.m.Update(snap)
+	windows := func() []int {
+		var out []int
+		for _, s := range e.m.kitty.Statuses {
+			out = append(out, s.Window)
+		}
+		return out
+	}
+	before := windows()
+	e.m.toggleHidden("white", "lab")
+	hidden := windows()
+	e.m.toggleHidden("white", "lab")
+	got := [][]int{before, hidden, windows()}
+	if want := [][]int{{20, 21, 22, 23, 30}, {20, 21, 22, 23}, {20, 21, 22, 23, 30}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

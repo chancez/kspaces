@@ -156,7 +156,9 @@ they stay hidden across restarts, unlike the attention filter: hiding work for t
 come back with a restart.
 A hidden group is out of sight, so its sessions no longer call for attention: their entries leave the
 STATUS list, `!` and `kspaces next --attention` skip them, and the attention filter, which shows only
-rows, has none of them. They are found by name, the space's or `SPACE@DIR`. The picker still lists them,
+rows, has none of them. They are found by name, the space's or `SPACE@DIR`, and another host's copies'
+`HOST:SPACE` and `HOST:SPACE@DIR` by the groups that host's server says, which `kspaces next`, loading
+no other host, does not know of. The picker still lists them,
 as it searches everything. The sessions in no space are in no group, and always show.
 
 ### Hidden spaces
