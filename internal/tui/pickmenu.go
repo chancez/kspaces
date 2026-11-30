@@ -19,9 +19,11 @@ func onPick(a *rowAction) *interact.Action[*picker, pickRowSubject] {
 	act := &interact.Action[*picker, pickRowSubject]{
 		Title:   a.title,
 		Section: a.section,
-		// Another host's copy only takes what acts on kitty here, as in the sidebar, see onEntry.
+		// Another host's copy only takes what acts on kitty here, and a worktree being created or removed
+		// nothing, as in the sidebar, see onEntry.
 		Applies: func(m *picker, s pickRowSubject) bool {
-			return (a.remote || !s.row.Remote()) && a.applies(m.snap, s.row)
+			busy := s.row.Worktree != nil && pendingOn(m.snap, *s.row.Worktree) != ""
+			return !busy && (a.remote || !s.row.Remote()) && a.applies(m.snap, s.row)
 		},
 		Run: func(m *picker, s pickRowSubject) tea.Cmd {
 			return m.ask(func(snap spaces.Snapshot) error { return a.ask(snap, s.row) })

@@ -331,6 +331,10 @@ func (m *picker) chooseItem(it pickItem, opts spaces.OpenOptions) tea.Cmd {
 	// window gets focus again when an overlay closes, and the popup gives it back from a panel.
 	st.Home = 0
 	m.choosing = true
+	var op spaces.PendingOp
+	if it.status == nil && it.pane == nil {
+		op = pendingOn(m.snap, *it.row.Worktree)
+	}
 	return func() tea.Msg {
 		var err error
 		switch {
@@ -338,6 +342,9 @@ func (m *picker) chooseItem(it pickItem, opts spaces.OpenOptions) tea.Cmd {
 			err = spaces.OpenWindow(cfg, st, it.status.Window, it.status.Session)
 		case it.pane != nil:
 			err = spaces.OpenWindow(cfg, st, it.pane.Window, it.pane.Session)
+		case op != "" && it.row.Worktree.Host != "":
+			// Another host's, as it last said; this machine's is refused by OpenWorktree.
+			err = busyThere(*it.row.Worktree, op)
 		case it.row.Worktree.Session == st.Current:
 			// Already here: closing the picker is all there is to do.
 		case it.row.Missing && st.Windows[it.row.Worktree.Session] == 0:

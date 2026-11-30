@@ -809,7 +809,8 @@ entry under the cursor. `shift+enter`, or `alt+enter` for a terminal that sends 
 switches to it without its [default layout](kitty.md#layouts), as **Open without layout** does; the last
 line says `shift+enter switch without layout` after the count while that is what the entry would open
 with. A missing worktree has the sidebar's icon for it and `gone` for its branch, and is
-not switched to without windows open.
+not switched to without windows open. Another host's worktree its host is creating or removing is not
+switched to, and its menu offers none of its forms, as in the sidebar.
 
 `tab` opens the menu of the entry under the cursor, below its row or above it near the bottom, over the
 preview but not over the list: a worktree's or session's has what its row's menu in the sidebar has but

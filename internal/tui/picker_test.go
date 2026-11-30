@@ -723,3 +723,37 @@ func TestPickerOtherHostNoPlainOpen(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// Another host's worktree its host is creating or removing is not opened from the picker, nor offers its
+// forms, as in the sidebar.
+func TestPickerOtherHostBusy(t *testing.T) {
+	calls := fakeKittenCalls(t)
+	m := newPicker(0, ScopeSpaces)
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 40})
+	m.Update(fixture(time.Now()))
+	views := remoteFixture().Remotes
+	rv := views["white"]
+	rv.Pending = map[string]spaces.PendingOp{"white:/home/me/homelab/.worktrees/dns": spaces.PendingRemove}
+	views["white"] = rv
+	m.Update(remotesMsg{views: views})
+	typeInto(m, "white: homelab / dns")
+	m.openPickMenu()
+	var titles []string
+	for _, it := range m.menu.items {
+		titles = append(titles, it.Title)
+	}
+	m.menu = nil
+	cmd := m.choose(spaces.OpenOptions{})
+	if cmd == nil {
+		t.Fatal("enter ran nothing")
+	}
+	var said string
+	if snap, ok := cmd().(spaces.Snapshot); ok {
+		said = fmt.Sprint(snap.Err)
+	}
+	got := []any{titles, said, calls()}
+	want := []any{[]string{"Open"}, "white:homelab@dns is being removed on white", [][]string(nil)}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

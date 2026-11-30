@@ -63,6 +63,25 @@ func (m *sidebar) isBusy(r spaces.Row) bool {
 	return r.Worktree != nil && r.Worktree.Path != "" && m.busy[spaces.GitKey(*r.Worktree)] != ""
 }
 
+// pendingOn is what is being done to wt as snap says, see spaces.MarkPending: created or removed, empty
+// for nothing. Another host's as that host last said, which the picker has apart from snap's own.
+func pendingOn(snap spaces.Snapshot, wt spaces.Worktree) spaces.PendingOp {
+	if wt.Path == "" {
+		return ""
+	}
+	key := spaces.GitKey(wt)
+	if op := snap.Pending[key]; op != "" || wt.Host == "" {
+		return op
+	}
+	return snap.Remotes[wt.Host].Pending[key]
+}
+
+// busyThere is why another host's worktree wt is not opened while its host does op to it.
+func busyThere(wt spaces.Worktree, op spaces.PendingOp) error {
+	does := map[spaces.PendingOp]string{spaces.PendingCreate: "created", spaces.PendingRemove: "removed"}[op]
+	return fmt.Errorf("%s is being %s on %s", wt.Session, does, wt.Host)
+}
+
 // newWorktreeApplies is whether a worktree can be created in a row's space: one configured and read.
 func newWorktreeApplies(_ spaces.Snapshot, r spaces.Row) bool {
 	return !r.Other && !r.Absent() && r.Space.Err == nil

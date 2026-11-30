@@ -318,7 +318,7 @@ func (m *sidebar) openOrResumeCmd(wt spaces.Worktree, opts spaces.OpenOptions) t
 	}
 	// Another host's, as it last said.
 	if op := m.busy[spaces.GitKey(wt)]; wt.Host != "" && op != "" {
-		m.failed = fmt.Errorf("%s is being %s on %s", wt.Session, map[spaces.PendingOp]string{spaces.PendingCreate: "created", spaces.PendingRemove: "removed"}[op], wt.Host)
+		m.failed = busyThere(wt, op)
 		return nil
 	}
 	if !m.suspended[wt.Session] || m.isOpen(&wt) {
