@@ -33,10 +33,8 @@ HOST:PATH, PATH starting with / or ~, opens the host's worktree that PATH is in 
 				dir = args[0]
 			}
 			opts := spaces.OpenOptions{NoLayout: noLayout}
-			if host, session := spaces.SplitCopy(dir); host != "" {
-				if _, ok := cfg.Hosts[host]; ok {
-					return spaces.OpenCopy(cfg, host, session, opts)
-				}
+			if host, session, ok := spaces.HostCopy(cfg, dir); ok {
+				return spaces.OpenCopy(cfg, host, session, opts)
 			}
 			return spaces.OpenPath(cfg, dir, opts)
 		},

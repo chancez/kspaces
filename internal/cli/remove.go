@@ -60,10 +60,8 @@ host's worktree, closing its copy here first. HOST is one of [hosts] in the conf
 				return err
 			}
 			if len(args) == 1 && len(forgetSessions) == 0 {
-				if h, session := spaces.SplitCopy(args[0]); h != "" {
-					if _, ok := cfg.Hosts[h]; ok {
-						return removeCopy(cmd.Context(), cfg, h, session, yes, spaces.RemoveOptions{Force: force, DeleteBranch: deleteBranch, ForceBranch: forceBranch})
-					}
+				if h, session, ok := spaces.HostCopy(cfg, args[0]); ok {
+					return removeCopy(cmd.Context(), cfg, h, session, yes, spaces.RemoveOptions{Force: force, DeleteBranch: deleteBranch, ForceBranch: forceBranch})
 				}
 			}
 			if yes {

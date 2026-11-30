@@ -128,10 +128,8 @@ func resumeWorktree(cfg config.Config, snap spaces.Snapshot, session string) (sp
 	if wt, ok := sessionWorktree(snap, session); ok {
 		return wt, nil
 	}
-	if host, s := spaces.SplitCopy(session); host != "" {
-		if _, ok := cfg.Hosts[host]; ok {
-			return spaces.FindCopy(cfg, host, s)
-		}
+	if host, s, ok := spaces.HostCopy(cfg, session); ok {
+		return spaces.FindCopy(cfg, host, s)
 	}
 	return spaces.Worktree{}, fmt.Errorf("no session %s", session)
 }
