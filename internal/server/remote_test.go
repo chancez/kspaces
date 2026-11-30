@@ -20,8 +20,8 @@ func fakeSSH(t *testing.T, script string) string {
 	return args
 }
 
-// Another host is reached by ssh running kspaces server proxy there, batch mode, and what ssh says when it
-// cannot connect is the error.
+// Another host is reached by ssh running kspaces server proxy there, batch mode with keepalives, and what
+// ssh says when it cannot connect is the error.
 func TestRemoteSSH(t *testing.T) {
 	args := fakeSSH(t, "echo 'ssh: connect to host white port 22: Connection refused' >&2; exit 255")
 	_, err := NewRemote("me@white", "~/bin/kspaces", "v1").Load(true)
@@ -29,7 +29,7 @@ func TestRemoteSSH(t *testing.T) {
 		t.Errorf("Load() = %v, want ssh's error", err)
 	}
 	got, _ := os.ReadFile(args)
-	if want := "-T -o BatchMode=yes -o ConnectTimeout=10 me@white ~/bin/kspaces server proxy\n"; string(got) != want {
+	if want := "-T -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 me@white ~/bin/kspaces server proxy\n"; string(got) != want {
 		t.Errorf("ssh ran with %q, want %q", got, want)
 	}
 }

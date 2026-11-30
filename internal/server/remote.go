@@ -17,10 +17,12 @@ func NewRemote(dest, kspaces, version string) *Client {
 	return c
 }
 
-// sshArgs are ssh's arguments to run kspaces server proxy on dest: without a terminal, and failing rather
-// than asking for a password no one is there to type.
+// sshArgs are ssh's arguments to run kspaces server proxy on dest: without a terminal, failing rather than
+// asking for a password no one is there to type, and hanging up on a link that stops answering, as when the
+// laptop sleeps, well within callTimeout.
 func sshArgs(dest, kspaces string) []string {
-	return []string{"-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", dest, kspaces, "server", "proxy"}
+	return []string{"-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3",
+		dest, kspaces, "server", "proxy"}
 }
 
 // dialSSH runs ssh to the server on dest, its stdin and stdout the connection.
