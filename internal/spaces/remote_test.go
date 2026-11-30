@@ -50,6 +50,8 @@ func TestRemoteViews(t *testing.T) {
 
 // scriptedHost is a Host whose loads answer from answers in turn, the last again once they run out.
 type scriptedHost struct {
+	// Host is nil: what the tests do not ask of a host is not there.
+	Host
 	mu      sync.Mutex
 	answers []error
 	loads   int

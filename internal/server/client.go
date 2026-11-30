@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/spaces"
 )
@@ -82,6 +83,55 @@ func (c *Client) NewWorktree(root, branch, base string) (spaces.Worktree, error)
 	var wt spaces.Worktree
 	err := c.call(methodNewWorktree, newWorktreeParams{Root: root, Branch: branch, Base: base}, &wt)
 	return wt, err
+}
+
+// NewPRWorktree has the server's host create a worktree checking out pr, see spaces.CreatePROnHost.
+func (c *Client) NewPRWorktree(root string, pr spaces.PR) (spaces.Worktree, error) {
+	var wt spaces.Worktree
+	err := c.call(methodNewPRWorktree, newPRWorktreeParams{Root: root, PR: pr}, &wt)
+	return wt, err
+}
+
+// NewIssueWorktree has the server's host create a worktree for issue, see spaces.CreateIssueOnHost.
+func (c *Client) NewIssueWorktree(root string, issue int, branch, base string) (spaces.Worktree, error) {
+	var wt spaces.Worktree
+	err := c.call(methodNewIssueWorktree, newIssueWorktreeParams{Root: root, Issue: issue, Branch: branch, Base: base}, &wt)
+	return wt, err
+}
+
+// Branches are the local branches of the server's host's space at root.
+func (c *Client) Branches(root string) ([]string, error) {
+	var got []string
+	err := c.call(methodListBranches, rootParams{Root: root}, &got)
+	return got, err
+}
+
+// OpenPRs are the open PRs of the server's host's space at root, as gh lists them there.
+func (c *Client) OpenPRs(root string) ([]gh.PRView, error) {
+	var got []gh.PRView
+	err := c.call(methodListPRs, rootParams{Root: root}, &got)
+	return got, err
+}
+
+// OpenIssues are the open issues of the server's host's space at root, as gh lists them there.
+func (c *Client) OpenIssues(root string) ([]gh.IssueView, error) {
+	var got []gh.IssueView
+	err := c.call(methodListIssues, rootParams{Root: root}, &got)
+	return got, err
+}
+
+// LookUpPR is how the server's host's space at root checks out a PR, see spaces.LookUpPROnHost.
+func (c *Client) LookUpPR(root string, ref spaces.Ref, view *gh.PRView) (spaces.PR, error) {
+	var got spaces.PR
+	err := c.call(methodLookUpPR, lookUpParams{Root: root, Ref: ref, View: view}, &got)
+	return got, err
+}
+
+// LookUpIssue is the issue ref names, of the server's host's space at root.
+func (c *Client) LookUpIssue(root string, ref spaces.Ref) (gh.IssueView, error) {
+	var got gh.IssueView
+	err := c.call(methodLookUpIssue, lookUpParams{Root: root, Ref: ref}, &got)
+	return got, err
 }
 
 // RemoveWorktree has the server's host remove a worktree, see spaces.RemoveOnHost.
@@ -251,7 +301,8 @@ func (c *Client) hostName(cn *clientConn) string {
 }
 
 // reads are the methods that change nothing the server keeps, which a call can ask again.
-var reads = map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true, methodCompleteDir: true}
+var reads = map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true, methodCompleteDir: true,
+	methodListBranches: true, methodListPRs: true, methodListIssues: true, methodLookUpPR: true, methodLookUpIssue: true}
 
 // errUnsent is a request the server never had, as on a connection already gone.
 var errUnsent = errors.New("the request was not sent")

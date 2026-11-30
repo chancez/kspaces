@@ -5,14 +5,16 @@ package server
 import (
 	"encoding/json"
 
+	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/spaces"
 )
 
 // Protocol is the version of what is said over the socket. A client of a newer one replaces an older
 // server; a client of an older one refuses a newer server, see Client. 2 added the spaces a host keeps,
 // with groups: new-space's root and group, and edit-spaces. 3 added complete-dir, the set-dir and hide
-// edits, and the host data's gone.
-const Protocol = 3
+// edits, and the host data's gone. 4 added what another machine's forms ask of the host's spaces: their
+// branches, PRs and issues and the worktrees made of them.
+const Protocol = 4
 
 // message is one line of the protocol: a request, with an id and a method, its response, with the id and
 // a result or an error, or a push, with a method and no id.
@@ -35,6 +37,15 @@ const (
 	// spaces.RemoveOnHost.
 	methodNewWorktree    = "new-worktree"
 	methodRemoveWorktree = "remove-worktree"
+	// The new worktree form of another machine's copy, see spaces.CreatePROnHost and
+	// spaces.CreateIssueOnHost, and what it lists and looks up.
+	methodNewPRWorktree    = "new-pr-worktree"
+	methodNewIssueWorktree = "new-issue-worktree"
+	methodListBranches     = "list-branches"
+	methodListPRs          = "list-prs"
+	methodListIssues       = "list-issues"
+	methodLookUpPR         = "look-up-pr"
+	methodLookUpIssue      = "look-up-issue"
 	// The layouts of the host's copies, see spaces.CopyLayout.
 	methodLoadLayouts = "load-layouts"
 	methodSaveLayout  = "save-layout"
@@ -66,6 +77,34 @@ type newWorktreeParams struct {
 	Root   string `json:"root"`
 	Branch string `json:"branch"`
 	Base   string `json:"base,omitempty"`
+}
+
+// newPRWorktreeParams are a new-pr-worktree's: the space's root and the PR as look-up-pr worked it out.
+type newPRWorktreeParams struct {
+	Root string    `json:"root"`
+	PR   spaces.PR `json:"pr"`
+}
+
+// newIssueWorktreeParams are a new-issue-worktree's: the space's root, the issue's number, the new branch,
+// and what it starts from, empty for the main worktree's branch.
+type newIssueWorktreeParams struct {
+	Root   string `json:"root"`
+	Issue  int    `json:"issue"`
+	Branch string `json:"branch"`
+	Base   string `json:"base,omitempty"`
+}
+
+// rootParams are the params of a method of a space alone: its root.
+type rootParams struct {
+	Root string `json:"root"`
+}
+
+// lookUpParams are a look-up-pr's and a look-up-issue's: the space's root, and the PR or issue as typed,
+// or, for a PR, one list-prs listed.
+type lookUpParams struct {
+	Root string     `json:"root"`
+	Ref  spaces.Ref `json:"ref"`
+	View *gh.PRView `json:"view,omitempty"`
 }
 
 // removeWorktreeParams are a remove-worktree's: the worktree's path and how to remove it, see

@@ -256,6 +256,39 @@ func (c *serverConn) answer(msg message) (any, error) {
 			return nil, err
 		}
 		return h.NewWorktree(p.Root, p.Branch, p.Base)
+	case methodNewPRWorktree:
+		var p newPRWorktreeParams
+		if err := json.Unmarshal(msg.Params, &p); err != nil {
+			return nil, err
+		}
+		return h.NewPRWorktree(p.Root, p.PR)
+	case methodNewIssueWorktree:
+		var p newIssueWorktreeParams
+		if err := json.Unmarshal(msg.Params, &p); err != nil {
+			return nil, err
+		}
+		return h.NewIssueWorktree(p.Root, p.Issue, p.Branch, p.Base)
+	case methodListBranches, methodListPRs, methodListIssues:
+		var p rootParams
+		if err := json.Unmarshal(msg.Params, &p); err != nil {
+			return nil, err
+		}
+		switch msg.Method {
+		case methodListBranches:
+			return h.Branches(p.Root)
+		case methodListPRs:
+			return h.OpenPRs(p.Root)
+		}
+		return h.OpenIssues(p.Root)
+	case methodLookUpPR, methodLookUpIssue:
+		var p lookUpParams
+		if err := json.Unmarshal(msg.Params, &p); err != nil {
+			return nil, err
+		}
+		if msg.Method == methodLookUpPR {
+			return h.LookUpPR(p.Root, p.Ref, p.View)
+		}
+		return h.LookUpIssue(p.Root, p.Ref)
 	case methodRemoveWorktree:
 		var p removeWorktreeParams
 		if err := json.Unmarshal(msg.Params, &p); err != nil {

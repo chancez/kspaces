@@ -76,7 +76,13 @@ JSON, one message per line, over the socket, or over ssh to another host:
 | `subscribe` | `{}` | the host data; then `update`s with it whenever it changes |
 | `exit` | `{}` | `{}`, then the server exits |
 | `new-worktree` | `{"root", "branch", "base"}` | the worktree made, `{"Path", "Branch", "Session", ...}`; `base` empty for the main worktree's branch |
+| `new-pr-worktree` | `{"root", "pr"}` | the worktree made checking out `pr`, as `look-up-pr` worked it out |
+| `new-issue-worktree` | `{"root", "issue", "branch", "base"}` | the worktree made on `branch` for the issue, recorded as its issue |
 | `remove-worktree` | `{"path", "force", "delete_branch", "force_branch"}` | `{}` |
+| `list-branches` | `{"root"}` | the space's local branches, the last committed to first |
+| `list-prs`, `list-issues` | `{"root"}` | the space's open PRs or issues, as gh lists them there |
+| `look-up-pr` | `{"root", "ref", "view"}` | how the space checks out the PR `ref` names, looked up with gh there, or `view`, one `list-prs` listed |
+| `look-up-issue` | `{"root", "ref"}` | the issue `ref` names, looked up with gh there |
 | `new-space` | `{"name", "dir", "root", "group"}` | the space kept, `{"name", "dir", "root", "group", ...}`: an ad hoc space by its name, or a repository by its root, in the host data's `ad_hoc` too, checked and resolved there |
 | `remove-space` | `{"name"}` | `{}`; ends the provider's sessions in it there, removes the provider's space, and forgets it |
 | `complete-dir` | `{"prefix"}` | the host's directories the path typed completes to, `~/` for its home, as a form completes a directory there |

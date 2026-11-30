@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/logs"
@@ -45,8 +46,24 @@ type Host interface {
 	// NewWorktree creates a worktree in the space at root on branch, from base when not empty, see
 	// CreateOnHost, and is it.
 	NewWorktree(root, branch, base string) (Worktree, error)
+	// NewPRWorktree creates a worktree in the space at root checking out pr, as LookUpPR worked it out, see
+	// CreatePROnHost.
+	NewPRWorktree(root string, pr PR) (Worktree, error)
+	// NewIssueWorktree creates a worktree in the space at root on branch for issue, from base when not
+	// empty, see CreateIssueOnHost.
+	NewIssueWorktree(root string, issue int, branch, base string) (Worktree, error)
 	// RemoveWorktree removes the worktree at path, see RemoveOnHost.
 	RemoveWorktree(path string, opts RemoveOptions) error
+	// Branches are the local branches of the space at root, the last committed to first.
+	Branches(root string) ([]string, error)
+	// OpenPRs and OpenIssues are the open PRs and issues of the space at root, as gh lists them there.
+	OpenPRs(root string) ([]gh.PRView, error)
+	OpenIssues(root string) ([]gh.IssueView, error)
+	// LookUpPR is how the space at root checks out the PR ref names, or view, one OpenPRs listed, when not
+	// nil, see LookUpPROnHost.
+	LookUpPR(root string, ref Ref, view *gh.PRView) (PR, error)
+	// LookUpIssue is the issue ref names, of the space at root, see ResolveIssue.
+	LookUpIssue(root string, ref Ref) (gh.IssueView, error)
 	// LoadLayouts are the layouts of the host's copies known names at another revision than it gives, see
 	// CopyLayout.
 	LoadLayouts(known []CopyLayout) ([]CopyLayout, error)
@@ -194,6 +211,82 @@ func (h *LocalHost) NewWorktree(root, branch, base string) (Worktree, error) {
 	wt, err := CreateOnHost(cfg, root, branch, base)
 	h.Load(true)
 	return wt, err
+}
+
+// NewPRWorktree creates the PR's worktree on this host, see CreatePROnHost, and loads.
+func (h *LocalHost) NewPRWorktree(root string, pr PR) (Worktree, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return Worktree{}, err
+	}
+	wt, err := CreatePROnHost(cfg, root, pr)
+	h.Load(true)
+	return wt, err
+}
+
+// NewIssueWorktree creates the issue's worktree on this host, see CreateIssueOnHost, and loads.
+func (h *LocalHost) NewIssueWorktree(root string, issue int, branch, base string) (Worktree, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return Worktree{}, err
+	}
+	wt, err := CreateIssueOnHost(cfg, root, issue, branch, base)
+	h.Load(true)
+	return wt, err
+}
+
+// Branches are the local branches of the space at root here.
+func (h *LocalHost) Branches(root string) ([]string, error) {
+	space, err := spaceHere(root)
+	if err != nil {
+		return nil, err
+	}
+	return git.LocalBranches(space.Root)
+}
+
+// OpenPRs are the open PRs of the space at root here.
+func (h *LocalHost) OpenPRs(root string) ([]gh.PRView, error) {
+	space, err := spaceHere(root)
+	if err != nil {
+		return nil, err
+	}
+	return gh.OpenPRs(space.Root)
+}
+
+// OpenIssues are the open issues of the space at root here.
+func (h *LocalHost) OpenIssues(root string) ([]gh.IssueView, error) {
+	space, err := spaceHere(root)
+	if err != nil {
+		return nil, err
+	}
+	return gh.OpenIssues(space.Root)
+}
+
+// LookUpPR is how the space at root here checks out a PR, see LookUpPROnHost.
+func (h *LocalHost) LookUpPR(root string, ref Ref, view *gh.PRView) (PR, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return PR{}, err
+	}
+	return LookUpPROnHost(cfg, root, ref, view)
+}
+
+// LookUpIssue is the issue ref names, of the space at root here.
+func (h *LocalHost) LookUpIssue(root string, ref Ref) (gh.IssueView, error) {
+	space, err := spaceHere(root)
+	if err != nil {
+		return gh.IssueView{}, err
+	}
+	return ResolveIssue(space, ref)
+}
+
+// spaceHere is the space at root, one this host's config has.
+func spaceHere(root string) (Space, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return Space{}, err
+	}
+	return Find(cfg, root)
 }
 
 // RemoveWorktree removes the worktree from this host, see RemoveOnHost, and loads.

@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/gh"
+	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/gittest"
 )
 
@@ -59,5 +61,50 @@ func TestHostWorktrees(t *testing.T) {
 	// The session tagged with dev was killed; nothing asked kitty.
 	if got, want := strings.Fields(string(data)), []string{"kill"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ran %q, want %q", got, want)
+	}
+}
+
+// A host's server looks a PR up as the space there checks it out, from gh or from one gh listed, and
+// creates the worktrees of a PR and of an issue where the space's config puts them, recording the issue.
+func TestHostPRAndIssueWorktrees(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	r, _ := prRepos(t)
+	root := r.Dir
+	fakeGH(t, map[string]string{
+		"3": `{"headRefName":"feat","headRepositoryOwner":{"id":"U_1","login":"o"},"isCrossRepository":false,"number":3,"title":"Add feat","url":"https://github.com/o/r/pull/3"}`,
+	})
+	cfg := config.Config{Spaces: []string{root}, Worktrees: config.Worktrees{Dir: ".worktrees", BranchPrefix: "pr/me"}}
+	type result struct {
+		Typed, Listed PR
+		PRWT, IssueWT Worktree
+		Issue         int
+	}
+	var got result
+	var err error
+	if got.Typed, err = LookUpPROnHost(cfg, root, Ref{Arg: "3", Number: 3}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got.Listed, err = LookUpPROnHost(cfg, root, Ref{}, &gh.PRView{Number: 5, Title: "Use 123", HeadRef: "123", Owner: "o", URL: "https://github.com/o/r/pull/5"}); err != nil {
+		t.Fatal(err)
+	}
+	if got.PRWT, err = CreatePROnHost(cfg, root, got.Typed); err != nil {
+		t.Fatal(err)
+	}
+	if got.IssueWT, err = CreateIssueOnHost(cfg, root, 12, "pr/me/12-crash", ""); err != nil {
+		t.Fatal(err)
+	}
+	got.Issue = git.BranchIssue(root, "pr/me/12-crash")
+	want := result{
+		Typed:   PR{Number: 3, Title: "Add feat", HeadRef: "feat", Owner: "o", Remote: "origin", Branch: "feat"},
+		Listed:  PR{Number: 5, Title: "Use 123", HeadRef: "123", Owner: "o", Remote: "origin", Branch: "123", Exists: true},
+		PRWT:    Worktree{Path: filepath.Join(root, ".worktrees", "feat"), Branch: "feat", Session: "space@feat"},
+		IssueWT: Worktree{Path: filepath.Join(root, ".worktrees", "12-crash"), Branch: "pr/me/12-crash", Session: "space@12-crash"},
+		Issue:   12,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%+v\nwant\n%+v", got, want)
+	}
+	if _, err := CreateIssueOnHost(cfg, root, 13, " ", ""); err == nil || err.Error() != "give a branch" {
+		t.Errorf("no branch: %v", err)
 	}
 }

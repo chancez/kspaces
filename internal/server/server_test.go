@@ -84,6 +84,46 @@ func (h *fakeHost) RemoveWorktree(path string, opts spaces.RemoveOptions) error 
 	return nil
 }
 
+func (h *fakeHost) NewPRWorktree(root string, pr spaces.PR) (spaces.Worktree, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.asked = append(h.asked, fmt.Sprintf("new-pr %s %+v", root, pr))
+	return spaces.Worktree{Path: root + "/.worktrees/" + pr.Branch, Branch: pr.Branch, Session: "gr@" + pr.Branch}, nil
+}
+
+func (h *fakeHost) NewIssueWorktree(root string, issue int, branch, base string) (spaces.Worktree, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.asked = append(h.asked, fmt.Sprintf("new-issue %s %d %s %s", root, issue, branch, base))
+	return spaces.Worktree{Path: root + "/.worktrees/" + branch, Branch: branch, Session: "gr@" + branch}, nil
+}
+
+func (h *fakeHost) Branches(root string) ([]string, error) {
+	return []string{"main", "dev"}, nil
+}
+
+func (h *fakeHost) OpenPRs(root string) ([]gh.PRView, error) {
+	return []gh.PRView{{Number: 7, Title: "Fix", Author: "me", HeadRef: "fix", URL: "https://github.com/o/gr/pull/7"}}, nil
+}
+
+func (h *fakeHost) OpenIssues(root string) ([]gh.IssueView, error) {
+	return []gh.IssueView{{Number: 3, Title: "Crash", Author: "you", URL: "https://github.com/o/gr/issues/3"}}, nil
+}
+
+func (h *fakeHost) LookUpPR(root string, ref spaces.Ref, view *gh.PRView) (spaces.PR, error) {
+	if view != nil {
+		return spaces.PR{Number: view.Number, Title: view.Title, HeadRef: view.HeadRef, Remote: "origin", Branch: view.HeadRef}, nil
+	}
+	if ref.Number != 8 {
+		return spaces.PR{}, fmt.Errorf("no PR %s", ref.Arg)
+	}
+	return spaces.PR{Number: 8, Title: "Feat", HeadRef: "feat", Owner: "fork", Cross: true, Remote: "origin", Branch: "feat"}, nil
+}
+
+func (h *fakeHost) LookUpIssue(root string, ref spaces.Ref) (gh.IssueView, error) {
+	return gh.IssueView{Number: ref.Number, Title: "Issue " + ref.Arg}, nil
+}
+
 func (h *fakeHost) LoadLayouts(known []spaces.CopyLayout) ([]spaces.CopyLayout, error) {
 	return h.store.LoadLayouts(known)
 }
@@ -565,6 +605,74 @@ func TestClientWorktrees(t *testing.T) {
 	})
 }
 
+// A client lists a space's branches, PRs and issues on the server's host, looks one up there, and has the
+// host create the worktree of a PR or an issue.
+func TestClientNewWorktreeForms(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := &fakeHost{data: grData}
+		ln := newPipes()
+		defer ln.Close()
+		go New(h, "v1", "white").Serve(t.Context(), ln)
+		c := NewClient(ln.dial, "v1")
+		defer c.Close()
+		type result struct {
+			Branches []string
+			PRs      []gh.PRView
+			Issues   []gh.IssueView
+			Listed   spaces.PR
+			Typed    spaces.PR
+			Missing  string
+			Issue    gh.IssueView
+			PRWT     spaces.Worktree
+			IssueWT  spaces.Worktree
+		}
+		var got result
+		var err error
+		must := func(e error) {
+			if e != nil {
+				t.Fatal(e)
+			}
+		}
+		got.Branches, err = c.Branches("/src/gr")
+		must(err)
+		got.PRs, err = c.OpenPRs("/src/gr")
+		must(err)
+		got.Issues, err = c.OpenIssues("/src/gr")
+		must(err)
+		got.Listed, err = c.LookUpPR("/src/gr", spaces.Ref{Arg: "7", Number: 7}, &got.PRs[0])
+		must(err)
+		got.Typed, err = c.LookUpPR("/src/gr", spaces.Ref{Arg: "8", Number: 8}, nil)
+		must(err)
+		_, err = c.LookUpPR("/src/gr", spaces.Ref{Arg: "9", Number: 9}, nil)
+		got.Missing = err.Error()
+		got.Issue, err = c.LookUpIssue("/src/gr", spaces.Ref{Arg: "3", Number: 3})
+		must(err)
+		got.PRWT, err = c.NewPRWorktree("/src/gr", got.Typed)
+		must(err)
+		got.IssueWT, err = c.NewIssueWorktree("/src/gr", 3, "me/3-crash", "dev")
+		must(err)
+		want := result{
+			Branches: []string{"main", "dev"},
+			PRs:      []gh.PRView{{Number: 7, Title: "Fix", Author: "me", HeadRef: "fix", URL: "https://github.com/o/gr/pull/7"}},
+			Issues:   []gh.IssueView{{Number: 3, Title: "Crash", Author: "you", URL: "https://github.com/o/gr/issues/3"}},
+			Listed:   spaces.PR{Number: 7, Title: "Fix", HeadRef: "fix", Remote: "origin", Branch: "fix"},
+			Typed:    spaces.PR{Number: 8, Title: "Feat", HeadRef: "feat", Owner: "fork", Cross: true, Remote: "origin", Branch: "feat"},
+			Missing:  "no PR 9",
+			Issue:    gh.IssueView{Number: 3, Title: "Issue 3"},
+			PRWT:     spaces.Worktree{Path: "/src/gr/.worktrees/feat", Branch: "feat", Session: "gr@feat"},
+			IssueWT:  spaces.Worktree{Path: "/src/gr/.worktrees/me/3-crash", Branch: "me/3-crash", Session: "gr@me/3-crash"},
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got\n%+v\nwant\n%+v", got, want)
+		}
+		wantAsked := []string{"new-pr /src/gr {Number:8 Title:Feat HeadRef:feat Owner:fork Cross:true Remote:origin Branch:feat Exists:false}",
+			"new-issue /src/gr 3 me/3-crash dev"}
+		if !reflect.DeepEqual(h.asked, wantAsked) {
+			t.Errorf("asked %q, want %q", h.asked, wantAsked)
+		}
+	})
+}
+
 // A client saves a copy's layout on the server's host at the revision it last had, and loads those saved
 // since; a save behind another is a conflict.
 func TestClientLayouts(t *testing.T) {
@@ -825,4 +933,14 @@ func TestClientNewerRemote(t *testing.T) {
 			t.Errorf("CompleteDir on a newer remote = %v, want %q", err, want)
 		}
 	})
+}
+
+// The methods a call asks again on a new connection change nothing the host keeps.
+func TestReads(t *testing.T) {
+	want := map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true,
+		methodCompleteDir: true, methodListBranches: true, methodListPRs: true, methodListIssues: true, methodLookUpPR: true,
+		methodLookUpIssue: true}
+	if !reflect.DeepEqual(reads, want) {
+		t.Errorf("reads %v, want %v", reads, want)
+	}
 }

@@ -105,6 +105,8 @@ func TestPollerHostData(t *testing.T) {
 
 // fakeHost is a Host whose loads are data, or err.
 type fakeHost struct {
+	// Host is nil: what the tests do not ask of a host is not there.
+	Host
 	data  HostData
 	err   error
 	loads int
