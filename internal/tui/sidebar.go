@@ -115,6 +115,11 @@ type sidebar struct {
 	failed error
 	// notice is what the last line says when there is no error: that the kitty files are out of date.
 	notice *look.Span
+	// exeChanged says kspaces' binary was replaced since the sidebar started, nil for no check; updated is
+	// that it was, which the last line offers to reload for, and reloading that the sidebar quit to.
+	exeChanged func() bool
+	updated    bool
+	reloading  bool
 	// Whether kitty has given the sidebar keyboard focus, and whether the scroll to the cursor that taking
 	// it asks for waits on focusSettle, the focusGen-th focus's.
 	focused     bool
@@ -205,6 +210,7 @@ func newSidebar(self int) *sidebar {
 		awakeOnly:  filters.Awake,
 		// Kept across restarts, as the folded spaces are.
 		hostsFolded: spaces.LoadHostsFolded(),
+		exeChanged:  exeCheck(),
 	}
 }
 
@@ -424,6 +430,9 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case remoteMsg:
 		return m, m.relist()
 	case tickMsg:
+		if !m.updated && m.exeChanged != nil && m.exeChanged() {
+			m.updated = true
+		}
 		if m.remote && time.Since(m.remoteAt) > remoteIdle {
 			m.remote = false
 		}
@@ -712,6 +721,8 @@ func (m *sidebar) frame() string {
 	status := ""
 	if err := m.lastError(); err != nil {
 		status = m.errorLine(err)
+	} else if m.updated {
+		status = m.reloadLine()
 	} else if m.notice != nil {
 		status = th.Render(look.Plain, th.Cut(width, *m.notice)...)
 	}
@@ -735,8 +746,21 @@ func logPanic(what string) {
 	}
 }
 
-// RunSidebar runs the sidebar, meant for a kitty dock, until it is quit.
+// RunSidebar runs the sidebar, meant for a kitty dock, until it is quit; reloaded, it runs the kspaces
+// now installed in its place, in the same window.
 func RunSidebar(ctx context.Context) error {
+	// The binary's path now, as once it is replaced the running one's may name no file.
+	exe, exeErr := os.Executable()
+	reload, err := runSidebar(ctx)
+	if err != nil || !reload || exeErr != nil {
+		return err
+	}
+	return syscall.Exec(exe, os.Args, os.Environ())
+}
+
+// runSidebar runs the sidebar until it is quit, and says whether it quit to reload, with all it holds
+// let go of.
+func runSidebar(ctx context.Context) (bool, error) {
 	// kitty hangs up on the sidebar when its window closes, which would end it before it removes its socket.
 	ctx, cancel := signal.NotifyContext(ctx, syscall.SIGHUP)
 	defer cancel()
@@ -755,7 +779,7 @@ func RunSidebar(ctx context.Context) error {
 	m.poller.OnRemote(func() { prog.Send(remoteMsg{}) })
 	defer m.poller.Close()
 	if _, err := prog.Run(); err != nil {
-		return fmt.Errorf("running the sidebar: %w", err)
+		return false, fmt.Errorf("running the sidebar: %w", err)
 	}
-	return nil
+	return m.reloading, nil
 }

@@ -36,7 +36,7 @@ func TestSidebarHelp(t *testing.T) {
 		" I        new worktree from",
 		"          issue",
 		" c        close session",
-		"\u25be 30 more",
+		"\u25be 32 more",
 		"",
 	})
 	e.press("j", "j")
@@ -50,12 +50,12 @@ func TestSidebarHelp(t *testing.T) {
 		" c        close session",
 		" x        remove worktree",
 		" H        hide or unhide the",
-		"\u25be 28 more",
+		"\u25be 30 more",
 		"",
 	})
 	e.press("G")
 	check("at the bottom", []string{
-		title, "\u25b4 30 more",
+		title, "\u25b4 32 more",
 		"          sessions",
 		" Z        hide suspended",
 		"          sessions",

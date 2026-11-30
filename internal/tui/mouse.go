@@ -82,6 +82,9 @@ func (m *sidebar) click(msg tea.MouseClickMsg) tea.Cmd {
 	}
 	switch msg.Button {
 	case tea.MouseLeft:
+		if m.updated && m.inZone(reloadZone, msg.X, msg.Y) {
+			return m.reload()
+		}
 		if m.inZone(splitZone, msg.X, msg.Y) && !m.inZone(popupZone, msg.X, msg.Y) {
 			m.startSplit()
 			return nil

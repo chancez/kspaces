@@ -49,7 +49,7 @@ it finds none, and it exits once it has had no client for five minutes, or its b
 			}
 			s := server.New(spaces.NewLocalHost(strings.TrimSuffix(path, ".sock")+".git.json", dir), a.version, name)
 			if exe, err := os.Executable(); err == nil {
-				s.WatchExe(server.ExeChanged(exe))
+				s.WatchExe(spaces.ExeChanged(exe))
 			}
 			logs.Debug("server listening", "socket", path)
 			return s.Serve(ctx, ln)

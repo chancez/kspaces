@@ -564,6 +564,10 @@ var actOpenOnly = paneAction("open filter", (*sidebar).toggleOpen)
 // actAwakeOnly toggles the suspended filter, see toggleAwake.
 var actAwakeOnly = paneAction("suspended filter", (*sidebar).toggleAwake)
 
+// actReload starts the sidebar again with the kspaces now installed, as a click on the last line does once
+// it says kspaces was updated.
+var actReload = paneAction("reload", (*sidebar).reload)
+
 // actOpenPicker opens the picker in a popup, as kitty.conf's kspaces_pick mapping does.
 var actOpenPicker = paneAction("picker", (*sidebar).openPicker)
 
@@ -1477,7 +1481,7 @@ func init() {
 	statusList.Bind(actOpenWindow, "enter/l", "open", "enter", "l")
 
 	paneKind = interact.NewKind(func(paneSubject) string { return "Sidebar" },
-		actDown, actUp, actHalfDown, actHalfUp, actPageDown, actPageUp, actTop, actBottom, actLeave, actRefresh, actMenuHere, actQuit,
+		actDown, actUp, actHalfDown, actHalfUp, actPageDown, actPageUp, actTop, actBottom, actLeave, actRefresh, actReload, actMenuHere, actQuit,
 		actAttend, actClearFinished, actFilter, actAttention, actOpenOnly, actAwakeOnly, actOpenPicker, actCycleSort, actMoveUp, actMoveDown, actSelect, actHelp)
 	paneKind.Bind(actDown, "j/k", "down/up", "j", "down")
 	paneKind.Bind(actUp, "", "", "k", "up")
@@ -1489,6 +1493,7 @@ func init() {
 	paneKind.Bind(actBottom, "", "", "G", "end")
 	paneKind.Bind(actLeave, "esc/q", "leave", "esc", "q")
 	paneKind.Bind(actRefresh, "r", "refresh", "r")
+	paneKind.Bind(actReload, "ctrl+r", "reload, for a new kspaces", "ctrl+r")
 	paneKind.Bind(actMenuHere, "m", "menu", "m")
 	paneKind.BindQuiet(actEndRemote, "enter", "l")
 	paneKind.Bind(actQuit, "ctrl+c", "quit", "ctrl+c")

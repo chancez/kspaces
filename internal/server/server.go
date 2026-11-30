@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"os"
 	"sync"
 	"time"
 
@@ -405,19 +404,6 @@ func (c *serverConn) answer(msg message) (any, error) {
 		return struct{}{}, h.EditSpaces(e)
 	}
 	return nil, fmt.Errorf("no method %q", msg.Method)
-}
-
-// ExeChanged is a Server's check that kspaces' binary at path was replaced since now: another file there,
-// or none.
-func ExeChanged(path string) func() bool {
-	before, err := os.Stat(path)
-	if err != nil {
-		return nil
-	}
-	return func() bool {
-		now, err := os.Stat(path)
-		return err != nil || !os.SameFile(before, now) || !now.ModTime().Equal(before.ModTime())
-	}
 }
 
 // WatchExe has the server exit once changed says kspaces' binary was replaced.
