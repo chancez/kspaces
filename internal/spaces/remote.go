@@ -384,7 +384,8 @@ const remoteLoadWait = 5 * time.Second
 
 // LoadRemotes loads the hosts cfg names, each at once, as the sidebar knows them, for what runs too briefly
 // to keep them loaded, as the picker: their views, a host that did not load in remoteLoadWait saying why,
-// and their worktrees' git states, see RemoteViewsOf.
+// and their worktrees' git states, see RemoteViewsOf. A host's load that it no longer waits for goes on in
+// the background, and hangs up when it ends: with the late answer, or at the client's call timeout.
 func LoadRemotes(cfg config.Config) (map[string]RemoteView, map[string]gitstate.State) {
 	if len(cfg.Hosts) == 0 || remoteDialer() == nil {
 		return nil, nil
