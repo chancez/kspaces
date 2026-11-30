@@ -218,9 +218,15 @@ func (a *app) removeSpaceCommand() *cobra.Command {
 	var yes bool
 	var sessions string
 	cmd := &cobra.Command{
-		Use:   "remove-space NAME",
+		Use:   "remove-space [HOST:]NAME",
 		Short: "Remove a space, after confirming in a form: a configured one from the config, its repository kept, a topic space from the session provider; its kitty sessions close and are forgotten",
-		Args:  cobra.ExactArgs(1),
+		Long: `Remove a space, after confirming in a form: a configured one from the config, its repository kept, a topic
+space from the session provider; its kitty sessions close and are forgotten.
+
+HOST:NAME is another host's space, HOST one of [hosts] in the config: an ad hoc space, which the host
+removes, ending its sessions there, or a repository it keeps, which it forgets, leaving the repository and
+its sessions there. One listed in kspaces.toml on that host is removed there.`,
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := config.Load()
 			if err != nil {

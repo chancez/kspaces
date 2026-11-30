@@ -18,8 +18,9 @@ func TestRemoveSpaceForm(t *testing.T) {
 		Fates: []spaces.Fate{spaces.FateEnd, spaces.FateShelve, spaces.FateLeave}})
 	topic := newRemoveSpaceForm(spaces.SpaceRemoval{Name: "notes", Sessions: []string{"notes"}, Provider: sessions, Fates: []spaces.Fate{spaces.FateEnd}})
 	refused := newRemoveSpaceForm(spaces.SpaceRemoval{Name: "notes"})
+	remote := newRemoveSpaceForm(spaces.SpaceRemoval{Ref: "white:gr", Name: "gr", Host: "white", Root: "/home/me/gr", Kept: true, Sessions: []string{"white:gr"}})
 	var got [][]string
-	for _, f := range []*removeSpaceForm{configured, topic, refused} {
+	for _, f := range []*removeSpaceForm{configured, topic, refused, remote} {
 		f.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
 		got = append(got, formScreen(f))
 	}
@@ -35,6 +36,9 @@ func TestRemoveSpaceForm(t *testing.T) {
 		{"", "  Remove space notes", "", "  Removes the session provider's space notes.", "",
 			"  the session provider cannot remove notes, or end the sessions in it", "",
 			"   Remove    Cancel n", ""},
+		{"", "  Remove space gr on white", "", "  Takes /home/me/gr out of white's spaces. The repository and the sessions there stay as they are.",
+			"  Closes 1 kitty session and deletes the saved files: white:gr.", "",
+			"   Remove y    Cancel n", ""},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%q\nwant\n%q", got, want)

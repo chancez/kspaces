@@ -35,7 +35,7 @@ type SpaceRemoval struct {
 	Host string
 	// AdHoc is an ad hoc space, its host's server's, see AdHocSpace.
 	AdHoc bool
-	// Root is a repository's, empty for a topic space, and Kept says this machine's server keeps it rather
+	// Root is a repository's, empty for a topic space, and Kept says its host's server keeps it rather
 	// than the config.
 	Root string
 	Kept bool
@@ -51,8 +51,8 @@ type SpaceRemoval struct {
 
 // PlanSpaceRemoval is what removing the space ref would do, as kitty, the config, the provider and the
 // space's host have it now. A space neither configured, ad hoc nor the provider's, and default, which every
-// provider keeps, are refused. HOST:NAME is another host's space of its sessions in no space, see
-// CopyName, which its host removes, ending its sessions there.
+// provider keeps, are refused. HOST:NAME is another host's space, see CopyName: of its sessions in no
+// space, which its host removes, ending its sessions there, or a repository it keeps, which it forgets.
 func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 	r := SpaceRemoval{Ref: ref, Name: ref}
 	if host, name := SplitCopy(ref); host != "" {
@@ -67,14 +67,15 @@ func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 				r.Root = root
 			}
 		}
-	}
-	if r.Root == "" {
-		var err error
-		if r.AdHoc, err = hostHasAdHoc(cfg, r.Host, name); err != nil && r.Host != "" {
-			return r, fmt.Errorf("asking %s: %w", r.Host, err)
+		if r.Root == "" {
+			if hd, err := ThisHost().Load(false); err == nil {
+				r.AdHoc = hasAdHoc(hd, name)
+			}
 		}
+		r.Kept = r.Root != "" && slices.Contains(cfg.Kept, r.Root)
+	} else if err := planRemoteSpace(cfg, &r); err != nil {
+		return r, err
 	}
-	r.Kept = r.Root != "" && slices.Contains(cfg.Kept, r.Root)
 	if len(cfg.Provider) > 0 {
 		r.Caps = ProviderCapabilities(cfg.Provider)
 	}
@@ -95,7 +96,7 @@ func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 	}
 	state := kitty.StateOf(data, kitty.FocusedWindow)
 	saved := savedSessions(cfg.SessionsDir)
-	mine := func(s string) bool { return s == name || strings.HasPrefix(s, name+"@") }
+	mine := func(s string) bool { return s == ref || strings.HasPrefix(s, ref+"@") }
 	if r.Root == "" {
 		mine = func(s string) bool { return s == ref }
 	}
@@ -124,6 +125,8 @@ func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 		}
 	}
 	switch {
+	case r.Root != "" && r.Host != "":
+		// Its host forgets it, its sessions there left as they are.
 	case r.Root != "":
 		r.Fates = Fates(r.Caps, false)
 	case r.Host != "" || r.AdHoc && len(r.Provider) == 0:
@@ -176,6 +179,9 @@ func RemoveSpace(cfg config.Config, ref string, fate Fate) error {
 			return errors.Join(append(errs, err)...)
 		}
 		defer hangUp()
+		if r.Root != "" {
+			return errors.Join(append(errs, h.EditSpaces(SpaceEdit{Op: EditForget, Key: r.Root}))...)
+		}
 		return errors.Join(append(errs, h.RemoveSpace(name))...)
 	}
 	switch {
@@ -218,20 +224,36 @@ func RemoveSpaceInBackground(name string, fate Fate) error {
 	return kitty.LaunchBackground(append(args, "--", name)...)
 }
 
-// hostHasAdHoc says whether the space name is an ad hoc space of host, "" for this machine, as its server
-// says.
-func hostHasAdHoc(cfg config.Config, host, name string) (bool, error) {
-	h, hangUp := ThisHost(), func() {}
-	if host != "" {
-		var err error
-		if h, hangUp, err = HostOf(cfg, host); err != nil {
-			return false, err
-		}
+// planRemoteSpace fills in r, another host's space, as its server has it: a repository it keeps, which it
+// forgets, or an ad hoc space. A repository its config lists is refused, as only its own kspaces.toml can
+// take it out.
+func planRemoteSpace(cfg config.Config, r *SpaceRemoval) error {
+	h, hangUp, err := HostOf(cfg, r.Host)
+	if err != nil {
+		return err
 	}
 	defer hangUp()
 	hd, err := h.Load(false)
 	if err != nil {
-		return false, err
+		return fmt.Errorf("asking %s: %w", r.Host, err)
 	}
-	return slices.ContainsFunc(hd.AdHoc, func(a AdHocSpace) bool { return a.Name == name && a.Root == "" }), nil
+	for _, s := range hd.Spaces {
+		if s.Name == r.Name && s.Root != "" {
+			r.Root = s.Root
+		}
+	}
+	if r.Root == "" {
+		r.AdHoc = hasAdHoc(hd, r.Name)
+		return nil
+	}
+	if !slices.ContainsFunc(hd.AdHoc, func(a AdHocSpace) bool { return a.Root == r.Root && !a.Config }) {
+		return fmt.Errorf("%s is listed in kspaces.toml on %s, so it can only be removed there", r.Ref, r.Host)
+	}
+	r.Kept = true
+	return nil
+}
+
+// hasAdHoc says whether hd has the ad hoc space name, not a repository's.
+func hasAdHoc(hd HostData, name string) bool {
+	return slices.ContainsFunc(hd.AdHoc, func(a AdHocSpace) bool { return a.Name == name && a.Root == "" })
 }

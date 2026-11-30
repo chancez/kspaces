@@ -173,3 +173,44 @@ func TestRemoveRemoteSpaceRefused(t *testing.T) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
+
+// Removing a repository another host keeps closes its copies here and forgets their files, and has the
+// host forget it, its sessions and repository there left as they are; one its config lists is refused.
+func TestRemoveKeptRemoteSpace(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	white := &editingHost{fakeHost: fakeHost{data: HostData{Config: &config.Config{},
+		Spaces: []sharedSpace{{Name: "gr", Root: "/home/me/gr"}, {Name: "lab", Root: "/home/me/lab"}},
+		AdHoc:  []AdHocSpace{{Root: "/home/me/gr"}, {Root: "/home/me/lab", Config: true}}}}}
+	UseRemotes(func(string, config.HostSettings) Host { return white })
+	defer UseRemotes(nil)
+	sessions := t.TempDir()
+	if err := os.WriteFile(filepath.Join(sessions, "white:gr@old.kitty-session"), []byte("launch\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	t.Setenv("PATH", dir+":/bin:/usr/bin")
+	fakeKittenLs(t, dir, `[{"tabs": [{"windows": [{"id": 10, "session_name": "white:gr@dev"}, {"id": 11, "session_name": "gr@dev"}]}]}]`)
+	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}}, SessionsDir: sessions}
+	plan, err := PlanSpaceRemoval(cfg, "white:gr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := SpaceRemoval{Ref: "white:gr", Name: "gr", Host: "white", Root: "/home/me/gr", Kept: true, Sessions: []string{"white:gr@dev", "white:gr@old"}}
+	if !reflect.DeepEqual(plan, want) {
+		t.Errorf("plan %#v\nwant %#v", plan, want)
+	}
+	if err := RemoveSpace(cfg, "white:gr", ""); err != nil {
+		t.Fatal(err)
+	}
+	if want := []SpaceEdit{{Op: EditForget, Key: "/home/me/gr"}}; !reflect.DeepEqual(white.edits, want) {
+		t.Errorf("edits %+v, want %+v", white.edits, want)
+	}
+	if _, err := os.Stat(filepath.Join(sessions, "white:gr@old.kitty-session")); !os.IsNotExist(err) {
+		t.Errorf("the saved session is still there: %v", err)
+	}
+	_, err = PlanSpaceRemoval(cfg, "white:lab")
+	if want := "white:lab is listed in kspaces.toml on white, so it can only be removed there"; fmt.Sprint(err) != want {
+		t.Errorf("a configured space: %v, want %s", err, want)
+	}
+}
