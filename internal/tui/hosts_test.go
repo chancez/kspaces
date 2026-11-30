@@ -711,3 +711,25 @@ func TestByHostOpenPR(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// With the session saver, another host's copy with windows open is suspended here, as it is closed here:
+// its saved file is this machine's, and resuming it opens it from that file.
+func TestByHostSuspendsCopy(t *testing.T) {
+	e := newSidebarEnv(t)
+	launched := fakeKitten(t)
+	snap := remoteFixture()
+	snap.Config.SessionsDir, snap.Config.Kitty.SaveSessions = t.TempDir(), true
+	snap.Kitty.Windows = map[string]int{"white:homelab@dns": 1}
+	e.m.Update(snap)
+	e.m.Update(tea.FocusMsg{})
+	e.m.cursor = e.hostRow("white", "white:homelab@dns")
+	cmd := e.press("z")
+	if cmd == nil {
+		t.Fatal("z on white's copy ran nothing")
+	}
+	cmd()
+	got := launched()
+	if want := []string{"suspend", "white:homelab@dns"}; len(got) < len(want) || !slices.Equal(got[len(got)-len(want):], want) {
+		t.Errorf("z launched %q, want it to end in %q", got, want)
+	}
+}

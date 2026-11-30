@@ -250,8 +250,8 @@ func TestSelectEndsWhenDone(t *testing.T) {
 }
 
 // By host, another host's ticked rows are selected with this machine's and stay ticked as the rows are
-// built again. Close and Hide count them, as their kitty sessions are here and their host hides them;
-// Remove and Suspend, which work on this machine's worktrees, do not.
+// built again. Close, Suspend and Hide count them, as their kitty sessions are here and their host hides
+// them; Remove, which works on this machine's worktrees, does not.
 func TestSelectByHost(t *testing.T) {
 	e := newSidebarEnv(t)
 	launched := fakeKitten(t)
@@ -268,15 +268,13 @@ func TestSelectByHost(t *testing.T) {
 		Selected []string
 		Remove   []string
 		Close    []string
-		Suspend  []string
 		Hide     []string
 	}
-	got := count{sessionsOf(e.m.selected()), sessionsOf(e.m.toRemove()), sessionsOf(e.m.toClose()), sessionsOf(e.m.toSuspend()), sessionsOf(e.m.toHide())}
+	got := count{sessionsOf(e.m.selected()), sessionsOf(e.m.toRemove()), sessionsOf(e.m.toClose()), sessionsOf(e.m.toHide())}
 	want := count{
 		Selected: []string{"gr@dev", "white:homelab@dns"},
 		Remove:   []string{"gr@dev"},
 		Close:    []string{"gr@dev", "white:homelab@dns"},
-		Suspend:  []string{"gr@dev"},
 		Hide:     []string{"gr@dev", "white:homelab@dns"},
 	}
 	if !reflect.DeepEqual(got, want) {

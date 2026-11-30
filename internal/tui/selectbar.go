@@ -41,12 +41,10 @@ const controlOffZone = "control-off:"
 const (
 	noneToRemove = "None can be removed"
 	noneToClose  = "None has windows open"
-	// Another host's copy is not suspended, see toSuspend.
-	noneToSuspend = "None can be suspended"
-	noneToForget  = "None has only a saved file"
-	noneToRun     = "None has commands to run"
-	noneToHide    = "None can be hidden"
-	noneToUnhide  = "None is hidden"
+	noneToForget = "None has only a saved file"
+	noneToRun    = "None has commands to run"
+	noneToHide   = "None can be hidden"
+	noneToUnhide = "None is hidden"
 )
 
 // selected are the ticked rows, folds and filters aside, in the list's order.
@@ -71,10 +69,10 @@ func (m *sidebar) selectedWhere(ok func(r spaces.Row) bool) []spaces.Row {
 	return out
 }
 
-// What each action applies to, of the ticked rows: Remove the linked and missing worktrees, Close the
-// sessions with windows open, Suspend those of this machine, Forget those with only a saved file, and Run
-// the worktrees whose space has commands, not a missing one, whose directory is gone. Another host's copies
-// are closed and forgotten here, as their kitty sessions and saved files are this machine's; the rest works
+// What each action applies to, of the ticked rows: Remove the linked and missing worktrees, Close and
+// Suspend the sessions with windows open, Forget those with only a saved file, and Run the worktrees whose
+// space has commands, not a missing one, whose directory is gone. Another host's copies are closed,
+// suspended and forgotten here, as their kitty sessions and saved files are this machine's; the rest works
 // in a directory here, which a copy has none of, see spaces.Row.Remote.
 func (m *sidebar) toRemove() []spaces.Row {
 	return m.selectedWhere(func(r spaces.Row) bool { return !r.Main && !r.Remote() })
@@ -82,10 +80,6 @@ func (m *sidebar) toRemove() []spaces.Row {
 
 func (m *sidebar) toClose() []spaces.Row {
 	return m.selectedWhere(func(r spaces.Row) bool { return m.kitty.Windows[r.Worktree.Session] > 0 })
-}
-
-func (m *sidebar) toSuspend() []spaces.Row {
-	return m.selectedWhere(func(r spaces.Row) bool { return m.kitty.Windows[r.Worktree.Session] > 0 && !r.Remote() })
 }
 
 func (m *sidebar) toForget() []spaces.Row {
@@ -228,12 +222,12 @@ func (m *sidebar) closeSelected() tea.Cmd {
 		})
 }
 
-// suspendSelected opens the suspend session form with the ticked sessions that have windows, see toSuspend.
-// Done once one of them has none.
+// suspendSelected opens the suspend session form with the ticked sessions that have windows. Done once one
+// of them has none.
 func (m *sidebar) suspendSelected() tea.Cmd {
-	sessions := sessionsOf(m.toSuspend())
+	sessions := sessionsOf(m.toClose())
 	if len(sessions) == 0 {
-		return m.refuse(noneToSuspend)
+		return m.refuse(noneToClose)
 	}
 	return m.launch(func(cfg config.Config, st kitty.State) error { return spaces.AskSuspendSession(cfg, st, sessions...) },
 		func(m *sidebar) bool {
@@ -307,8 +301,7 @@ func (m *sidebar) barActions() []barAction {
 		{actSelClose, "Close", closing, "Closes " + plural(closing, "session") + ", asking first", noneToClose},
 	}
 	if spaces.CanKeep(m.cfg) {
-		suspend := len(m.toSuspend())
-		out = append(out, barAction{actSelSuspend, "Suspend", suspend, "Suspends " + plural(suspend, "session") + ", asking first", noneToSuspend})
+		out = append(out, barAction{actSelSuspend, "Suspend", closing, "Suspends " + plural(closing, "session") + ", asking first", noneToClose})
 	}
 	out = append(out, barAction{actSelForget, "Forget", forget, "Deletes " + plural(forget, "saved file") + ", asking first", noneToForget})
 	if m.runs() {

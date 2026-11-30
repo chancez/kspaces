@@ -264,8 +264,8 @@ worktree there, its branch typed, starting from a linked worktree's branch on it
 creates and the form opens; `x` on a linked worktree's
 copy confirms removing it, which closes its kitty session here and has the host remove it, ending its
 sessions there, and its branch with `d`, or its changes with `f`. Nothing else that works in a directory
-here applies to a copy: its menu offers those, opening, closing its session, forgetting its saved file
-here, opening its PR, `b`, by the URL its host says, and folding. The filters
+here applies to a copy: its menu offers those, opening, closing or suspending its session, forgetting its
+saved file here, opening its PR, `b`, by the URL its host says, and folding. The filters
 narrow each host's rows, and a host they leave nothing of is left out. Each host's rows move among its
 own, by drag or by `K` and `J`.
 
@@ -362,8 +362,8 @@ the keys, rather than wrap a row; the keys work whether shown or not.
   **Unhide**, `U`, shown once a hidden one is ticked, lists them as before; see
   [Hidden spaces](#hidden-spaces). Neither has a form, so the mode ends at once.
 
-By host, another host's rows tick as this machine's do. Close, Forget, Hide and Unhide act on its copies
-too, as their kitty sessions and saved files are here and their host hides them; Remove, Suspend and Run,
+By host, another host's rows tick as this machine's do. Close, Suspend, Forget, Hide and Unhide act on its
+copies too, as their kitty sessions and saved files are here and their host hides them; Remove and Run,
 which work on this machine's worktrees, leave them out of their counts and their forms.
 
 Each form confirms in a popup of its own, so the mode ends once the rows show the action done: a worktree

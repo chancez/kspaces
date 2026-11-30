@@ -240,6 +240,8 @@ var (
 		key:     "z",
 		desc:    "suspend session",
 		section: sectionSession,
+		// Another host's copy's too: its windows and saved file are here, and resuming opens it from the file.
+		remote: true,
 		// Suspending keeps the session's file, which only the session saver writes.
 		applies: func(snap spaces.Snapshot, r spaces.Row) bool {
 			return r.Worktree != nil && snap.Kitty.Windows[r.Worktree.Session] > 0 && spaces.CanKeep(*snap.Config)
