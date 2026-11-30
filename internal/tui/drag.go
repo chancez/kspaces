@@ -229,7 +229,7 @@ func (m *sidebar) dropAt(i int) (group string, to int, on string, ok bool) {
 		}
 	}
 	for j := 0; j < len(m.rows) && j < i; j++ {
-		if dragItem(m.rows[j], spaces.Row{Main: true}) == root {
+		if m.rows[j].Host == p.drag.host && dragItem(m.rows[j], spaces.Row{Main: true}) == root {
 			return group, last, "", true
 		}
 	}

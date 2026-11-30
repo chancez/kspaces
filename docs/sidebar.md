@@ -265,8 +265,8 @@ copy confirms removing it, which closes its kitty session here and has the host 
 sessions there, and its branch with `d`, or its changes with `f`. Nothing else that works in a directory
 here applies to a copy: its menu offers those, opening, closing its session, forgetting its saved file
 here, and folding. The filters
-narrow each host's rows, and a host they leave nothing of is left out. Only this machine's rows move, by
-drag or by `K` and `J`.
+narrow each host's rows, and a host they leave nothing of is left out. Each host's rows move among its
+own, by drag or by `K` and `J`.
 
 ## Order
 
@@ -296,7 +296,9 @@ The rows show where it goes as the mouse moves, the dragged row lit, and letting
 or a right click while dragging puts it back. A press let go of on the row it was on is a click, which is
 why a row opens when the mouse is let go rather than pressed. `K` and `J` move the cursor's row up and
 down the same way, an ad hoc space as a repository's, and another host's spaces among its own, which its
-server keeps; a worktree only within this machine's spaces. A session in no space and a missing worktree do not move, and neither does anything
+server keeps; a worktree within its space. The order of linked worktrees is this machine's, in the state
+file by root, another host's as `HOST:ROOT`, so a space at the same root under another host keeps its
+own. A session in no space and a missing worktree do not move, and neither does anything
 while a filter is on, nor by dragging in the [select mode](#selecting), where a drag ticks rows. `K` and
 `J` move a space among the spaces of its group, or of none, and do nothing past the first or the last of
 them. Dragging a space onto another group's space, or onto its header, first in it, moves the space into

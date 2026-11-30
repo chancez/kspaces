@@ -548,8 +548,8 @@ func TestByHostOrderIsPerHost(t *testing.T) {
 	}
 }
 
-// Moving another host's space in an automatic mode switches to manual, this machine's worktrees saved in
-// the order shown, so they do not move.
+// Moving another host's space in an automatic mode switches to manual, every host's worktrees saved in
+// the order shown, so this machine's do not move.
 func TestByHostMoveKeepsLocalOrder(t *testing.T) {
 	e := newSidebarEnv(t)
 	was := queueEdit
@@ -578,8 +578,46 @@ func TestByHostMoveKeepsLocalOrder(t *testing.T) {
 		Order map[string][]string
 		Rows  []string
 	}
-	want := state{Sort: "manual", Order: map[string][]string{"/src/docs": {"notes"}, "/src/gr": {"fix", "dev"}}, Rows: []string{"gr", "gr@fix", "gr@dev"}}
+	want := state{Sort: "manual", Order: map[string][]string{"/src/docs": {"notes"}, "/src/gr": {"fix", "dev"}, "white:/home/me/homelab": {"dns"}}, Rows: []string{"gr", "gr@fix", "gr@dev"}}
 	if got := (state{savedSort(), savedOrder(), gr}); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+// K and J move another host's linked worktree among its space's, an order this machine keeps by host and
+// root, which leaves this machine's space at the same root as it is.
+func TestByHostMoveWorktree(t *testing.T) {
+	e := newSidebarEnv(t)
+	snap := twoWhiteSpacesFixture()
+	e.m.Update(snap)
+	e.m.Update(tea.FocusMsg{})
+	e.m.cursor = e.hostRow("white", "white:lab@a")
+	e.press("J")
+	local := func() []string {
+		var out []string
+		for _, r := range e.m.rows {
+			if r.Host == "" && r.Space != nil && r.Space.Name == "gr" && r.Worktree != nil {
+				out = append(out, r.Worktree.Session)
+			}
+		}
+		return out
+	}
+	type state struct {
+		Order map[string][]string
+		White []string
+		Local []string
+	}
+	want := state{
+		Order: map[string][]string{"white:/src/gr": {"b", "a"}},
+		White: []string{"white:default", "white:homelab", "white:homelab@dns", "white:lab", "white:lab@b", "white:lab@a"},
+		Local: []string{"gr", "gr@dev", "gr@fix"},
+	}
+	if got := (state{savedOrder(), e.whiteSessions(), local()}); !reflect.DeepEqual(got, want) {
+		t.Errorf("after J, got %+v, want %+v", got, want)
+	}
+	snap.Order.Worktrees = savedOrder()
+	e.m.Update(snap)
+	if got := (state{savedOrder(), e.whiteSessions(), local()}); !reflect.DeepEqual(got, want) {
+		t.Errorf("loaded, got %+v, want %+v", got, want)
 	}
 }

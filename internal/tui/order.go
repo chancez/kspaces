@@ -14,13 +14,18 @@ import (
 // The spaces list's order: the sort mode every sidebar shares, and moving rows by hand.
 
 // orderOn is the order host's rows are built in, "" for this machine's: the snapshot's, with host's
-// groups and what is held of host's rows kept where it is. Another host's spaces leave out this machine's
-// order of linked worktrees, which is by root, and another host can have a space at the same root.
+// groups and what is held of host's rows kept where it is. The order of linked worktrees is this
+// machine's, saved by spaces.FoldKey, so another host's space at the same root has its own.
 func (m *sidebar) orderOn(host string) spaces.Order {
 	o := m.order
 	o.Held, o.Groups = m.held[host], m.groupOrderOn(host)
 	if host != "" {
-		o.Worktrees = nil
+		o.Worktrees = map[string][]string{}
+		for _, s := range m.spacesOn(host) {
+			if dirs, ok := m.order.Worktrees[spaces.FoldKey(host, s.Root)]; ok {
+				o.Worktrees[s.Root] = dirs
+			}
+		}
 	}
 	return o
 }
@@ -165,10 +170,10 @@ func (a arrangement) held() map[string]int {
 }
 
 // movable reports whether a row can be moved by hand: a space, this machine's or another host's, but a
-// hidden one, or a linked worktree within this machine's space, but a hidden one. Sessions in no space keep their names'
-// order, and a missing worktree stays last.
+// hidden one, or a linked worktree within its space, but a hidden one. Sessions in no space keep their
+// names' order, and a missing worktree stays last.
 func movable(r spaces.Row) bool {
-	return r.Space != nil && (!r.Other || r.AdHoc) && !r.Missing && (r.Main && !r.Space.Hidden || !r.Main && !r.Hidden && r.Worktree != nil && r.Host == "" && !r.Remote())
+	return r.Space != nil && (!r.Other || r.AdHoc) && !r.Missing && (r.Main && !r.Space.Hidden || !r.Main && !r.Hidden && r.Worktree != nil)
 }
 
 // place is where r is in a, and how many it is among: a space among the spaces of its group, a linked
@@ -301,19 +306,25 @@ func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 		}
 		m.setSpacesOn(a.host, moved)
 	}
-	// Moving another host's space in an automatic mode switches this machine's rows to manual too, so its
-	// worktrees are saved as shown.
-	local := a
-	if a.host != "" {
-		local = m.shownOn("")
-	}
+	// Linked worktrees' order is this machine's, every host's by spaces.FoldKey. Moving in an automatic
+	// mode switches every host's rows to manual, so all of their worktrees are saved as shown.
 	saved := maps.Clone(m.order.Worktrees)
 	if saved == nil {
 		saved = map[string][]string{}
 	}
-	for root, wts := range local.linked {
-		if automatic || a.host == "" && !r.Main && root == r.Space.Root {
-			saved[root] = dirs(wts)
+	hosts := []string{a.host}
+	if automatic {
+		hosts = m.hostNames()
+	}
+	for _, host := range hosts {
+		shown := a
+		if host != a.host {
+			shown = m.shownOn(host)
+		}
+		for root, wts := range shown.linked {
+			if automatic || !r.Main && root == r.Space.Root {
+				saved[spaces.FoldKey(host, root)] = dirs(wts)
+			}
 		}
 	}
 	if !maps.EqualFunc(saved, m.order.Worktrees, slices.Equal) {
