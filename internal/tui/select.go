@@ -169,10 +169,22 @@ func (m *sidebar) box(i int) []look.Span {
 	return box
 }
 
-// allRows are every row of the list, as though nothing were folded or filtered: the hidden groups' are
-// left out, as what is ticked is what I can see.
+// allRows are every row of the list, as though nothing were folded or filtered, each host's by host as
+// hostRows has them: the hidden groups' are left out, as what is ticked is what I can see.
 func (m *sidebar) allRows() []spaces.Row {
-	return spaces.BuildRows(m.others, m.spaces, nil, m.hidden, m.rowOrder())
+	if !m.byHost() {
+		return spaces.BuildRows(m.others, m.spaces, nil, m.hiddenOn(""), m.rowOrder())
+	}
+	var out []spaces.Row
+	for _, v := range spaces.HostViews(m.others, m.spaces, m.sessions, m.detached, m.remotes) {
+		order := m.rowOrder()
+		order.Groups = m.groupOrderOn(v.Host)
+		for _, r := range spaces.BuildRows(v.Others, v.Spaces, nil, m.hiddenOn(v.Host), order) {
+			r.ByHost, r.Host = true, v.Host
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // pruneTicks lets go of the ticks of sessions no longer listed, as one removed, or one in a group just

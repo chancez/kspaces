@@ -248,3 +248,42 @@ func TestSelectEndsWhenDone(t *testing.T) {
 		t.Errorf("fix removed, selecting %v, ticked %q", e.m.selecting, e.tickedSessions())
 	}
 }
+
+// By host, another host's ticked rows are selected with this machine's and stay ticked as the rows are
+// built again. Close and Hide count them, as their kitty sessions are here and their host hides them;
+// Remove and Suspend, which work on this machine's worktrees, do not.
+func TestSelectByHost(t *testing.T) {
+	e := newSidebarEnv(t)
+	launched := fakeKitten(t)
+	snap := remoteFixture()
+	snap.Kitty.Windows = map[string]int{"gr@dev": 2, "white:homelab@dns": 1}
+	snap.Config.SessionsDir = t.TempDir()
+	e.m.Update(snap)
+	e.m.Update(tea.WindowSizeMsg{Width: 30, Height: 60})
+	e.press("v")
+	e.clickRow(e.hostRow("", "gr@dev"))
+	e.clickRow(e.hostRow("white", "white:homelab@dns"))
+	e.m.Update(snap)
+	type count struct {
+		Selected []string
+		Remove   []string
+		Close    []string
+		Suspend  []string
+		Hide     []string
+	}
+	got := count{sessionsOf(e.m.selected()), sessionsOf(e.m.toRemove()), sessionsOf(e.m.toClose()), sessionsOf(e.m.toSuspend()), sessionsOf(e.m.toHide())}
+	want := count{
+		Selected: []string{"gr@dev", "white:homelab@dns"},
+		Remove:   []string{"gr@dev"},
+		Close:    []string{"gr@dev", "white:homelab@dns"},
+		Suspend:  []string{"gr@dev"},
+		Hide:     []string{"gr@dev", "white:homelab@dns"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	e.press("c")()
+	if got, want := launched(), []string{"close", "gr@dev", "white:homelab@dns"}; len(got) < len(want) || !reflect.DeepEqual(got[len(got)-len(want):], want) {
+		t.Errorf("c launched %q, want it to end in %q", got, want)
+	}
+}

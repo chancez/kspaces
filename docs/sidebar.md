@@ -358,6 +358,10 @@ the keys, rather than wrap a row; the keys work whether shown or not.
   **Unhide**, `U`, shown once a hidden one is ticked, lists them as before; see
   [Hidden spaces](#hidden-spaces). Neither has a form, so the mode ends at once.
 
+By host, another host's rows tick as this machine's do. Close, Forget, Hide and Unhide act on its copies
+too, as their kitty sessions and saved files are here and their host hides them; Remove, Suspend and Run,
+which work on this machine's worktrees, leave them out of their counts and their forms.
+
 Each form confirms in a popup of its own, so the mode ends once the rows show the action done: a worktree
 gone from the list, a session with no windows, a saved file gone, or a session with a window more. A form
 cancelled changes nothing, and the ticks stay for another go.
