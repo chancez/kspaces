@@ -111,13 +111,49 @@ func TestRemotesLoad(t *testing.T) {
 		if want := []time.Duration{0, 2 * time.Second, 6 * time.Second, 14 * time.Second, 30 * time.Second}; !reflect.DeepEqual(white.at, want) {
 			t.Errorf("loaded at %v, want %v", white.at, want)
 		}
-		if got := r.update(nil); got != nil || !white.closed {
+		got := r.update(nil)
+		synctest.Wait()
+		if got != nil || !white.closed {
 			t.Errorf("after dropping it: %+v, closed %v", got, white.closed)
 		}
 		loads := white.loads
 		time.Sleep(time.Minute)
 		if white.loads != loads {
 			t.Errorf("loaded %d more times after dropping it", white.loads-loads)
+		}
+	})
+}
+
+// slowCloseHost is a scriptedHost whose Close waits for release, as a client's does for a connection being
+// made.
+type slowCloseHost struct {
+	scriptedHost
+	release chan struct{}
+}
+
+func (h *slowCloseHost) Close() error {
+	<-h.release
+	return h.scriptedHost.Close()
+}
+
+// Dropping a host does not wait for it to hang up, which holds up no poll meanwhile.
+func TestRemotesDropDoesNotWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		white := &slowCloseHost{scriptedHost: scriptedHost{answers: []error{nil}}, release: make(chan struct{})}
+		defer close(white.release)
+		r := newRemotes(func(string, config.HostSettings) Host { return white })
+		r.update(map[string]config.HostSettings{"white": {}})
+		synctest.Wait()
+		dropped := make(chan map[string]RemoteHost, 1)
+		go func() { dropped <- r.update(nil) }()
+		synctest.Wait()
+		select {
+		case got := <-dropped:
+			if got != nil {
+				t.Errorf("after dropping it: %+v", got)
+			}
+		default:
+			t.Fatal("dropping a host waited for it to hang up")
 		}
 	})
 }

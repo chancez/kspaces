@@ -133,11 +133,12 @@ func (r *remotes) knownLocked() map[string]RemoteHost {
 	return out
 }
 
-// drop stops loading host. r.mu is held.
+// drop stops loading host. r.mu is held, so it hangs up on the host in the background: closing waits for
+// a connection being made, as over an ssh link that takes its time, which would hold up every poll.
 func (r *remotes) drop(name string, h *remote) {
 	close(h.stop)
 	if c, ok := h.host.(io.Closer); ok {
-		c.Close()
+		go c.Close()
 	}
 	delete(r.hosts, name)
 }
