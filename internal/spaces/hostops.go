@@ -2,6 +2,7 @@ package spaces
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
@@ -93,4 +94,41 @@ func endTagged(cfg config.Config, session string) error {
 		return err
 	}
 	return ApplyFate(cfg.Provider, caps, FateEnd, ClosingSessions(st, nil, session, true))
+}
+
+// ClosingOnHost is Closing for session, the kitty session of one of this host's worktrees or spaces, as
+// another machine names it but for the host, shown by no window there: the provider's sessions here that
+// are its, by their space and worktree, see orphansOf, and what can become of them. Leaving them is no
+// choice, as closing a session with no window is ending or shelving what runs in it.
+func ClosingOnHost(cfg config.Config, session string) (Closing, error) {
+	if len(cfg.Provider) == 0 {
+		return Closing{}, nil
+	}
+	caps := ProviderCapabilities(cfg.Provider)
+	if !caps[CapList] {
+		return Closing{Caps: caps}, nil
+	}
+	st, err := listSessions(cfg.Provider, nil)
+	if err != nil {
+		return Closing{}, err
+	}
+	space, err := spaceOfSession(cfg, session)
+	if err != nil {
+		return Closing{}, err
+	}
+	fates := slices.DeleteFunc(Fates(caps, false), func(f Fate) bool { return f == FateLeave })
+	return Closing{Caps: caps, Fates: fates, Sessions: map[string][]ProviderSession{session: orphansOf(space, session, st.Sessions, keptHandles(cfg.SessionsDir))}}, nil
+}
+
+// EndOnHost does fate, ending or shelving, to the provider's sessions here that session's are, see
+// ClosingOnHost.
+func EndOnHost(cfg config.Config, session string, fate Fate) error {
+	c, err := ClosingOnHost(cfg, session)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(c.Fates, fate) {
+		return fmt.Errorf("the session provider cannot %s the sessions of %s", fate, session)
+	}
+	return ApplyFate(cfg.Provider, c.Caps, fate, c.Sessions[session])
 }

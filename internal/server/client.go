@@ -154,6 +154,19 @@ func (c *Client) Trust(root string, data []byte, revoke bool) error {
 	return c.call(methodTrust, trustParams{Root: root, Data: data, Revoke: revoke}, nil)
 }
 
+// Closing is what closing session, the kitty session of one of the server's host's worktrees, with no
+// window here, comes to there, see spaces.ClosingOnHost.
+func (c *Client) Closing(session string) (spaces.Closing, error) {
+	var got spaces.Closing
+	err := c.call(methodClosing, sessionParams{Session: session}, &got)
+	return got, err
+}
+
+// EndSessions has the server's host do fate to the provider's sessions there that session's are.
+func (c *Client) EndSessions(session string, fate spaces.Fate) error {
+	return c.call(methodEndSessions, sessionParams{Session: session, Fate: fate}, nil)
+}
+
 // RemoveWorktree has the server's host remove a worktree, see spaces.RemoveOnHost.
 func (c *Client) RemoveWorktree(path string, opts spaces.RemoveOptions) error {
 	return c.call(methodRemoveWorktree, removeWorktreeParams{Path: path, Force: opts.Force, DeleteBranch: opts.DeleteBranch, ForceBranch: opts.ForceBranch}, nil)
@@ -323,7 +336,7 @@ func (c *Client) hostName(cn *clientConn) string {
 // reads are the methods that change nothing the server keeps, which a call can ask again.
 var reads = map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true, methodCompleteDir: true,
 	methodListBranches: true, methodListPRs: true, methodListIssues: true, methodLookUpPR: true, methodLookUpIssue: true,
-	methodCleanups: true, methodSpaceFile: true}
+	methodCleanups: true, methodSpaceFile: true, methodClosing: true}
 
 // errUnsent is a request the server never had, as on a connection already gone.
 var errUnsent = errors.New("the request was not sent")

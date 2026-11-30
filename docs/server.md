@@ -85,6 +85,8 @@ JSON, one message per line, over the socket, or over ssh to another host:
 | `look-up-issue` | `{"root", "ref"}` | the issue `ref` names, looked up with gh there |
 | `space-file` | `{"root"}` | `{"path", "data"}`: the space's own file, for the trust form |
 | `trust` | `{"root", "data", "revoke"}` | `{}`; trusts `data` as the space's file, or forgets it with `revoke` |
+| `closing` | `{"session"}` | `{"Caps", "Fates", "Sessions"}`: the provider's sessions there of the host's kitty session given, shown by no window on the client, and what can become of them |
+| `end-sessions` | `{"session", "fate"}` | `{}`; ends or shelves them |
 | `cleanups` | `{"root", "sessions"}` | the space's linked worktrees that look done with, or the host's `sessions` given, each with why, its changes, its branch and why it cannot be removed, as the clean up form lists them |
 | `new-space` | `{"name", "dir", "root", "group"}` | the space kept, `{"name", "dir", "root", "group", ...}`: an ad hoc space by its name, or a repository by its root, in the host data's `ad_hoc` too, checked and resolved there |
 | `remove-space` | `{"name"}` | `{}`; ends the provider's sessions in it there, removes the provider's space, and forgets it |

@@ -71,6 +71,10 @@ type Host interface {
 	// content, or with revoke forgets it, see TrustOnHost.
 	SpaceFile(root string) (SpaceFile, error)
 	Trust(root string, data []byte, revoke bool) error
+	// Closing is what closing session, the kitty session of one of the host's worktrees or spaces, with no
+	// window here, comes to there, see ClosingOnHost, and EndSessions does fate to them, see EndOnHost.
+	Closing(session string) (Closing, error)
+	EndSessions(session string, fate Fate) error
 	// LoadLayouts are the layouts of the host's copies known names at another revision than it gives, see
 	// CopyLayout.
 	LoadLayouts(known []CopyLayout) ([]CopyLayout, error)
@@ -319,6 +323,24 @@ func (h *LocalHost) Trust(root string, data []byte, revoke bool) error {
 	err = TrustOnHost(cfg, root, data, revoke)
 	h.Load(true)
 	return err
+}
+
+// Closing is what closing session comes to here, see ClosingOnHost.
+func (h *LocalHost) Closing(session string) (Closing, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return Closing{}, err
+	}
+	return ClosingOnHost(cfg, session)
+}
+
+// EndSessions does fate to the provider's sessions here that session's are, see EndOnHost.
+func (h *LocalHost) EndSessions(session string, fate Fate) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	return EndOnHost(cfg, session, fate)
 }
 
 // spaceHere is the space at root, one this host's config has.

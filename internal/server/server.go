@@ -307,6 +307,15 @@ func (c *serverConn) answer(msg message) (any, error) {
 			return nil, err
 		}
 		return struct{}{}, h.Trust(p.Root, p.Data, p.Revoke)
+	case methodClosing, methodEndSessions:
+		var p sessionParams
+		if err := json.Unmarshal(msg.Params, &p); err != nil {
+			return nil, err
+		}
+		if msg.Method == methodClosing {
+			return h.Closing(p.Session)
+		}
+		return struct{}{}, h.EndSessions(p.Session, p.Fate)
 	case methodRemoveWorktree:
 		var p removeWorktreeParams
 		if err := json.Unmarshal(msg.Params, &p); err != nil {

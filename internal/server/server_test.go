@@ -145,6 +145,18 @@ func (h *fakeHost) Trust(root string, data []byte, revoke bool) error {
 	return nil
 }
 
+func (h *fakeHost) Closing(session string) (spaces.Closing, error) {
+	return spaces.Closing{Caps: spaces.Capabilities{spaces.CapList: true, spaces.CapKill: true}, Fates: []spaces.Fate{spaces.FateEnd},
+		Sessions: map[string][]spaces.ProviderSession{session: {{ID: "@1", Name: "claude", Space: "gr", State: "running"}}}}, nil
+}
+
+func (h *fakeHost) EndSessions(session string, fate spaces.Fate) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.asked = append(h.asked, fmt.Sprintf("end %s %s", session, fate))
+	return nil
+}
+
 func (h *fakeHost) LoadLayouts(known []spaces.CopyLayout) ([]spaces.CopyLayout, error) {
 	return h.store.LoadLayouts(known)
 }
@@ -703,8 +715,16 @@ func TestClientNewWorktreeForms(t *testing.T) {
 		}
 		must(c.Trust("/src/gr", file.Data, false))
 		must(c.Trust("/src/gr", nil, true))
+		closing, err := c.Closing("gr@dev")
+		must(err)
+		wantClosing := spaces.Closing{Caps: spaces.Capabilities{spaces.CapList: true, spaces.CapKill: true}, Fates: []spaces.Fate{spaces.FateEnd},
+			Sessions: map[string][]spaces.ProviderSession{"gr@dev": {{ID: "@1", Name: "claude", Space: "gr", State: "running"}}}}
+		if !reflect.DeepEqual(closing, wantClosing) {
+			t.Errorf("Closing = %+v, want %+v", closing, wantClosing)
+		}
+		must(c.EndSessions("gr@dev", spaces.FateShelve))
 		wantAsked := []string{"new-pr /src/gr {Number:8 Title:Feat HeadRef:feat Owner:fork Cross:true Remote:origin Branch:feat Exists:false}",
-			"new-issue /src/gr 3 me/3-crash dev", `trust /src/gr "layout = \"x\"\n" false`, `trust /src/gr "" true`}
+			"new-issue /src/gr 3 me/3-crash dev", `trust /src/gr "layout = \"x\"\n" false`, `trust /src/gr "" true`, "end gr@dev shelve"}
 		if !reflect.DeepEqual(h.asked, wantAsked) {
 			t.Errorf("asked %q, want %q", h.asked, wantAsked)
 		}
@@ -977,7 +997,7 @@ func TestClientNewerRemote(t *testing.T) {
 func TestReads(t *testing.T) {
 	want := map[string]bool{methodHello: true, methodLoad: true, methodRefresh: true, methodSubscribe: true, methodLoadLayouts: true,
 		methodCompleteDir: true, methodListBranches: true, methodListPRs: true, methodListIssues: true, methodLookUpPR: true,
-		methodLookUpIssue: true, methodCleanups: true, methodSpaceFile: true}
+		methodLookUpIssue: true, methodCleanups: true, methodSpaceFile: true, methodClosing: true}
 	if !reflect.DeepEqual(reads, want) {
 		t.Errorf("reads %v, want %v", reads, want)
 	}

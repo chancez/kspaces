@@ -13,8 +13,8 @@ import (
 // server; a client of an older one refuses a newer server, see Client. 2 added the spaces a host keeps,
 // with groups: new-space's root and group, and edit-spaces. 3 added complete-dir, the set-dir and hide
 // edits, and the host data's gone. 4 added what another machine's forms ask of the host's spaces: their
-// branches, PRs and issues and the worktrees made of them, the worktrees to clean up, and their own
-// files to trust.
+// branches, PRs and issues and the worktrees made of them, the worktrees to clean up, their own files to
+// trust, and the provider's sessions of a copy to end.
 const Protocol = 4
 
 // message is one line of the protocol: a request, with an id and a method, its response, with the id and
@@ -52,6 +52,10 @@ const (
 	// The trust form of another machine's copy, see spaces.ReadSpaceFileOnHost and spaces.TrustOnHost.
 	methodSpaceFile = "space-file"
 	methodTrust     = "trust"
+	// Closing a copy's session with no window on another machine, see spaces.ClosingOnHost and
+	// spaces.EndOnHost.
+	methodClosing     = "closing"
+	methodEndSessions = "end-sessions"
 	// The layouts of the host's copies, see spaces.CopyLayout.
 	methodLoadLayouts = "load-layouts"
 	methodSaveLayout  = "save-layout"
@@ -124,6 +128,13 @@ type trustParams struct {
 	Root   string `json:"root"`
 	Data   []byte `json:"data,omitempty"`
 	Revoke bool   `json:"revoke,omitempty"`
+}
+
+// sessionParams are a closing's and an end-sessions': the host's kitty session of one of its worktrees,
+// and what becomes of the provider's sessions that are its.
+type sessionParams struct {
+	Session string      `json:"session"`
+	Fate    spaces.Fate `json:"fate,omitempty"`
 }
 
 // removeWorktreeParams are a remove-worktree's: the worktree's path and how to remove it, see

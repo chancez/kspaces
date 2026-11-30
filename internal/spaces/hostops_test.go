@@ -108,3 +108,61 @@ func TestHostPRAndIssueWorktrees(t *testing.T) {
 		t.Errorf("no branch: %v", err)
 	}
 }
+
+// A host's server says which of its provider's sessions closing one of its worktrees' kitty sessions on
+// another machine comes to, by their worktree, and ends or shelves them; leaving them is no choice.
+func TestHostClosing(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	r := gittest.New(t)
+	r.Commit("first")
+	r.Worktree("dev", filepath.Join(r.Dir, ".worktrees", "dev"))
+	name := filepath.Base(r.Dir)
+	bin := t.TempDir()
+	log := filepath.Join(bin, "log")
+	prov := "#!/bin/sh\ncase $1 in\n" +
+		"capabilities) cat > /dev/null; echo '{\"capabilities\": [\"list\", \"kill\", \"shelve\"]}' ;;\n" +
+		"list) cat > /dev/null; echo '{\"sessions\": [" +
+		"{\"id\": \"@a\", \"name\": \"a\", \"space\": \"" + name + "\", \"state\": \"running\", \"tags\": {\"worktree\": \"dev\"}}, " +
+		"{\"id\": \"@b\", \"name\": \"b\", \"space\": \"" + name + "\", \"state\": \"running\"}, " +
+		"{\"id\": \"@c\", \"name\": \"c\", \"space\": \"other\", \"state\": \"running\"}]}' ;;\n" +
+		"*) echo \"$1 $(cat)\" >> " + log + " ;;\nesac\n"
+	if err := os.WriteFile(filepath.Join(bin, "prov"), []byte(prov), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{Spaces: []string{r.Dir}, Provider: []string{filepath.Join(bin, "prov")}, Worktrees: config.Worktrees{Dir: ".worktrees"}}
+	dev, err := ClosingOnHost(cfg, name+"@dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	main, err := ClosingOnHost(cfg, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caps := Capabilities{CapList: true, CapKill: true, CapShelve: true}
+	a := ProviderSession{ID: "@a", Name: "a", Space: name, State: "running", Tags: map[string]string{"worktree": "dev"}}
+	b := ProviderSession{ID: "@b", Name: "b", Space: name, State: "running"}
+	want := []Closing{
+		{Caps: caps, Fates: []Fate{FateEnd, FateShelve}, Sessions: map[string][]ProviderSession{name + "@dev": {a}}},
+		{Caps: caps, Fates: []Fate{FateEnd, FateShelve}, Sessions: map[string][]ProviderSession{name: {b}}},
+	}
+	if got := []Closing{dev, main}; !reflect.DeepEqual(got, want) {
+		t.Errorf("closing\n%+v\nwant\n%+v", got, want)
+	}
+	if err := EndOnHost(cfg, name+"@dev", FateEnd); err != nil {
+		t.Fatal(err)
+	}
+	if err := EndOnHost(cfg, name, FateShelve); err != nil {
+		t.Fatal(err)
+	}
+	left := EndOnHost(cfg, name, FateLeave)
+	data, _ := os.ReadFile(log)
+	type result struct {
+		Ran  []string
+		Left string
+	}
+	got := result{strings.Split(strings.TrimSpace(string(data)), "\n"), left.Error()}
+	wantRan := result{[]string{`kill {"session":"@a"}`, `shelve {"session":"@b"}`}, "the session provider cannot leave the sessions of " + name}
+	if !reflect.DeepEqual(got, wantRan) {
+		t.Errorf("got %q, want %q", got, wantRan)
+	}
+}
