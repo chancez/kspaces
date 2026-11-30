@@ -17,7 +17,7 @@ import (
 // branches, PRs and issues and the worktrees made of them, the worktrees to clean up, their own files to
 // trust and save layouts to, the provider's sessions of a copy to end, and a repository to take out of the
 // config.
-const Protocol = 4
+const Protocol = 5
 
 // message is one line of the protocol: a request, with an id and a method, its response, with the id and
 // a result or an error, or a push, with a method and no id.

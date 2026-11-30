@@ -1,6 +1,7 @@
 package spaces
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -344,5 +345,27 @@ func TestKeptAdHocOfRepositoryName(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+// A space is written as one kind of entry, its directory, a repository's marked so, and read back as it
+// was; one written before, a repository by its root, reads the same.
+func TestAdHocSpaceJSON(t *testing.T) {
+	spaces := []AdHocSpace{{Name: "notes", Dir: "/tmp/notes", Group: "home"}, {Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}}}
+	b, err := json.Marshal(spaces)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back, old []AdHocSpace
+	if err := json.Unmarshal(b, &back); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(`[{"name":"notes","dir":"/tmp/notes","group":"home"},{"root":"/src/gr","group":"work","hidden":true,"hidden_worktrees":["old"]}]`), &old); err != nil {
+		t.Fatal(err)
+	}
+	got := []any{string(b), back, old}
+	want := []any{`[{"name":"notes","dir":"/tmp/notes","group":"home"},{"dir":"/src/gr","repo":true,"group":"work","hidden":true,"hidden_worktrees":["old"]}]`, spaces, spaces}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
 	}
 }

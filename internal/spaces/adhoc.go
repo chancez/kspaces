@@ -44,6 +44,42 @@ type AdHocSpace struct {
 // Key names a, as SpaceEdit does: a configured space's or a repository's root, else its name.
 func (a AdHocSpace) Key() string { return cmp.Or(a.Root, a.Name) }
 
+// adHocJSON is how a space is written, in a spaces file and to other machines: its directory, which with
+// Repo is the top of a repository, the space being that repository, as it was found when the space was
+// made, and else is where an ad hoc space, Name, starts. Root is how a repository was written before.
+type adHocJSON struct {
+	Name            string   `json:"name,omitempty"`
+	Dir             string   `json:"dir,omitempty"`
+	Repo            bool     `json:"repo,omitempty"`
+	Root            string   `json:"root,omitempty"`
+	Group           string   `json:"group,omitempty"`
+	Config          bool     `json:"config,omitempty"`
+	Hidden          bool     `json:"hidden,omitempty"`
+	HiddenWorktrees []string `json:"hidden_worktrees,omitempty"`
+}
+
+// MarshalJSON writes a as one kind of entry, see adHocJSON.
+func (a AdHocSpace) MarshalJSON() ([]byte, error) {
+	j := adHocJSON{Name: a.Name, Dir: a.Dir, Group: a.Group, Config: a.Config, Hidden: a.Hidden, HiddenWorktrees: a.HiddenWorktrees}
+	if a.Root != "" {
+		j.Name, j.Dir, j.Repo = "", a.Root, true
+	}
+	return json.Marshal(j)
+}
+
+// UnmarshalJSON reads a as MarshalJSON writes it, or with the root a repository had before.
+func (a *AdHocSpace) UnmarshalJSON(b []byte) error {
+	var j adHocJSON
+	if err := json.Unmarshal(b, &j); err != nil {
+		return err
+	}
+	*a = AdHocSpace{Name: j.Name, Dir: j.Dir, Root: j.Root, Group: j.Group, Config: j.Config, Hidden: j.Hidden, HiddenWorktrees: j.HiddenWorktrees}
+	if j.Repo && j.Root == "" {
+		a.Name, a.Root, a.Dir = "", j.Dir, ""
+	}
+	return nil
+}
+
 // adHocName is what an ad hoc space can be called: as cm takes a space's name, letters, digits, `.`, `_`
 // and `-`, not `.` or `..`, so its sessions can be filed under it.
 var adHocName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
