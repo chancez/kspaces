@@ -61,6 +61,8 @@ type scriptedHost struct {
 	// When each load was, since start.
 	start time.Time
 	at    []time.Duration
+	// sub is what it pushes its host data to, once subscribed.
+	sub func(HostData)
 }
 
 func (h *scriptedHost) Load(bool) (HostData, error) {
@@ -86,7 +88,12 @@ func (h *scriptedHost) Refresh() error {
 	h.refreshed = append(h.refreshed, time.Since(h.start))
 	return nil
 }
-func (h *scriptedHost) Subscribe(func(HostData)) (stop func()) { return func() {} }
+func (h *scriptedHost) Subscribe(f func(HostData)) (stop func()) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.sub = f
+	return func() {}
+}
 func (h *scriptedHost) Close() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -94,8 +101,9 @@ func (h *scriptedHost) Close() error {
 	return nil
 }
 
-// The other hosts load in the background every two seconds, and after failures less and less often; a
-// failure keeps the host data loaded before. A host the config no longer names stops loading.
+// The other hosts push their host data as it changes, and are asked for it in the background every
+// remoteCheck, and after failures sooner, less and less often; a failure keeps the host data loaded
+// before. A host the config no longer names stops loading.
 func TestRemotesLoad(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		down := errors.New("connection refused")
@@ -109,15 +117,22 @@ func TestRemotesLoad(t *testing.T) {
 			t.Errorf("before loading: %+v", got)
 		}
 		data := &HostData{Spaces: []sharedSpace{{Name: "homelab"}}}
-		time.Sleep(31 * time.Second)
+		time.Sleep(time.Second)
 		synctest.Wait()
-		// Loading, failing, and loading again.
-		want := []RemoteHost{{Data: data}, {Data: data, Err: "connection refused"}, {Data: data}}
+		pushed := &HostData{Spaces: []sharedSpace{{Name: "pushed"}}}
+		white.mu.Lock()
+		sub := white.sub
+		white.mu.Unlock()
+		sub(*pushed)
+		time.Sleep(58 * time.Second)
+		synctest.Wait()
+		// Loading, pushed to, failing, and loading again.
+		want := []RemoteHost{{Data: data}, {Data: pushed}, {Data: pushed, Err: "connection refused"}, {Data: data}}
 		if !reflect.DeepEqual(seen, want) {
 			t.Errorf("seen\n%+v\nwant\n%+v", seen, want)
 		}
-		// Loaded at 0, then 2s on, then 4s, 8s and 16s after each failure.
-		if want := []time.Duration{0, 2 * time.Second, 6 * time.Second, 14 * time.Second, 30 * time.Second}; !reflect.DeepEqual(white.at, want) {
+		// Asked at 0, then remoteCheck on, then 4s, 8s and 16s after each failure.
+		if want := []time.Duration{0, 30 * time.Second, 34 * time.Second, 42 * time.Second, 58 * time.Second}; !reflect.DeepEqual(white.at, want) {
 			t.Errorf("loaded at %v, want %v", white.at, want)
 		}
 		got := r.update(nil)

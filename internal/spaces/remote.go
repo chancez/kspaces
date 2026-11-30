@@ -44,9 +44,10 @@ type RemoteHost struct {
 	Err  string    `json:"err,omitempty"`
 }
 
-// How often another host is asked to load, and the longest wait between tries at one that fails, each
-// failure in a row doubling it from remoteEvery.
+// How often another host is asked for what it has, which it pushes as it changes, see remotes.load, and the
+// longest wait between tries at one that fails, each failure in a row doubling it from remoteEvery.
 const (
+	remoteCheck = 30 * time.Second
 	remoteEvery = 2 * time.Second
 	remoteRetry = time.Minute
 )
@@ -152,12 +153,16 @@ func (r *remotes) stopAll() {
 	}
 }
 
-// load asks h's server to load every remoteEvery, and after a failure waits longer each time, up to
-// remoteRetry. A failure keeps the host data it had, with the error.
+// load has h's server push its host data as it changes, which the server loads for its subscribers, and
+// asks it for what it has every remoteCheck, which reconnects to one that was lost; after a failure it asks
+// again sooner, waiting longer each time, from remoteEvery up to remoteRetry. A failure keeps the host data
+// it had, with the error.
 func (r *remotes) load(name string, h *remote) {
+	stop := h.host.Subscribe(func(hd HostData) { r.loaded(name, h, hd, nil) })
+	defer stop()
 	wait := remoteEvery
 	for {
-		hd, err := h.host.Load(true)
+		hd, err := h.host.Load(false)
 		if !r.loaded(name, h, hd, err) {
 			return
 		}
@@ -166,10 +171,14 @@ func (r *remotes) load(name string, h *remote) {
 		} else {
 			wait = remoteEvery
 		}
+		next := remoteCheck
+		if err != nil {
+			next = wait
+		}
 		select {
 		case <-h.stop:
 			return
-		case <-time.After(wait):
+		case <-time.After(next):
 		}
 	}
 }
