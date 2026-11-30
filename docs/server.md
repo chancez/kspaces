@@ -98,7 +98,9 @@ JSON, one message per line, over the socket, or over ssh to another host:
 | `save-layout` | `{"key", "revision", "layout"}` | `{"revision"}`, or an error when not the latest |
 
 The host data is the config, or why it could not be read; each space's name, root, worktrees and own
-config; the worktrees being created or removed; and each worktree's git state. The server loads it every
+config; the worktrees being created or removed; each worktree's git state; and the tabs of the layouts it
+keeps of copies, each tab's title and the sessions its panes show, so another machine shows a copy's tabs
+before opening it. The server loads it every
 two seconds while a client is subscribed, and at once for `load` with `fresh`, which is what a command
 asks for after changing something; an `update` goes out only when it changed.
 

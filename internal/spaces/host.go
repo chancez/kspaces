@@ -33,6 +33,8 @@ type HostData struct {
 	Groups []string     `json:"groups,omitempty"`
 	// Gone are its ad hoc spaces renamed or removed lately, see SpaceGone.
 	Gone []SpaceGone `json:"gone,omitempty"`
+	// Layouts are the tabs of the layouts it keeps of copies, by the copy's key, see KeptTab.
+	Layouts map[string][]KeptTab `json:"layouts,omitempty"`
 }
 
 // Host is where this host's data comes from: its server, or LocalHost in the server itself.
@@ -196,6 +198,7 @@ func (h *LocalHost) Load(fresh bool) (HostData, error) {
 	start := time.Now()
 	hd := h.load()
 	hd.AdHoc, hd.Groups, hd.Gone = h.adHoc.list(), h.adHoc.groups(), h.adHoc.goneList()
+	hd.Layouts = h.layouts.tabs()
 	if w := h.watcher(); w != nil {
 		hd.Git = w.Update(hostTargets(hd))
 		h.write(hd.Git)

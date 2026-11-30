@@ -84,6 +84,42 @@ func (s *layoutStore) changed(known []CopyLayout) []CopyLayout {
 	return out
 }
 
+// KeptTab is a tab of a layout a host keeps of a copy, see KeptLayouts: its title, when set, and the
+// sessions its panes show, as the host names them, in their order.
+type KeptTab struct {
+	Title    string   `json:"title,omitempty"`
+	Sessions []string `json:"sessions,omitempty"`
+}
+
+// tabs are the store's layouts' tabs, by key, see KeptTab: what another machine shows of a copy it has no
+// windows of.
+func (s *layoutStore) tabs() map[string][]KeptTab {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.read()
+	var out map[string][]KeptTab
+	for key, c := range s.layouts {
+		if c.Layout == nil || len(c.Layout.Tabs) == 0 {
+			continue
+		}
+		var tabs []KeptTab
+		for _, t := range c.Layout.Tabs {
+			k := KeptTab{Title: t.Title}
+			for _, p := range t.Panes {
+				if id := c.Layout.session(p); id != "" {
+					k.Sessions = append(k.Sessions, id)
+				}
+			}
+			tabs = append(tabs, k)
+		}
+		if out == nil {
+			out = map[string][]KeptTab{}
+		}
+		out[key] = tabs
+	}
+	return out
+}
+
 // save makes l the layout of key, if it is still at revision, and is its new revision. ErrLayoutConflict
 // when it is not.
 func (s *layoutStore) save(key string, revision int64, l SharedLayout) (int64, error) {

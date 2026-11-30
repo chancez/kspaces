@@ -27,3 +27,23 @@ func TestLayoutStore(t *testing.T) {
 		t.Errorf("loaded %+v, want %+v", got, want)
 	}
 }
+
+// The tabs a store's layouts have are each tab's title and the sessions its panes show, in order, by the
+// copy's key; a layout of no tabs, as one saved empty, has none.
+func TestLayoutStoreTabs(t *testing.T) {
+	var s layoutStore
+	two := SharedLayout{Sessions: []string{"@a", "@b", "@c"}, Tabs: []SharedTab{
+		{Title: "logs", Panes: []SharedPane{{Session: 0}, {Session: 2, Split: "right", Of: 1}}},
+		{Panes: []SharedPane{{Session: 1}}},
+	}}
+	if _, err := s.save("homelab", 0, two); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.save("default", 0, SharedLayout{}); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]KeptTab{"homelab": {{Title: "logs", Sessions: []string{"@a", "@c"}}, {Sessions: []string{"@b"}}}}
+	if got := s.tabs(); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
