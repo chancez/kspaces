@@ -151,6 +151,18 @@ type State struct {
 	Screens map[string]int
 	// kspaces' own windows, docks, forms and the picker, whose screens show nothing of a session.
 	Own map[int]bool
+	// Tabs are each session's tabs, in kitty's order, but those of kspaces' own windows alone.
+	Tabs map[string][]SessionTab
+}
+
+// SessionTab is a tab of a session, as the window kitty would focus in it shows it: its title, what runs in
+// its foreground, and its directory.
+type SessionTab struct {
+	ID      int
+	Window  int
+	Title   string
+	Program string
+	Cwd     string
 }
 
 // FocusedWindow stands for the window with keyboard focus, for a command run from a kitty mapping rather
@@ -229,6 +241,8 @@ func stateFrom(data []OSWindow, self, from int) State {
 		for _, tab := range osw.Tabs {
 			hasFrom, session := false, ""
 			home, homeAt, homeDir := 0, 0.0, ""
+			// The tab's window that shows it: the one kitty would focus, else the first.
+			var shows *Window
 			for _, w := range tab.Windows {
 				if w.ID == from {
 					hasFrom = true
@@ -258,6 +272,9 @@ func stateFrom(data []OSWindow, self, from int) State {
 				if own || w.ID == self {
 					continue
 				}
+				if shows == nil || w.IsActive && !shows.IsActive {
+					shows = &tab.Windows[slices.IndexFunc(tab.Windows, func(o Window) bool { return o.ID == w.ID })]
+				}
 				// goto_session takes the most recently focused, the first of equals. A kitty that gives no
 				// times leaves the active window of the session's active tab, else its first window.
 				if _, seen := st.Screens[w.SessionName]; !seen || w.LastFocusedAt > screenAt[w.SessionName] {
@@ -270,6 +287,12 @@ func stateFrom(data []OSWindow, self, from int) State {
 			if hasFrom {
 				st.Current, st.Home, st.HomeDir = session, home, homeDir
 			}
+			if shows != nil {
+				if st.Tabs == nil {
+					st.Tabs = map[string][]SessionTab{}
+				}
+				st.Tabs[shows.SessionName] = append(st.Tabs[shows.SessionName], SessionTab{ID: tab.ID, Window: shows.ID, Title: shows.Title, Program: program(*shows), Cwd: shows.Cwd})
+			}
 		}
 	}
 	for session, id := range activeScreen {
@@ -279,6 +302,19 @@ func stateFrom(data []OSWindow, self, from int) State {
 	}
 	status.Sort(st.Statuses)
 	return st
+}
+
+// program is the name of what runs in w's foreground, as a shell running a command reports it, else of
+// what w was started with; empty when neither is known.
+func program(w Window) string {
+	cmdline := w.Cmdline
+	if n := len(w.ForegroundProcesses); n > 0 && len(w.ForegroundProcesses[n-1].Cmdline) > 0 {
+		cmdline = w.ForegroundProcesses[n-1].Cmdline
+	}
+	if len(cmdline) == 0 {
+		return ""
+	}
+	return strings.TrimPrefix(filepath.Base(cmdline[0]), "-")
 }
 
 // SelfWindowID is the kitty window kspaces runs in, zero when it runs in none.

@@ -47,6 +47,7 @@ func TestSharedView(t *testing.T) {
 		Sessions: map[string]int{"gr": 10, "gr@dev": 20}, Windows: map[string]int{"gr": 1, "gr@dev": 1},
 		Focused: map[string]float64{"gr": 2, "gr@dev": 1},
 		Screens: map[string]int{"gr": 10, "gr@dev": 20}, Own: map[int]bool{11: true, 21: true},
+		Tabs: map[string][]kitty.SessionTab{"gr": {{ID: 1, Window: 10, Cwd: "/src/gr"}}, "gr@dev": {{ID: 2, Window: 20, Cwd: "/src/gr/dev"}}},
 	}
 	want := func(current string, home int, dir string) Snapshot {
 		st := common

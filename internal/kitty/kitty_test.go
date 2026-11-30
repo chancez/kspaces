@@ -34,6 +34,8 @@ func TestStateFrom(t *testing.T) {
 		Focused: map[string]float64{"gr": 9, "kitty@docks": 1},
 		Current: "gr", Home: 11, HomeDir: "/src/gr",
 		Screens: map[string]int{"gr": 11, "kitty@docks": 21}, Own: map[int]bool{12: true, 22: true},
+		// Each tab of a session, as the window kitty would focus in it shows it, else its first.
+		Tabs: map[string][]SessionTab{"gr": {{ID: 1, Window: 10, Cwd: "/src/gr/docs"}, {ID: 2, Window: 20}}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v\nwant %#v", got, want)
@@ -64,6 +66,7 @@ func TestStateInPanel(t *testing.T) {
 		Sessions: map[string]int{"gr": 11}, Windows: map[string]int{"gr": 2}, Focused: map[string]float64{"gr": 9},
 		Current: "gr", Home: 11, HomeDir: "/src/gr",
 		Screens: map[string]int{"gr": 11}, Own: map[int]bool{12: true, 20: true},
+		Tabs: map[string][]SessionTab{"gr": {{ID: 1, Window: 11, Cwd: "/src/gr"}}},
 	}
 	t.Setenv(FromEnv, "11")
 	for _, self := range []int{20, FocusedWindow} {
@@ -111,9 +114,32 @@ func TestScreens(t *testing.T) {
 		Current: "notes", Home: 50,
 		Screens: map[string]int{"gr": 11, "kitty": 31, "docs": 40},
 		Own:     map[int]bool{12: true, 13: true, 14: true},
+		// The picker's tab shows the window under it; the sidebar's, its own, shows none.
+		Tabs: map[string][]SessionTab{"gr": {{ID: 1, Window: 10}}, "kitty": {{ID: 2, Window: 21}, {ID: 3, Window: 31}}, "docs": {{ID: 4, Window: 40}}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v\nwant %#v", got, want)
+	}
+}
+
+// A tab is named by the window kitty would focus in it: its title, what runs in its foreground, else what it
+// was started with, and its directory.
+func TestSessionTabs(t *testing.T) {
+	data := []OSWindow{{Tabs: []Tab{
+		{ID: 1, Windows: []Window{
+			{ID: 10, SessionName: "gr", Title: "zsh", Cmdline: []string{"/bin/zsh"}},
+			{ID: 11, SessionName: "gr", Title: "nvim main.go", IsActive: true, Cmdline: []string{"-zsh"}, Cwd: "/src/gr",
+				ForegroundProcesses: []Process{{Cmdline: []string{"/bin/zsh"}}, {Cmdline: []string{"/usr/bin/nvim", "main.go"}}}},
+		}},
+		{ID: 2, Windows: []Window{{ID: 20, SessionName: "gr", Title: "~/src/gr", IsActive: true, Cmdline: []string{"-zsh"}}}},
+	}}}
+	got := stateFrom(data, 99, 0).Tabs
+	want := map[string][]SessionTab{"gr": {
+		{ID: 1, Window: 11, Title: "nvim main.go", Program: "nvim", Cwd: "/src/gr"},
+		{ID: 2, Window: 20, Title: "~/src/gr", Program: "zsh"},
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }
 
