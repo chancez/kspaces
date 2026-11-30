@@ -54,6 +54,8 @@ type scriptedHost struct {
 	answers []error
 	loads   int
 	closed  bool
+	// When each refresh was, since start.
+	refreshed []time.Duration
 	// When each load was, since start.
 	start time.Time
 	at    []time.Duration
@@ -76,8 +78,13 @@ func (h *scriptedHost) NewSpace(a AdHocSpace) (AdHocSpace, error)             { 
 func (h *scriptedHost) RemoveSpace(string) error                              { return nil }
 func (h *scriptedHost) CompleteDir(string) ([]string, error)                  { return nil, nil }
 func (h *scriptedHost) EditSpaces(SpaceEdit) error                            { return nil }
-func (h *scriptedHost) Refresh() error                                        { return nil }
-func (h *scriptedHost) Subscribe(func(HostData)) (stop func())                { return func() {} }
+func (h *scriptedHost) Refresh() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.refreshed = append(h.refreshed, time.Since(h.start))
+	return nil
+}
+func (h *scriptedHost) Subscribe(func(HostData)) (stop func()) { return func() {} }
 func (h *scriptedHost) Close() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -195,6 +202,39 @@ func TestRemotesDropFailsEdits(t *testing.T) {
 		want := []error{nil, errors.New("white stopped loading before the edit was done")}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("edits came to %v, want %v", got, want)
+		}
+	})
+}
+
+// A refresh has each other host that answers ask git and gh again, and loads it at once after, rather
+// than at its next load; one that does not answer is left to its loads.
+func TestPollerRefreshesRemotes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		white := &scriptedHost{answers: []error{nil}, start: time.Now()}
+		gone := &scriptedHost{answers: []error{errors.New("connection refused")}, start: time.Now()}
+		p := newPoller(func(*HostData) Shared {
+			return Shared{Config: &config.Config{Hosts: map[string]config.HostSettings{"white": {}, "gone": {}}}}
+		})
+		p.remotes = newRemotes(func(name string, _ config.HostSettings) Host {
+			if name == "gone" {
+				return gone
+			}
+			return white
+		})
+		defer p.Close()
+		p.Poll()
+		synctest.Wait()
+		time.Sleep(time.Second)
+		p.Refresh()
+		synctest.Wait()
+		white.mu.Lock()
+		gone.mu.Lock()
+		got := [][]time.Duration{white.refreshed, white.at, gone.refreshed}
+		gone.mu.Unlock()
+		white.mu.Unlock()
+		want := [][]time.Duration{{time.Second}, {0, time.Second}, nil}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("refreshed, loaded and the other refreshed at %v, want %v", got, want)
 		}
 	})
 }

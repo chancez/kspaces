@@ -419,13 +419,17 @@ func (p *Poller) followDock(sh Shared) {
 	}
 }
 
-// Refresh loads at once, and has git and gh asked again too.
+// Refresh loads at once, and has git and gh asked again too, here and, in the background, on the other
+// hosts, which load again after.
 func (p *Poller) Refresh() Shared {
 	p.mu.Lock()
 	if p.refresh != nil {
 		if err := p.refresh(); err != nil {
 			logs.Error("refreshing git and gh", err)
 		}
+	}
+	if p.remotes != nil {
+		p.remotes.refresh()
 	}
 	p.listAfter, p.listFailures, p.caps = time.Time{}, 0, nil
 	p.mu.Unlock()

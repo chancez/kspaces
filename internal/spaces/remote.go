@@ -158,32 +158,64 @@ func (r *remotes) load(name string, h *remote) {
 	wait := remoteEvery
 	for {
 		hd, err := h.host.Load(true)
-		r.mu.Lock()
-		if r.hosts[name] != h {
-			r.mu.Unlock()
+		if !r.loaded(name, h, hd, err) {
 			return
 		}
-		was := h.known
 		if err != nil {
-			h.known.Err = err.Error()
 			wait = min(wait*2, remoteRetry)
 		} else {
-			h.known = RemoteHost{Data: &hd}
 			wait = remoteEvery
-		}
-		changed := !reflect.DeepEqual(was, h.known)
-		r.mu.Unlock()
-		if err != nil && was.Err != err.Error() {
-			logs.Error("loading host "+name, err)
-		}
-		if changed && r.changed != nil {
-			r.changed()
 		}
 		select {
 		case <-h.stop:
 			return
 		case <-time.After(wait):
 		}
+	}
+}
+
+// loaded keeps what h's load came to, hd or why it failed, keeping the host data it had then, and says so
+// when that changed; false when h was dropped.
+func (r *remotes) loaded(name string, h *remote, hd HostData, err error) bool {
+	r.mu.Lock()
+	if r.hosts[name] != h {
+		r.mu.Unlock()
+		return false
+	}
+	was := h.known
+	if err != nil {
+		h.known.Err = err.Error()
+	} else {
+		h.known = RemoteHost{Data: &hd}
+	}
+	changed := !reflect.DeepEqual(was, h.known)
+	r.mu.Unlock()
+	if err != nil && was.Err != err.Error() {
+		logs.Error("loading host "+name, err)
+	}
+	if changed && r.changed != nil {
+		r.changed()
+	}
+	return true
+}
+
+// refresh has each host that answers ask git and gh again, and loads it afresh after, each in the
+// background, so a slow one holds up no poll.
+func (r *remotes) refresh() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for name, h := range r.hosts {
+		if h.known.Data == nil || h.known.Err != "" {
+			continue
+		}
+		go func() {
+			if err := h.host.Refresh(); err != nil {
+				logs.Error("refreshing host "+name, err)
+				return
+			}
+			hd, err := h.host.Load(true)
+			r.loaded(name, h, hd, err)
+		}()
 	}
 }
 
