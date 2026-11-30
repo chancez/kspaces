@@ -99,3 +99,39 @@ func TestCopiesNotOthers(t *testing.T) {
 		t.Errorf("others %q, want %q", names, want)
 	}
 }
+
+// HOST:PATH is the host's worktree that path is in, ~ the home directory a worktree there is in; a path in
+// none of them is an error, not a session in no space named after it.
+func TestFindCopyAt(t *testing.T) {
+	data := HostData{Config: &config.Config{}, Spaces: []sharedSpace{{Name: "gr", Root: "/home/me/gr", Worktrees: []Worktree{
+		{Path: "/home/me/gr", Branch: "main", Session: "gr"},
+		{Path: "/home/me/gr/.worktrees/dev", Branch: "dev", Session: "gr@dev"},
+	}}}, AdHoc: []AdHocSpace{{Name: "notes", Dir: "/home/me/notes"}}}
+	UseRemotes(func(name string, h config.HostSettings) Host { return &fakeHost{data: data} })
+	t.Cleanup(func() { UseRemotes(nil) })
+	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}}}
+	var got []Worktree
+	for _, path := range []string{"/home/me/gr/.worktrees/dev", "/home/me/gr/cmd/", "~/gr/.worktrees/dev/x", "~/notes", "~"} {
+		wt, err := FindCopy(cfg, "white", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, wt)
+	}
+	dev := Worktree{Path: "/home/me/gr/.worktrees/dev", Branch: "dev", Session: "white:gr@dev", Host: "white"}
+	want := []Worktree{
+		dev,
+		{Path: "/home/me/gr", Branch: "main", Session: "white:gr", Host: "white"},
+		dev,
+		{Session: "white:notes", Host: "white", Path: "/home/me/notes"},
+		{Session: "white:default", Host: "white"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("copies\n%+v\nwant\n%+v", got, want)
+	}
+	for _, path := range []string{"/some/path", "~/grx"} {
+		if _, err := FindCopy(cfg, "white", path); err == nil || err.Error() != "white has no worktree at "+path {
+			t.Errorf("%s: %v", path, err)
+		}
+	}
+}

@@ -14,13 +14,14 @@ import (
 func (a *app) openCommand() *cobra.Command {
 	var noLayout bool
 	cmd := &cobra.Command{
-		Use:   "open [PATH | HOST:[SESSION]]",
+		Use:   "open [PATH | HOST:[SESSION | PATH]]",
 		Short: "Switch to the session of the worktree at PATH, the current directory's by default, creating it if needed",
 		Long: `Switch to the session of the worktree at PATH, the current directory's by default, creating it if needed.
 
 HOST:SESSION opens another host's copy of the worktree whose session there is SESSION, such as white:gr@dev
 or white:homelab, in a kitty session of that name, its windows on that host; HOST: alone is a shell there.
-HOST is one of [hosts] in the config.`,
+HOST:PATH, PATH starting with / or ~, opens the host's worktree that PATH is in there. HOST is one of
+[hosts] in the config.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, err := config.Load()

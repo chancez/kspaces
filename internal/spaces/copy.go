@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
@@ -79,7 +80,8 @@ func HostOf(cfg config.Config, host string) (Host, func(), error) {
 
 // FindCopy is host's copy whose session there is session, as host's server says, its main worktree's for
 // a space's name, an ad hoc space's starting in its directory. An empty session is host's default: a shell
-// in its home directory; a name of no space there is a space of the host's sessions in no space.
+// in its home directory; a name of no space there is a space of the host's sessions in no space. A session
+// starting with / or ~ is a path there instead, see findCopyAt.
 func FindCopy(cfg config.Config, host, session string) (Worktree, error) {
 	h, hangUp, err := HostOf(cfg, host)
 	if err != nil {
@@ -96,6 +98,9 @@ func FindCopy(cfg config.Config, host, session string) (Worktree, error) {
 	}
 	// Its spaces as the sidebar lists them, its ad hoc ones among them.
 	views, _ := RemoteViewsOf(map[string]RemoteHost{host: {Data: &hd}})
+	if strings.HasPrefix(session, "/") || strings.HasPrefix(session, "~") {
+		return findCopyAt(views[host], host, session)
+	}
 	for _, s := range views[host].Spaces {
 		for _, wt := range s.Worktrees {
 			if wt.Session == CopyName(host, session) {
@@ -108,6 +113,56 @@ func FindCopy(cfg config.Config, host, session string) (Worktree, error) {
 		return Worktree{Session: CopyName(host, session), Host: host}, nil
 	}
 	return Worktree{}, fmt.Errorf("%s has no worktree whose session is %s", host, session)
+}
+
+// findCopyAt is the worktree of v, host's view, that path is in, the innermost; ~ is the home directory
+// there, taken as the /home, /Users or /root directory a worktree is in, as this machine knows no other
+// host's home. ~ alone is host's default.
+func findCopyAt(v RemoteView, host, path string) (Worktree, error) {
+	if path == "~" || path == "~/" {
+		return Worktree{Session: CopyName(host, "default"), Host: host}, nil
+	}
+	tilde := strings.HasPrefix(path, "~/")
+	want := filepath.Clean(path)
+	var found Worktree
+	longest := 0
+	for _, s := range v.Spaces {
+		for _, wt := range s.Worktrees {
+			p := wt.Path
+			if tilde {
+				p = tildePath(p)
+			}
+			if p == "" || len(p) <= longest {
+				continue
+			}
+			if want == p || strings.HasPrefix(want, p+"/") {
+				found, longest = wt, len(p)
+			}
+		}
+	}
+	if found.Session == "" {
+		return Worktree{}, fmt.Errorf("%s has no worktree at %s", host, path)
+	}
+	return found, nil
+}
+
+// tildePath is path with ~ for the home directory it is in, /home/USER, /Users/USER or /root, and "" when
+// it is in none.
+func tildePath(path string) string {
+	parts := strings.SplitN(path, "/", 4)
+	n := 0
+	switch {
+	case len(parts) >= 3 && (parts[1] == "home" || parts[1] == "Users") && parts[2] != "":
+		n = len("/" + parts[1] + "/" + parts[2])
+	case len(parts) >= 2 && parts[1] == "root":
+		n = len("/root")
+	default:
+		return ""
+	}
+	if len(path) > n && path[n] != '/' {
+		return ""
+	}
+	return "~" + path[n:]
 }
 
 // OpenCopy switches to host's copy whose session there is session, see FindCopy, opening it if need be.

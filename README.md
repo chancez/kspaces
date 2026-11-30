@@ -245,6 +245,7 @@ kspaces pick             a fuzzy picker over sessions, worktrees and status entr
 kspaces list             every space's worktrees and their sessions, and a space's own config not in use
 kspaces open [PATH]      switch to the session of the worktree at PATH or the current directory;
   --no-layout            --no-layout opens one tab where the default layout would open
+kspaces open HOST:[SESSION|PATH]  open another host's worktree, by its session or a path there
 kspaces next, prev       switch to the next or previous session with windows open
   --attention            or to the next or previous window that is blocked, failed or done
 kspaces recent           switch to the session used before this one, as alt-tab does: twice goes back
