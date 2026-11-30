@@ -105,9 +105,9 @@ func RunResumeSession(ctx context.Context, cfg config.Config, session string, ye
 	if snap.Err != nil {
 		return snap.Err
 	}
-	wt, ok := sessionWorktree(snap, session)
-	if !ok {
-		return fmt.Errorf("no session %s", session)
+	wt, err := resumeWorktree(cfg, snap, session)
+	if err != nil {
+		return err
 	}
 	// The popup has the keyboard, so there is no window of the tab to hand it back to, as in the picker.
 	st := snap.Kitty
@@ -120,6 +120,20 @@ func RunResumeSession(ctx context.Context, cfg config.Config, session string, ye
 		return fmt.Errorf("running the resume session form: %w", err)
 	}
 	return nil
+}
+
+// resumeWorktree is the worktree of session: in snap, of a space or of none, or the copy it names of a host
+// the config names, as the host's server says, see FindCopy.
+func resumeWorktree(cfg config.Config, snap spaces.Snapshot, session string) (spaces.Worktree, error) {
+	if wt, ok := sessionWorktree(snap, session); ok {
+		return wt, nil
+	}
+	if host, s := spaces.SplitCopy(session); host != "" {
+		if _, ok := cfg.Hosts[host]; ok {
+			return spaces.FindCopy(cfg, host, s)
+		}
+	}
+	return spaces.Worktree{}, fmt.Errorf("no session %s", session)
 }
 
 // sessionWorktree is the worktree of session in snap, of a space or of none.

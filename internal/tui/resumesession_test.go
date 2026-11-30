@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"reflect"
@@ -94,5 +95,47 @@ func TestResumeSessionForm(t *testing.T) {
 	}
 	if want := []spaces.Worktree{wt}; !reflect.DeepEqual(opened, want) {
 		t.Errorf("opened %v, want %v", opened, want)
+	}
+}
+
+// loadedHost is a spaces.Host whose loads are data.
+type loadedHost struct {
+	spaces.Host
+	data spaces.HostData
+}
+
+func (h loadedHost) Load(bool) (spaces.HostData, error) { return h.data, nil }
+
+// useLoadedHost has every host the config names be one whose loads are data, the host data in JSON.
+func useLoadedHost(t *testing.T, js string) {
+	var data spaces.HostData
+	if err := json.Unmarshal([]byte(js), &data); err != nil {
+		t.Fatal(err)
+	}
+	spaces.UseRemotes(func(string, config.HostSettings) spaces.Host { return loadedHost{data: data} })
+	t.Cleanup(func() { spaces.UseRemotes(nil) })
+}
+
+// A session to resume is one of the snapshot's, or another host's copy, as its server says.
+func TestResumeWorktree(t *testing.T) {
+	useLoadedHost(t, `{"config": {}, "spaces": [{"name": "gr", "root": "/home/me/gr", "worktrees": [
+		{"Path": "/home/me/gr/.worktrees/dev", "Branch": "dev", "Session": "gr@dev"}]}]}`)
+	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}}}
+	fix := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
+	snap := spaces.Snapshot{Spaces: []spaces.Space{{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{fix}}}}
+	var got []spaces.Worktree
+	for _, session := range []string{"gr@fix", "white:gr@dev"} {
+		wt, err := resumeWorktree(cfg, snap, session)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, wt)
+	}
+	want := []spaces.Worktree{fix, {Path: "/home/me/gr/.worktrees/dev", Branch: "dev", Session: "white:gr@dev", Host: "white"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("worktrees\n%+v\nwant\n%+v", got, want)
+	}
+	if _, err := resumeWorktree(cfg, snap, "nas:gr@dev"); err == nil || err.Error() != "no session nas:gr@dev" {
+		t.Errorf("a host not named: %v", err)
 	}
 }
