@@ -153,11 +153,15 @@ type LocalHost struct {
 }
 
 // NewLocalHost is the host of the machine kspaces runs on, keeping git's states in path, and in dir its
-// copies' layouts and its ad hoc spaces; "" keeps either in memory alone.
+// copies' layouts and its spaces, its spaces file rewritten as this kspaces writes it, see migrate; ""
+// keeps either in memory alone.
 func NewLocalHost(path, dir string) *LocalHost {
 	h := &LocalHost{path: path, load: loadHost, newWatcher: gitstate.NewWatcher}
 	if dir != "" {
 		h.layouts.path, h.adHoc.path = filepath.Join(dir, "layouts.json"), filepath.Join(dir, "spaces.json")
+		if err := h.adHoc.migrate(); err != nil {
+			logs.Error("rewriting the spaces file", err)
+		}
 	}
 	return h
 }

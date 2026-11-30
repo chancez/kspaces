@@ -358,3 +358,37 @@ func TestAdHocSpaceJSON(t *testing.T) {
 		t.Errorf("got  %v\nwant %v", got, want)
 	}
 }
+
+// A host starting rewrites its spaces file as it writes it now: a repository by its root, or marked as
+// the config's, as a repository's directory, and spaces alone, from before groups, with their groups. One
+// written so already, and one it cannot read, are left as they are.
+func TestMigrateSpacesFile(t *testing.T) {
+	var got []string
+	for _, old := range []string{
+		`{"spaces":[{"root":"/src/gr","group":"work","config":true},{"name":"notes","dir":"/tmp/notes"},{"name":"api","root":"/src/server"}],"groups":["work"]}`,
+		`[{"root":"/src/gr"}]`,
+		`{"spaces":[{"dir":"/src/gr","repo":true}]}`,
+		`not json`,
+	} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "spaces.json")
+		if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		NewLocalHost("", dir)
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, string(b))
+	}
+	want := []string{
+		`{"spaces":[{"dir":"/src/gr","repo":true,"group":"work"},{"name":"notes","dir":"/tmp/notes"},{"name":"api","dir":"/src/server","repo":true}],"groups":["work"]}`,
+		`{"spaces":[{"dir":"/src/gr","repo":true}]}`,
+		`{"spaces":[{"dir":"/src/gr","repo":true}]}`,
+		`not json`,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}

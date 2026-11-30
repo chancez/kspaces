@@ -1,10 +1,12 @@
 package spaces
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -175,6 +177,42 @@ func (s *adHocStore) load() {
 		s.kept = spacesFile{}
 		_ = json.Unmarshal(b, &s.kept.Spaces)
 	}
+}
+
+// migrate rewrites the file as write writes it, when it was written another way: a repository by its
+// root, or the spaces alone, as before groups. A file it cannot read is left as it is.
+func (s *adHocStore) migrate() error {
+	if s.path == "" {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	unlock, err := lockFile(s.path)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	b, err := os.ReadFile(s.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	var k spacesFile
+	if json.Unmarshal(b, &k) != nil {
+		k = spacesFile{}
+		if err := json.Unmarshal(b, &k.Spaces); err != nil {
+			return fmt.Errorf("%s: %w", s.path, err)
+		}
+	}
+	if now, err := json.Marshal(k); err != nil || bytes.Equal(now, b) {
+		return err
+	}
+	if err := s.write(k); err != nil {
+		return err
+	}
+	s.read = false
+	return nil
 }
 
 // list is the spaces kept, in order.
