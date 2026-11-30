@@ -5,6 +5,7 @@ package server
 import (
 	"encoding/json"
 
+	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/spaces"
 )
@@ -14,7 +15,7 @@ import (
 // with groups: new-space's root and group, and edit-spaces. 3 added complete-dir, the set-dir and hide
 // edits, and the host data's gone. 4 added what another machine's forms ask of the host's spaces: their
 // branches, PRs and issues and the worktrees made of them, the worktrees to clean up, their own files to
-// trust, and the provider's sessions of a copy to end.
+// trust and save layouts to, and the provider's sessions of a copy to end.
 const Protocol = 4
 
 // message is one line of the protocol: a request, with an id and a method, its response, with the id and
@@ -52,6 +53,8 @@ const (
 	// The trust form of another machine's copy, see spaces.ReadSpaceFileOnHost and spaces.TrustOnHost.
 	methodSpaceFile = "space-file"
 	methodTrust     = "trust"
+	// The save layout form of another machine's copy, see spaces.SaveSpaceLayoutOnHost.
+	methodSaveSpaceLayout = "save-space-layout"
 	// Closing a copy's session with no window on another machine, see spaces.ClosingOnHost and
 	// spaces.EndOnHost.
 	methodClosing     = "closing"
@@ -128,6 +131,15 @@ type trustParams struct {
 	Root   string `json:"root"`
 	Data   []byte `json:"data,omitempty"`
 	Revoke bool   `json:"revoke,omitempty"`
+}
+
+// saveSpaceLayoutParams are a save-space-layout's: the space's root, the layout, whether it replaces one
+// of its name, and whether a file made is kept out of git.
+type saveSpaceLayoutParams struct {
+	Root    string        `json:"root"`
+	Layout  config.Layout `json:"layout"`
+	Replace bool          `json:"replace,omitempty"`
+	Exclude bool          `json:"exclude,omitempty"`
 }
 
 // sessionParams are a closing's and an end-sessions': the host's kitty session of one of its worktrees,

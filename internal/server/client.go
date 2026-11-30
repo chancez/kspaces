@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/spaces"
@@ -152,6 +153,11 @@ func (c *Client) SpaceFile(root string) (spaces.SpaceFile, error) {
 // Trust has the server's host trust data as the file of its space at root, or forget it.
 func (c *Client) Trust(root string, data []byte, revoke bool) error {
 	return c.call(methodTrust, trustParams{Root: root, Data: data, Revoke: revoke}, nil)
+}
+
+// SaveSpaceLayout has the server's host save l to the own file of its space at root.
+func (c *Client) SaveSpaceLayout(root string, l config.Layout, replace, exclude bool) error {
+	return c.call(methodSaveSpaceLayout, saveSpaceLayoutParams{Root: root, Layout: l, Replace: replace, Exclude: exclude}, nil)
 }
 
 // Closing is what closing session, the kitty session of one of the server's host's worktrees, with no

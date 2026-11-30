@@ -277,7 +277,7 @@ type trustingHost struct {
 }
 
 func (h trustingHost) SpaceFile(root string) (spaces.SpaceFile, error) {
-	return spaces.SpaceFile{Path: root + "/.kspaces.toml", Data: []byte(h.data)}, nil
+	return spaces.SpaceFile{Path: root + "/.kspaces.toml", Exists: true, Data: []byte(h.data)}, nil
 }
 
 func (h trustingHost) Trust(root string, data []byte, revoke bool) error {

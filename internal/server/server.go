@@ -307,6 +307,12 @@ func (c *serverConn) answer(msg message) (any, error) {
 			return nil, err
 		}
 		return struct{}{}, h.Trust(p.Root, p.Data, p.Revoke)
+	case methodSaveSpaceLayout:
+		var p saveSpaceLayoutParams
+		if err := json.Unmarshal(msg.Params, &p); err != nil {
+			return nil, err
+		}
+		return struct{}{}, h.SaveSpaceLayout(p.Root, p.Layout, p.Replace, p.Exclude)
 	case methodClosing, methodEndSessions:
 		var p sessionParams
 		if err := json.Unmarshal(msg.Params, &p); err != nil {

@@ -135,13 +135,20 @@ func (h *fakeHost) Cleanups(root string, sessions []string) ([]spaces.Cleanup, e
 }
 
 func (h *fakeHost) SpaceFile(root string) (spaces.SpaceFile, error) {
-	return spaces.SpaceFile{Path: root + "/.kspaces.toml", Data: []byte("layout = \"x\"\n")}, nil
+	return spaces.SpaceFile{Path: root + "/.kspaces.toml", Exists: true, Data: []byte("layout = \"x\"\n")}, nil
 }
 
 func (h *fakeHost) Trust(root string, data []byte, revoke bool) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.asked = append(h.asked, fmt.Sprintf("trust %s %q %v", root, data, revoke))
+	return nil
+}
+
+func (h *fakeHost) SaveSpaceLayout(root string, l config.Layout, replace, exclude bool) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.asked = append(h.asked, fmt.Sprintf("save-layout %s %s %d %v %v", root, l.Name, len(l.Tabs), replace, exclude))
 	return nil
 }
 
@@ -710,7 +717,7 @@ func TestClientNewWorktreeForms(t *testing.T) {
 		}
 		file, err := c.SpaceFile("/src/gr")
 		must(err)
-		if want := (spaces.SpaceFile{Path: "/src/gr/.kspaces.toml", Data: []byte("layout = \"x\"\n")}); !reflect.DeepEqual(file, want) {
+		if want := (spaces.SpaceFile{Path: "/src/gr/.kspaces.toml", Exists: true, Data: []byte("layout = \"x\"\n")}); !reflect.DeepEqual(file, want) {
 			t.Errorf("SpaceFile = %+v, want %+v", file, want)
 		}
 		must(c.Trust("/src/gr", file.Data, false))
@@ -723,8 +730,9 @@ func TestClientNewWorktreeForms(t *testing.T) {
 			t.Errorf("Closing = %+v, want %+v", closing, wantClosing)
 		}
 		must(c.EndSessions("gr@dev", spaces.FateShelve))
+		must(c.SaveSpaceLayout("/src/gr", config.Layout{Name: "review", Tabs: []config.LayoutTab{{Panes: []config.Pane{{Command: "claude"}}}}}, true, false))
 		wantAsked := []string{"new-pr /src/gr {Number:8 Title:Feat HeadRef:feat Owner:fork Cross:true Remote:origin Branch:feat Exists:false}",
-			"new-issue /src/gr 3 me/3-crash dev", `trust /src/gr "layout = \"x\"\n" false`, `trust /src/gr "" true`, "end gr@dev shelve"}
+			"new-issue /src/gr 3 me/3-crash dev", `trust /src/gr "layout = \"x\"\n" false`, `trust /src/gr "" true`, "end gr@dev shelve", "save-layout /src/gr review 1 true false"}
 		if !reflect.DeepEqual(h.asked, wantAsked) {
 			t.Errorf("asked %q, want %q", h.asked, wantAsked)
 		}

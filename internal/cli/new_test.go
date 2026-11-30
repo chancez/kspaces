@@ -71,7 +71,7 @@ func (h recordingHost) NewIssueWorktree(root string, issue int, branch, base str
 }
 
 func (h recordingHost) SpaceFile(root string) (spaces.SpaceFile, error) {
-	return spaces.SpaceFile{Path: root + "/.kspaces.toml", Data: []byte("[worktrees]\nbranch_prefix = \"cz\"\n")}, nil
+	return spaces.SpaceFile{Path: root + "/.kspaces.toml", Exists: true, Data: []byte("[worktrees]\nbranch_prefix = \"cz\"\n")}, nil
 }
 
 func (h recordingHost) Trust(root string, data []byte, revoke bool) error {

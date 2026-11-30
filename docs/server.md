@@ -83,8 +83,9 @@ JSON, one message per line, over the socket, or over ssh to another host:
 | `list-prs`, `list-issues` | `{"root"}` | the space's open PRs or issues, as gh lists them there |
 | `look-up-pr` | `{"root", "ref", "view"}` | how the space checks out the PR `ref` names, looked up with gh there, or `view`, one `list-prs` listed |
 | `look-up-issue` | `{"root", "ref"}` | the issue `ref` names, looked up with gh there |
-| `space-file` | `{"root"}` | `{"path", "data"}`: the space's own file, for the trust form |
+| `space-file` | `{"root"}` | `{"path", "exists", "data"}`: the space's own file, for the trust and save layout forms |
 | `trust` | `{"root", "data", "revoke"}` | `{}`; trusts `data` as the space's file, or forgets it with `revoke` |
+| `save-space-layout` | `{"root", "layout", "replace", "exclude"}` | `{}`; adds the layout to the space's own file, or replaces one of its name, making the file, kept out of git with `exclude`, when it is missing |
 | `closing` | `{"session"}` | `{"Caps", "Fates", "Sessions"}`: the provider's sessions there of the host's kitty session given, shown by no window on the client, and what can become of them |
 | `end-sessions` | `{"session", "fate"}` | `{}`; ends or shelves them |
 | `cleanups` | `{"root", "sessions"}` | the space's linked worktrees that look done with, or the host's `sessions` given, each with why, its changes, its branch and why it cannot be removed, as the clean up form lists them |

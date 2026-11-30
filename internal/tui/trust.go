@@ -284,6 +284,9 @@ func copyTrustForm(cfg config.Config, h spaces.Host, host string, space spaces.S
 	if err != nil {
 		return nil, fmt.Errorf("asking %s: %w", host, err)
 	}
+	if !file.Exists {
+		return nil, fmt.Errorf("%s has no %s on %s", space.Name, config.SpaceFileName, host)
+	}
 	// An untrusted copy's config is the host's own, its file left out.
 	f := newTrustForm(space.ConfigOf(cfg), space, file.Data)
 	f.host, f.path = host, file.Path

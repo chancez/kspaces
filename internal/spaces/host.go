@@ -71,6 +71,8 @@ type Host interface {
 	// content, or with revoke forgets it, see TrustOnHost.
 	SpaceFile(root string) (SpaceFile, error)
 	Trust(root string, data []byte, revoke bool) error
+	// SaveSpaceLayout saves l to the own file of the space at root, see SaveSpaceLayoutOnHost.
+	SaveSpaceLayout(root string, l config.Layout, replace, exclude bool) error
 	// Closing is what closing session, the kitty session of one of the host's worktrees or spaces, with no
 	// window here, comes to there, see ClosingOnHost, and EndSessions does fate to them, see EndOnHost.
 	Closing(session string) (Closing, error)
@@ -321,6 +323,17 @@ func (h *LocalHost) Trust(root string, data []byte, revoke bool) error {
 		return err
 	}
 	err = TrustOnHost(cfg, root, data, revoke)
+	h.Load(true)
+	return err
+}
+
+// SaveSpaceLayout saves l to the file of the space at root here, and loads, so the space reads it at once.
+func (h *LocalHost) SaveSpaceLayout(root string, l config.Layout, replace, exclude bool) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	err = SaveSpaceLayoutOnHost(cfg, root, l, replace, exclude)
 	h.Load(true)
 	return err
 }

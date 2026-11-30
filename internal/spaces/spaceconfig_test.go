@@ -1,11 +1,13 @@
 package spaces
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/chancez/kspaces/internal/config"
@@ -203,15 +205,17 @@ func TestSaveSpaceLayout(t *testing.T) {
 }
 
 // A host's server gives its space's own file to another machine's trust form, and trusts the content that
-// form showed, or forgets the file; a space without one says so.
+// form showed, or forgets the file; a space without one says it has none.
 func TestTrustOnHost(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	r := gittest.New(t)
 	r.Commit("first")
 	cfg := config.Config{Spaces: []string{r.Dir}}
-	name := filepath.Base(r.Dir)
-	_, missing := ReadSpaceFileOnHost(cfg, r.Dir)
 	path := filepath.Join(r.Dir, config.SpaceFileName)
+	missing, err := ReadSpaceFileOnHost(cfg, r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	text := []byte("layout = \"tests\"\n")
 	if err := os.WriteFile(path, text, 0o644); err != nil {
 		t.Fatal(err)
@@ -228,13 +232,50 @@ func TestTrustOnHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	type result struct {
-		Missing string
+		Missing SpaceFile
 		File    SpaceFile
 		Trusted bool
 		Revoked bool
 	}
-	got := result{missing.Error(), file, trusted, !Trusted(path, text)}
-	want := result{name + " has no .kspaces.toml", SpaceFile{Path: path, Data: text}, true, true}
+	got := result{missing, file, trusted, !Trusted(path, text)}
+	want := result{SpaceFile{Path: path}, SpaceFile{Path: path, Exists: true, Data: text}, true, true}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+// A host's server saves a layout to its space's own file for another machine, by the space's root, with
+// its config: the file made, kept out of git, and trusted as written; a layout gone over the wire is the
+// one saved.
+func TestSaveSpaceLayoutOnHost(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	r := gittest.New(t)
+	r.Commit("first")
+	cfg, err := config.Parse(fmt.Sprintf("spaces = [%q]\n\n[[commands]]\nname = \"review\"\nrun = [\"gr\"]\n", r.Dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(config.Layout{Name: "review", Tabs: []config.LayoutTab{{Panes: []config.Pane{{Command: "review"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var review config.Layout
+	if err := json.Unmarshal(data, &review); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveSpaceLayoutOnHost(cfg, r.Dir, review, false, true); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(r.Dir, config.SpaceFileName)
+	written, _ := os.ReadFile(file)
+	exclude, _ := os.ReadFile(filepath.Join(r.Dir, ".git", "info", "exclude"))
+	type result struct {
+		File    string
+		Exclude bool
+		Trusted bool
+	}
+	got := result{string(written), strings.Contains(string(exclude), "/.kspaces.toml\n"), Trusted(file, written)}
+	want := result{"[[layouts]]\nname = \"review\"\n[[layouts.tabs]]\npanes = [\n  { command = \"review\" },\n]\n", true, true}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}

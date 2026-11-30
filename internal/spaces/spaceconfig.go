@@ -181,11 +181,12 @@ func editTrust(edit func(map[string]string)) error {
 	})
 }
 
-// SpaceFile is a space's own file as its host has it, for another machine's trust form: where it is and
-// what it has.
+// SpaceFile is a space's own file as its host has it, for another machine's trust and save layout forms:
+// where it is, whether it is there, and what it has.
 type SpaceFile struct {
-	Path string `json:"path"`
-	Data []byte `json:"data"`
+	Path   string `json:"path"`
+	Exists bool   `json:"exists,omitempty"`
+	Data   []byte `json:"data,omitempty"`
 }
 
 // ReadSpaceFileOnHost is the file of the space at root here.
@@ -197,12 +198,22 @@ func ReadSpaceFileOnHost(cfg config.Config, root string) (SpaceFile, error) {
 	path := space.ConfigPath()
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return SpaceFile{}, fmt.Errorf("%s has no %s", space.Name, config.SpaceFileName)
+		return SpaceFile{Path: path}, nil
 	}
 	if err != nil {
 		return SpaceFile{}, err
 	}
-	return SpaceFile{Path: path, Data: data}, nil
+	return SpaceFile{Path: path, Exists: true, Data: data}, nil
+}
+
+// SaveSpaceLayoutOnHost is SaveSpaceLayout to the file of the space at root here, for another machine's
+// save layout form, with this host's config.
+func SaveSpaceLayoutOnHost(cfg config.Config, root string, l config.Layout, replace, exclude bool) error {
+	space, err := Find(cfg, root)
+	if err != nil {
+		return err
+	}
+	return SaveSpaceLayout(cfg, space, l, replace, exclude)
 }
 
 // TrustOnHost trusts data as the content of the file of the space at root here, for another machine that
