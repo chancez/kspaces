@@ -111,6 +111,7 @@ func TestByHost(t *testing.T) {
 	}
 	want := []string{
 		nas,
+		"  " + termIcon + "default",
 		"",
 		"▼ white " + strings.Repeat("─", 22),
 		"  " + termIcon + "default",

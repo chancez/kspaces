@@ -43,10 +43,9 @@ func HostViews(others, spaces []Space, sessions []ProviderSession, detached map[
 				topics[s.SpaceName()] = true
 			}
 		}
-		// Its default first, its shell, as this machine's is: what the host's row opens.
-		if rv.Loaded {
-			v.Others = append(v.Others, Space{Name: defaultSpace, Worktrees: []Worktree{{Session: CopyName(host, defaultSpace), Host: host}}})
-		}
+		// Its default first, its shell, as this machine's is: what the host's row opens. Before its server has
+		// loaded too, or while it does not answer, as a shell there needs only ssh.
+		v.Others = append(v.Others, Space{Name: defaultSpace, Worktrees: []Worktree{{Session: CopyName(host, defaultSpace), Host: host}}})
 		for _, name := range slices.Sorted(maps.Keys(topics)) {
 			v.Others = append(v.Others, Space{Name: name, Worktrees: []Worktree{{Session: CopyName(host, name), Host: host}}})
 		}

@@ -34,7 +34,9 @@ func TestHostViews(t *testing.T) {
 	got := HostViews([]Space{def}, []Space{gr}, sessions, detached, remotes)
 	want := []HostView{
 		{Others: []Space{def}, Spaces: []Space{gr}, Detached: map[string]Detached{"gr": {Hosts: []HostSessions{{Sessions: []ProviderSession{sessions[0]}}}}}},
-		{Host: "nas", Detached: map[string]Detached{}, Err: "ssh: connect to host nas: Connection refused"},
+		// One whose server does not answer has its default, a shell there, which needs only ssh.
+		{Host: "nas", Others: []Space{{Name: "default", Worktrees: []Worktree{{Session: "nas:default", Host: "nas"}}}},
+			Detached: map[string]Detached{}, Err: "ssh: connect to host nas: Connection refused"},
 		{Host: "white", Spaces: []Space{homelab},
 			Others: []Space{{Name: "default", Worktrees: []Worktree{{Session: "white:default", Host: "white"}}},
 				{Name: "homelab-media", Worktrees: []Worktree{{Session: "white:homelab-media", Host: "white"}}}},
