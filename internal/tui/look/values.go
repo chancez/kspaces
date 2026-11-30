@@ -188,6 +188,31 @@ const (
 // space. A state replaces it with the state's icon, and a cross a space whose worktrees could not be
 // listed. Otherwise it is drawn as a session with windows open is when open; a closed one is dimmed
 // with the rest of the row. The current session needs no icon of its own, as its row is drawn as a bar.
+// TabIcon heads a session's tab's row: the status of its window when it reports one, else what runs in it,
+// a shell, an editor or another program, as marker draws it.
+func TabIcon(program, state string) []Span {
+	if state != "" {
+		return StateMarker(state)
+	}
+	g := GlyphTabProgram
+	switch program {
+	case "", "zsh", "bash", "fish", "sh", "dash", "nu", "ksh":
+		g = GlyphTabShell
+	case "nvim", "vim", "vi", "hx", "helix", "emacs", "nano", "kak", "micro":
+		g = GlyphTabEditor
+	}
+	return marker(elSession, g)
+}
+
+// TabTitle is a session's tab's title, its focused window's, bold for the sidebar's own tab.
+func TabTitle(title string, current bool) Span {
+	span := Default(title)
+	if current {
+		span = span.With(Strong)
+	}
+	return span
+}
+
 func RowIcon(kind RowKind, state string, open, broken bool) []Span {
 	switch {
 	case broken:

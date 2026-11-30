@@ -2,6 +2,7 @@ package spaces
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -475,5 +476,32 @@ func TestNewSpaceRoot(t *testing.T) {
 	got = check([]string{link}, filepath.Join(repo, "sub"), wt)
 	if want := []result{{Err: "~/repo is already a space"}, {Err: "~/repo is already a space"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// A worktree's session of two tabs or more lists them under its row, but folded; a folded space's row, a
+// session of one tab and a missing worktree list none.
+func TestWithTabs(t *testing.T) {
+	spaces := []Space{
+		{Name: "gr", Root: "/src/gr", Worktrees: []Worktree{{Session: "gr", Path: "/src/gr"}, {Session: "gr@dev", Path: "/w/dev"}}, Missing: []Worktree{{Session: "gr@gone"}}},
+		{Name: "docs", Root: "/src/docs", Worktrees: []Worktree{{Session: "docs", Path: "/src/docs"}, {Session: "docs@x", Path: "/w/x"}}},
+		{Name: "kitty", Root: "/src/kitty", Worktrees: []Worktree{{Session: "kitty", Path: "/src/kitty"}}},
+	}
+	two := func(id int) []kitty.SessionTab {
+		return []kitty.SessionTab{{ID: id, Title: "a"}, {ID: id + 1, Title: "b"}}
+	}
+	tabs := map[string][]kitty.SessionTab{"gr": two(1), "gr@dev": two(3), "gr@gone": two(5), "docs": two(7), "kitty": {{ID: 9}}}
+	rows := WithTabs(BuildRows(nil, spaces, map[string]bool{"/src/docs": true}, nil, Order{}), tabs, func(s string) bool { return s == "gr@dev" })
+	var got []string
+	for _, r := range rows {
+		if r.Tab != nil {
+			got = append(got, fmt.Sprintf("  tab %d %s", r.Tab.ID, r.Worktree.Session))
+			continue
+		}
+		got = append(got, rowNames([]Row{r})...)
+	}
+	want := []string{"gr", "  tab 1 gr", "  tab 2 gr", "gr@dev", "gr@gone", "", "docs (folded)", "", "kitty"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

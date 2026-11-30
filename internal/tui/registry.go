@@ -33,6 +33,14 @@ type groupSubject struct {
 // hiddenSubject is the header of host's hidden spaces, see spaces.BuildRows.
 type hiddenSubject struct{ host string }
 
+// tabSubject is a tab of a session, on its row under its worktree's: the session, the window that shows the
+// tab, and its host's for another host's copy.
+type tabSubject struct {
+	session string
+	window  int
+	host    string
+}
+
 // hiddenWorktreesSubject is a space's hidden worktrees' row, by the space's host and root.
 type hiddenWorktreesSubject struct{ host, root string }
 
@@ -263,6 +271,23 @@ var (
 		Run:     func(m *sidebar, s entrySubject) tea.Cmd { return m.hideSpace(s.row, false) },
 	}
 	// actSelectRow turns the select mode on with the row ticked.
+	// actFoldTabs leaves the tabs of a row's session out of the list, and actUnfoldTabs lists them again.
+	actFoldTabs = &interact.Action[*sidebar, entrySubject]{
+		Title:   "Fold tabs",
+		Section: sectionSession,
+		Applies: func(m *sidebar, s entrySubject) bool {
+			return m.hasTabs(s.row) && !m.folded[spaces.TabsKey(s.row.Worktree.Session)]
+		},
+		Run: func(m *sidebar, s entrySubject) tea.Cmd { m.toggleTabs(s.row.Worktree.Session); return nil },
+	}
+	actUnfoldTabs = &interact.Action[*sidebar, entrySubject]{
+		Title:   "Unfold tabs",
+		Section: sectionSession,
+		Applies: func(m *sidebar, s entrySubject) bool {
+			return m.hasTabs(s.row) && m.folded[spaces.TabsKey(s.row.Worktree.Session)]
+		},
+		Run: func(m *sidebar, s entrySubject) tea.Cmd { m.toggleTabs(s.row.Worktree.Session); return nil },
+	}
 	actSelectRow = &interact.Action[*sidebar, entrySubject]{
 		Title:   "Select",
 		Section: sectionSpace,
@@ -312,6 +337,28 @@ var (
 		Run: func(m *sidebar, s groupSubject) tea.Cmd {
 			return m.editCmd(s.host, spaces.SpaceEdit{Op: spaces.EditRemoveGroup, Group: s.name})
 		},
+	}
+)
+
+// A session's tab's row's: opening the tab, and folding its session's tabs away.
+var (
+	actOpenTab = &interact.Action[*sidebar, tabSubject]{
+		Title:   "Open",
+		Section: sectionSession,
+		Run: func(m *sidebar, s tabSubject) tea.Cmd {
+			cfg, st := m.cfg, m.kitty
+			return func() tea.Msg {
+				if err := spaces.OpenWindow(cfg, st, s.window, s.session); err != nil {
+					return failedMsg{err}
+				}
+				return nil
+			}
+		},
+	}
+	actFoldTabOf = &interact.Action[*sidebar, tabSubject]{
+		Title:   "Fold tabs",
+		Section: sectionSession,
+		Run:     func(m *sidebar, s tabSubject) tea.Cmd { m.toggleTabs(s.session); return nil },
 	}
 )
 
@@ -1342,6 +1389,7 @@ var (
 	groupHeaders       *interact.Place[*sidebar, groupSubject]
 	hiddenHeaders      *interact.Place[*sidebar, hiddenSubject]
 	hiddenWorktreeRows *interact.Place[*sidebar, hiddenWorktreesSubject]
+	tabRows            *interact.Place[*sidebar, tabSubject]
 	hostHeaders        *interact.Place[*sidebar, hostSubject]
 	theGroups          *interact.Place[*sidebar, groupFilterSubject]
 	theNewGroup        *interact.Place[*sidebar, newGroupSubject]
@@ -1392,7 +1440,7 @@ func init() {
 	spacesKind.Bind(actAddSpace, "A", "add a repository", "A")
 
 	entryKind = interact.NewKind(func(s entrySubject) string { return s.row.Space.Name },
-		actOpenWorktree, actOpenPlain, actRunCommand, actOpenLayout, actSaveAsLayout, actCloseSession, actSuspendSession, actOpenPR, actRemoveWorktree, actForgetSession, actNewWorktree, actNewWorktreeFromPR, actNewWorktreeFromIssue, actFold, actUnfold, actCleanup, actTrustConfig, actRenameSpaceRow, actHideWorktree, actShowWorktree, actHideSpace, actShowSpace, actRemoveSpaceRow, actSelectRow)
+		actOpenWorktree, actOpenPlain, actRunCommand, actOpenLayout, actSaveAsLayout, actCloseSession, actSuspendSession, actOpenPR, actRemoveWorktree, actForgetSession, actNewWorktree, actNewWorktreeFromPR, actNewWorktreeFromIssue, actFold, actUnfold, actCleanup, actTrustConfig, actRenameSpaceRow, actHideWorktree, actShowWorktree, actHideSpace, actShowSpace, actRemoveSpaceRow, actFoldTabs, actUnfoldTabs, actSelectRow)
 	entryKind.Bind(actFold, "space", "fold or unfold the space's worktrees", "space")
 	entryKind.Bind(actUnfold, "", "", "space")
 	bindRow(entryKind, actNewWorktree, rowNewWorktree)
@@ -1414,6 +1462,8 @@ func init() {
 	entryKind.Bind(actShowSpace, "", "", "H")
 	entryKind.Bind(actHideWorktree, "", "", "H")
 	entryKind.Bind(actShowWorktree, "", "", "H")
+	entryKind.Bind(actFoldTabs, "T", "fold or unfold the session's tabs", "T")
+	entryKind.Bind(actUnfoldTabs, "", "", "T")
 	interact.Via(entryKind, func(s entrySubject) (spacesSubject, bool) {
 		// A session in no space is in no group; an ad hoc space's row is in its own.
 		if s.row.Space == nil || s.row.Other && !s.row.AdHoc {
@@ -1442,6 +1492,12 @@ func init() {
 	hiddenWtKind.Bind(actFoldHiddenWorktrees, "", "", "space")
 	interact.Via(hiddenWtKind, func(s hiddenWorktreesSubject) (spacesSubject, bool) { return spacesSubject{host: s.host}, true }, spacesKind)
 	hiddenWorktreeRows = interact.List(hiddenWtKind)
+
+	tabKind := interact.NewKind(func(s tabSubject) string { return s.session }, actOpenTab, actFoldTabOf)
+	tabKind.Bind(actFoldTabOf, "T", "fold the session's tabs", "T")
+	interact.Via(tabKind, func(s tabSubject) (spacesSubject, bool) { return spacesSubject{host: s.host}, true }, spacesKind)
+	tabRows = interact.List(tabKind)
+	tabRows.Bind(actOpenTab, "enter/l", "open", "enter", "l")
 
 	hostKind := interact.NewKind(func(s hostSubject) string { return hostName(s.host) }, actOpenHostShell, actFoldHost, actUnfoldHost)
 	hostKind.Bind(actFoldHost, "space", "fold or unfold the host", "space")
@@ -1774,6 +1830,8 @@ func (m *sidebar) entryTarget(i int) (interact.Target[*sidebar], bool) {
 	switch {
 	case i >= 0 && i < len(m.rows) && m.rows[i].HostHeader:
 		return hostHeaders.Target(hostSubject{host: m.rows[i].Host}), true
+	case i >= 0 && i < len(m.rows) && m.rows[i].Tab != nil:
+		return tabRows.Target(tabSubject{session: m.rows[i].Worktree.Session, window: m.rows[i].Tab.Window, host: m.rows[i].Host}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].HiddenWorktrees:
 		return hiddenWorktreeRows.Target(hiddenWorktreesSubject{host: m.rows[i].Host, root: m.rows[i].Space.Root}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].Group != nil && m.rows[i].Group.Hidden:

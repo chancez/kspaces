@@ -396,6 +396,31 @@ func (m *sidebar) keepHiding() {
 	}
 }
 
+// hasTabs reports whether r is a worktree's row whose session has tabs to list, see spaces.WithTabs.
+func (m *sidebar) hasTabs(r spaces.Row) bool {
+	return r.Worktree != nil && r.Tab == nil && !r.Folded && !r.Missing && !m.filtering && len(m.kitty.Tabs[r.Worktree.Session]) > 1
+}
+
+// toggleTabs folds the tabs of session away, or lists them again, in every sidebar, the cursor going to the
+// session's row.
+func (m *sidebar) toggleTabs(session string) {
+	key := spaces.TabsKey(session)
+	m.folded[key] = !m.folded[key]
+	if !m.folded[key] {
+		delete(m.folded, key)
+	}
+	if err := spaces.SaveFolded(m.folded); err != nil {
+		m.failed = err
+	}
+	m.setRows()
+	for i, r := range m.rows {
+		if r.Worktree != nil && r.Tab == nil && r.Worktree.Session == session {
+			m.cursor = i
+		}
+	}
+	m.scrollToCursor()
+}
+
 // toggleHiddenWorktrees shows or folds the hidden worktrees of host's space at root, in every sidebar,
 // the cursor staying on their row.
 func (m *sidebar) toggleHiddenWorktrees(host, root string) {

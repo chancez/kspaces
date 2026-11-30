@@ -1,0 +1,123 @@
+package tui
+
+import (
+	"fmt"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/spaces"
+)
+
+// tabsFixture is fixture with gr@dev, the sidebar's own session, in two tabs, its own the first, and
+// docs@notes in one.
+func tabsFixture() spaces.Snapshot {
+	snap := fixture(time.Now())
+	snap.Kitty.Tabs = map[string][]kitty.SessionTab{
+		"gr@dev":     {{ID: 1, Window: 11, Title: "nvim main.go", Program: "nvim"}, {ID: 2, Window: 25, Title: "~/src/gr", Program: "zsh"}},
+		"docs@notes": {{ID: 3, Window: 13, Title: "make", Program: "make"}},
+	}
+	return snap
+}
+
+// A session of two tabs or more lists them under its worktree's row, each by its icon, for what runs in it,
+// and its title, the sidebar's own marked; one of one tab lists none. T folds them away, for good, and
+// lists them again; a tab's row has no box to tick and no popup, and offers opening it and folding them.
+// A click on one focuses its window.
+func TestSessionTabs(t *testing.T) {
+	e := newSidebarEnv(t)
+	calls := fakeKittenCalls(t)
+	e.m.Update(tabsFixture())
+	e.m.render()
+	dev := e.row("gr@dev")
+	listed := []string{here + blocked + "dev pr/me/dev", here + "  \ue62b  nvim main.go", "    \uf120  ~/src/gr"}
+	lines := func() []string { return e.spacesScreen()[headerRows+dev : headerRows+dev+3] }
+	if got := lines(); !reflect.DeepEqual(got, listed) {
+		t.Errorf("tabs:\n%q\nwant\n%q", got, listed)
+	}
+
+	// Focus puts the cursor on the session's row, not on one of its tabs'.
+	e.m.Update(tea.FocusMsg{})
+	if got := e.highlighted(); !reflect.DeepEqual(got, listed[:1]) {
+		t.Errorf("focused, the cursor is on %q", got)
+	}
+	e.press("T")
+	folded := []string{here + blocked + "dev pr/me/dev", "  " + branchIcon + "fix fix"}
+	if got := []any{lines()[:2], e.folded()}; !reflect.DeepEqual(got, []any{folded, []string{"/src/docs", spaces.TabsKey("gr@dev")}}) {
+		t.Errorf("T on gr@dev: %q", got)
+	}
+	e.press("T")
+	if got := []any{lines(), e.folded()}; !reflect.DeepEqual(got, []any{listed, []string{"/src/docs"}}) {
+		t.Errorf("T again: %q", got)
+	}
+
+	tab := slices.IndexFunc(e.m.rows, func(r spaces.Row) bool { return r.Tab != nil && r.Tab.ID == 2 })
+	e.click(fmt.Sprintf(entryZone, tab), tea.MouseRight)
+	var titles []string
+	for _, it := range e.m.menu.items {
+		titles = append(titles, it.Title)
+	}
+	e.press("esc")
+	e.hover(fmt.Sprintf(entryZone, tab))
+	e.tick()
+	popup, _ := e.m.rowPopup()
+	e.press("v")
+	_, ticks := e.m.tick(tab)
+	e.press("esc")
+	if got := []any{titles, popup == nil, ticks}; !reflect.DeepEqual(got, []any{[]string{"Open", "Fold tabs", "New space", "Add repository"}, true, false}) {
+		t.Errorf("a tab's row: menu, no popup, no box: %q", got)
+	}
+
+	if cmd := e.clickRow(tab); cmd != nil {
+		cmd()
+	}
+	if got := calls(); !slices.ContainsFunc(got, func(c []string) bool { return slices.Contains(c, "focus-window") && slices.Contains(c, "id:25") }) {
+		t.Errorf("a click on the zsh tab ran %q", got)
+	}
+}
+
+// Every way of going over the list goes over a tab's row, as it is a row of its worktree's session that is
+// no worktree of its own: the cursor, menus, the keys' help, hovering, the select mode, the filters, moves
+// and a drag, which moves nothing onto it.
+func TestSessionTabsEverywhere(t *testing.T) {
+	e := newSidebarEnv(t)
+	fakeKittenCalls(t)
+	snap := tabsFixture()
+	snap.Kitty.Tabs["gr"] = []kitty.SessionTab{{ID: 4, Window: 10, Program: "claude"}, {ID: 5, Window: 26}}
+	e.m.Update(snap)
+	e.m.render()
+	e.m.Update(tea.FocusMsg{})
+	before := e.spacesScreen()
+	for i := range e.m.rows {
+		if e.m.rows[i].Blank() {
+			continue
+		}
+		e.m.cursor = i
+		e.press("?")
+		e.press("esc")
+		e.click(fmt.Sprintf(entryZone, i), tea.MouseRight)
+		e.press("esc")
+		e.hover(fmt.Sprintf(entryZone, i))
+		e.tick()
+		e.press("v", "space")
+		e.bar()
+		e.press("esc")
+		if e.m.rows[i].Tab != nil {
+			e.press("K", "J")
+		}
+	}
+	e.press("/", "d", "e", "v")
+	e.press("esc")
+	e.press("f")
+	e.press("f")
+	tab := slices.IndexFunc(e.m.rows, func(r spaces.Row) bool { return r.Tab != nil && r.Tab.ID == 5 })
+	e.pressOn("kitty", headerRows+tab)
+	e.letGo(headerRows + tab)
+	if got := e.spacesScreen(); !reflect.DeepEqual(got, before) {
+		t.Errorf("after going over every row:\n%q\nwant\n%q", got, before)
+	}
+}

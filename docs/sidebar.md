@@ -109,6 +109,16 @@ the sort modes, see [Order](#order), in a Filter section `Only what is not idle`
 sessions` and `Hide suspended sessions`, each ticked while its filter is on, which turn them on and off, in a Rows section **Select**, see
 [Selecting](#selecting), and with [groups](#groups) configured a Groups section.
 
+### Tabs
+
+A worktree's session with two tabs or more lists them under its row, one row each, set in, in kitty's
+order: an icon for what runs in the tab's focused window, a shell, an editor or another program, or its
+status when it reports one, then that window's title. The sidebar's own tab is marked at the edge and
+bold. A click or `enter` on one switches to it. **Fold tabs**, or `T`, on the session's row or a tab's,
+leaves them out, and **Unfold tabs** lists them again; a fold is kept with the folded spaces as
+`tabs:SESSION`. A session of one tab, one without windows, a folded space's row and the filter list none.
+Another host's copy lists its tabs too, as they are kitty's here.
+
 ## Groups
 
 A host keeps its groups, as it keeps its spaces' order, see [Order](#order); a configured space's group in
@@ -391,6 +401,7 @@ group, New space, and Add repository.
 | Session | Run | `R` | run a configured command in the worktree's session, in a form; with `[[commands]]` configured |
 | Session | Open layout | `L` | add a configured layout's tabs, or one shell tab, to the worktree's session, in a form; with `[[layouts]]` configured |
 | Session | Save as layout | | save the session's tabs as a layout in kspaces.toml, in a form; on a worktree's session with windows open |
+| Session | Fold / Unfold tabs | `T` | leave a session's [tabs](#tabs) out of the list, or list them again; on a session with two tabs or more |
 | Session | Close session | `c` | close every window of the session, on a session with windows open, or end or suspend a running worktree's sessions; with the session saver, keeping it to open again |
 | Session | Suspend session | `z` | stop what runs in the session's windows and close them, keeping them to resume, on a session with windows open; with the session saver |
 | Session | Reply | `t` | write to the window of a status entry without switching to it, in a form; on a status entry |
@@ -750,6 +761,7 @@ sidebar's own session and goes after `enter`, `esc` or ten seconds without a key
 | `F` | forget a session's saved file, on a session with no windows open |
 | `p` | clean up the space's worktrees, on a space's row |
 | `H` | hide or unhide the space, on a space's row, or the worktree, on a linked worktree's |
+| `T` | fold or unfold the session's tabs |
 | `D` | remove the space, on a space's row or a topic space's |
 | `R` | run a command in the worktree, with commands configured |
 | `L` | open a layout in the worktree's session, with layouts configured |

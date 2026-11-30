@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
 	"charm.land/bubbles/v2/textinput"
@@ -264,7 +265,12 @@ func (m *sidebar) listRows(host string, others, list []spaces.Space, detached ma
 	if m.awakeOnly {
 		rows = spaces.AwakeRows(rows, m.suspended)
 	}
-	return spaces.WithSessions(rows, detached)
+	rows = spaces.WithSessions(rows, detached)
+	// Each open session's tabs, but while filtering, where they would only crowd the matches.
+	if m.filtering {
+		return rows
+	}
+	return spaces.WithTabs(rows, m.kitty.Tabs, func(session string) bool { return m.folded[spaces.TabsKey(session)] })
 }
 
 // hiddenOn are host's groups the list's menu leaves out, by name.
@@ -309,6 +315,8 @@ func rowKey(r spaces.Row) string {
 		return "host:" + r.Host + ":" + rowKey(r)
 	}
 	switch {
+	case r.Tab != nil:
+		return fmt.Sprintf("tab:%d", r.Tab.ID)
 	case r.HiddenWorktrees:
 		return spaces.HiddenWorktreesKey(r.Space.Root)
 	case r.Worktree != nil:

@@ -39,6 +39,11 @@ const (
 	GlyphSpace
 	GlyphWorktree
 	GlyphOther
+	// GlyphTabShell, GlyphTabEditor and GlyphTabProgram head a session's tab, by what runs in it: a shell
+	// at its prompt, an editor, or anything else.
+	GlyphTabShell
+	GlyphTabEditor
+	GlyphTabProgram
 	// GlyphSearch prompts for the picker's query, and is the sidebar's button that opens the picker.
 	GlyphSearch
 	// GlyphMoreAbove and GlyphMoreBelow mark entries of a list scrolled out of view.
@@ -116,6 +121,9 @@ var glyphSets = map[Glyphs][numGlyphs]string{
 		GlyphSpace:            "#",
 		GlyphWorktree:         "-",
 		GlyphOther:            "$",
+		GlyphTabShell:         "$",
+		GlyphTabEditor:        "e",
+		GlyphTabProgram:       ">",
 		GlyphSearch:           "/",
 		GlyphMoreAbove:        "^",
 		GlyphMoreBelow:        "v",
@@ -169,6 +177,9 @@ var glyphSets = map[Glyphs][numGlyphs]string{
 		GlyphSpace:            "\u25a0", // black square
 		GlyphWorktree:         "\u2514", // box drawings up and right
 		GlyphOther:            "\u25aa", // black small square
+		GlyphTabShell:         "\u203a", // single right-pointing angle quotation mark
+		GlyphTabEditor:        "\u270e", // lower right pencil
+		GlyphTabProgram:       "\u25b8", // black right-pointing small triangle
 		GlyphSearch:           "/",
 		GlyphMoreAbove:        "\u25b4", // small up triangle
 		GlyphMoreBelow:        "\u25be", // small down triangle
@@ -225,6 +236,9 @@ var glyphSets = map[Glyphs][numGlyphs]string{
 		GlyphSpace:       "\uf401", // repo
 		GlyphWorktree:    "\ue725", // git-branch
 		GlyphOther:       "\uf120", // terminal
+		GlyphTabShell:    "\uf120", // terminal
+		GlyphTabEditor:   "\ue62b", // vim
+		GlyphTabProgram:  "\uf489", // octicons terminal
 		GlyphSearch:      "\uf002", // search
 		// The small triangles, for the same reason as the fold triangles.
 		GlyphMoreAbove:    "\u25b4",

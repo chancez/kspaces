@@ -31,6 +31,9 @@ type Row struct {
 	// others, which has no Worktree; Hidden is the row of one of them.
 	HiddenWorktrees bool
 	Hidden          bool
+	// Tab is one of the kitty tabs of the row's worktree's session, see WithTabs, on a row of its own
+	// under the worktree's.
+	Tab *kitty.SessionTab
 	// A group's header, which has no Space, heading its spaces' rows.
 	Group *Group
 	// Sessions are the provider's sessions no window shows that belong in the row's worktree, see homeOf,
@@ -168,6 +171,35 @@ func (s *Space) HiddenRows() []Row {
 	for k := 1; k < len(s.Worktrees); k++ {
 		if s.HidesWorktree(s.Worktrees[k]) {
 			out = append(out, Row{Space: s, Worktree: &s.Worktrees[k], Hidden: true})
+		}
+	}
+	return out
+}
+
+// TabsKey is how the folded spaces name the tabs of session, see WithTabs, listed unless it is set.
+func TabsKey(session string) string {
+	return "tabs:" + session
+}
+
+// WithTabs is rows with, under each worktree's row whose session has two tabs or more, a row for each of
+// them, from tabs, kitty's, but for a session folded says is: a folded space's row, which stands for its
+// worktrees, has none, nor a missing worktree's.
+func WithTabs(rows []Row, tabs map[string][]kitty.SessionTab, folded func(session string) bool) []Row {
+	if len(tabs) == 0 {
+		return rows
+	}
+	var out []Row
+	for _, r := range rows {
+		out = append(out, r)
+		if r.Worktree == nil || r.Folded || r.Missing || r.HiddenWorktrees || r.Tab != nil {
+			continue
+		}
+		ts := tabs[r.Worktree.Session]
+		if len(ts) < 2 || folded(r.Worktree.Session) {
+			continue
+		}
+		for i := range ts {
+			out = append(out, Row{Space: r.Space, Worktree: r.Worktree, Tab: &ts[i], ByHost: r.ByHost, Host: r.Host})
 		}
 	}
 	return out

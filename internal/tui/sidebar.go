@@ -207,7 +207,7 @@ func (m *sidebar) navigating() bool {
 // its space when the space is folded.
 func (m *sidebar) cursorToCurrent() {
 	for i, r := range m.rows {
-		if r.Worktree != nil && r.Worktree.Session == m.kitty.Current || r.Folded && rowHolds(r, m.kitty.Current) {
+		if r.Worktree != nil && r.Tab == nil && r.Worktree.Session == m.kitty.Current || r.Folded && rowHolds(r, m.kitty.Current) {
 			m.cursor = i
 		}
 	}

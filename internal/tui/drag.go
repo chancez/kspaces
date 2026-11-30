@@ -239,7 +239,7 @@ func (m *sidebar) dropAt(i int) (group string, to int, on string, ok bool) {
 // dragItem is what r is among what dragged moves among: a space's key, or a worktree's session.
 func dragItem(r, dragged spaces.Row) string {
 	switch {
-	case r.Space == nil || r.Other && !r.AdHoc:
+	case r.Space == nil || r.Other && !r.AdHoc || r.Tab != nil:
 		return ""
 	case dragged.Main:
 		return r.Space.Key()
@@ -270,7 +270,7 @@ func (m *sidebar) release(x, y int) tea.Cmd {
 	}
 	m.cursor = i
 	t, _ := m.entryTarget(i)
-	return runFirst(m, t, actOpenWorktree, actFoldGroup, actUnfoldGroup, actFoldHidden, actUnfoldHidden, actFoldHiddenWorktrees, actUnfoldHiddenWorktrees, actFoldHost, actUnfoldHost)
+	return runFirst(m, t, actOpenWorktree, actOpenTab, actFoldGroup, actUnfoldGroup, actFoldHidden, actUnfoldHidden, actFoldHiddenWorktrees, actUnfoldHiddenWorktrees, actFoldHost, actUnfoldHost)
 }
 
 // cancelPress lets go of the press, and puts the rows back where a drag found them.

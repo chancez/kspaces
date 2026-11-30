@@ -173,7 +173,7 @@ func (a arrangement) held() map[string]int {
 // hidden one, or a linked worktree within its space, but a hidden one. Sessions in no space keep their
 // names' order, and a missing worktree stays last.
 func movable(r spaces.Row) bool {
-	return r.Space != nil && (!r.Other || r.AdHoc) && !r.Missing && (r.Main && !r.Space.Hidden || !r.Main && !r.Hidden && r.Worktree != nil)
+	return r.Space != nil && r.Tab == nil && (!r.Other || r.AdHoc) && !r.Missing && (r.Main && !r.Space.Hidden || !r.Main && !r.Hidden && r.Worktree != nil)
 }
 
 // place is where r is in a, and how many it is among: a space among the spaces of its group, a linked

@@ -35,8 +35,8 @@ const (
 // ones too, for a folded group's header all of its spaces', and none for a host's row.
 func rowSessions(r spaces.Row) []spaces.Worktree {
 	switch {
-	case r.HostHeader:
-		// A host's row, folded or not, is no space's.
+	case r.HostHeader, r.Tab != nil:
+		// A host's row, folded or not, is no space's, and a tab's is of its worktree's row.
 		return nil
 	case r.HiddenWorktrees && r.Folded:
 		var ans []spaces.Worktree
@@ -89,6 +89,8 @@ func (m *sidebar) renderRow(i int) string {
 		return th.Draw(look.Plain, width)
 	case r.HiddenWorktrees:
 		return m.renderHiddenWorktrees(i)
+	case r.Tab != nil:
+		return m.renderTab(i)
 	}
 	kind, label := look.RowSpace, look.Space(*r.Space)
 	switch {
@@ -203,6 +205,35 @@ func hiddenIndent(r spaces.Row) []look.Span {
 	return []look.Span{look.Default("  ")}
 }
 
+// renderTab draws row i, a tab of its worktree's session, marked as its entry: set in under the worktree's
+// row, its icon, by what runs in it or its window's status, and its title, bold and marked at the edge for
+// the sidebar's own tab.
+func (m *sidebar) renderTab(i int) string {
+	r, width, th := m.rows[i], m.contentWidth(), m.th
+	current := r.Worktree.Session == m.kitty.Current && r.Tab.Window == m.kitty.Home
+	edge := []look.Span{look.NoCaret()}
+	if current {
+		edge = look.CurrentEdge()
+	}
+	head := slices.Concat(hiddenIndent(r), edge, []look.Span{look.Default("  ")}, look.TabIcon(r.Tab.Program, windowState(m.kitty.Statuses, r.Tab.Window)))
+	spans := append(head, th.Cut(max(width-th.Width(head...), 0), look.TabTitle(r.Tab.Title, current))...)
+	surface := look.Plain
+	if i == m.cursor && m.navigating() && !m.selecting {
+		surface = look.Cursor
+	}
+	return th.DrawZone(fmt.Sprintf(entryZone, i), surface, width, spans...)
+}
+
+// windowState is the state of the status entry of the window id, empty for none.
+func windowState(statuses []status.Status, id int) string {
+	for _, s := range statuses {
+		if s.Window == id {
+			return s.State
+		}
+	}
+	return ""
+}
+
 // renderHiddenWorktrees draws row i, a space's hidden worktrees' row, marked as its entry, under the
 // space's others: its box in the select mode, its fold caret, set in with the worktrees, but while
 // filtering, and how many there are, muted. Folded, it is marked as the sidebar's own session's row while that session is one of them.
@@ -278,7 +309,7 @@ func (m *sidebar) rowPopup() ([]string, int) {
 	y := i - m.offset
 	h := m.layout().spaces
 	above, below := m.spacesMore(m.offset)
-	if i < 0 || y < 0 || y >= h || above && y == 0 || below && y == h-1 {
+	if i < 0 || y < 0 || y >= h || above && y == 0 || below && y == h-1 || m.rows[i].Tab != nil {
 		return nil, 0
 	}
 	th, width := m.th, m.contentWidth()
