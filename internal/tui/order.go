@@ -301,24 +301,18 @@ func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 		}
 		m.setSpacesOn(a.host, moved)
 	}
+	// Moving another host's space in an automatic mode switches this machine's rows to manual too, so its
+	// worktrees are saved as shown.
+	local := a
 	if a.host != "" {
-		m.held = nil
-		if automatic {
-			m.order.Mode = spaces.SortManual
-			if err := spaces.SaveSort(spaces.SortManual); err != nil {
-				m.failed = err
-			}
-		}
-		m.setRows()
-		m.scrollToCursor()
-		return remote
+		local = m.shownOn("")
 	}
 	saved := maps.Clone(m.order.Worktrees)
 	if saved == nil {
 		saved = map[string][]string{}
 	}
-	for root, wts := range a.linked {
-		if automatic || !r.Main && root == r.Space.Root {
+	for root, wts := range local.linked {
+		if automatic || a.host == "" && !r.Main && root == r.Space.Root {
 			saved[root] = dirs(wts)
 		}
 	}
@@ -337,6 +331,9 @@ func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 	}
 	m.setRows()
 	m.scrollToCursor()
+	if a.host != "" {
+		return remote
+	}
 	p, self := m.poller, m.self
 	return func() tea.Msg { return p.Poll().View(self) }
 }

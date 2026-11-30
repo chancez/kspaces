@@ -547,3 +547,39 @@ func TestByHostOrderIsPerHost(t *testing.T) {
 		t.Errorf("held, white's rows %q, want %q", got, want)
 	}
 }
+
+// Moving another host's space in an automatic mode switches to manual, this machine's worktrees saved in
+// the order shown, so they do not move.
+func TestByHostMoveKeepsLocalOrder(t *testing.T) {
+	e := newSidebarEnv(t)
+	was := queueEdit
+	queueEdit = func(*spaces.Poller, string, spaces.SpaceEdit) <-chan error {
+		done := make(chan error, 1)
+		done <- nil
+		return done
+	}
+	t.Cleanup(func() { queueEdit = was })
+	snap := whiteSpacesFixture()
+	snap.Order = spaces.Order{Mode: spaces.SortActivity, Focused: map[string]float64{"gr@fix": 50, "gr@dev": 10}}
+	e.m.Update(snap)
+	e.m.Update(tea.FocusMsg{})
+	e.m.cursor = e.hostRow("white", "white:homelab")
+	if cmd := e.press("J"); cmd == nil {
+		t.Fatal("J on white's homelab ran nothing")
+	}
+	var gr []string
+	for _, r := range e.m.rows {
+		if r.Host == "" && r.Space != nil && r.Space.Name == "gr" && r.Worktree != nil {
+			gr = append(gr, r.Worktree.Session)
+		}
+	}
+	type state struct {
+		Sort  string
+		Order map[string][]string
+		Rows  []string
+	}
+	want := state{Sort: "manual", Order: map[string][]string{"/src/docs": {"notes"}, "/src/gr": {"fix", "dev"}}, Rows: []string{"gr", "gr@fix", "gr@dev"}}
+	if got := (state{savedSort(), savedOrder(), gr}); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
