@@ -115,6 +115,8 @@ func (m *sidebar) renderRow(i int) string {
 	background := !open && running > 0
 	icon := look.RowIcon(kind, state, open, r.Worktree == nil)
 	switch {
+	case !open && r.Worktree != nil && m.isOpening(r.Worktree.Session):
+		icon = look.OpeningMarker()
 	case m.isBusy(r):
 		icon = look.PendingMarker(m.busy[spaces.GitKey(*r.Worktree)] == spaces.PendingRemove)
 	case r.Missing && state == "":

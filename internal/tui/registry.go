@@ -351,15 +351,24 @@ var (
 		Section: sectionSession,
 		Run: func(m *sidebar, s tabSubject) tea.Cmd {
 			cfg, st := m.cfg, m.kitty
-			return func() tea.Msg {
-				open := func() error { return spaces.OpenWindow(cfg, st, s.window, s.session) }
-				if s.kept {
-					open = func() error { return spaces.OpenKeptTab(cfg, st, s.wt, s.index) }
+			if !s.kept {
+				return func() tea.Msg {
+					if err := spaces.OpenWindow(cfg, st, s.window, s.session); err != nil {
+						return failedMsg{err}
+					}
+					return nil
 				}
-				if err := open(); err != nil {
-					return failedMsg{err}
-				}
+			}
+			// A kept tab opens its copy, once however often it is clicked while that is under way.
+			if !m.startOpening(s.wt.Session) {
 				return nil
+			}
+			p, self := m.poller, m.self
+			return func() tea.Msg {
+				if err := spaces.OpenKeptTab(cfg, st, s.wt, s.index); err != nil {
+					return openedMsg{s.wt.Session, failedMsg{err}}
+				}
+				return openedMsg{s.wt.Session, p.Windows().View(self)}
 			}
 		},
 	}

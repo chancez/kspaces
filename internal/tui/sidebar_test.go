@@ -238,6 +238,8 @@ const (
 	termIcon   = "\uf120  "
 	// runningIcon heads a row with no windows whose provider sessions still run.
 	runningIcon = "\uf192  "
+	// workingIcon heads a row of a session being opened.
+	workingIcon = "\uf110  "
 )
 
 // here is the edge of the sidebar's own session's row, in its caret's place, as wide.

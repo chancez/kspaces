@@ -17,6 +17,8 @@ row shows from when the form or `kspaces new` starts making it. Until it is done
 opening it, from the sidebar, the picker or `kspaces open`, says it is being created or removed. Whatever
 creates or removes a worktree marks it so in `pending/` in the state directory, a file naming the process,
 which is ignored once that process is gone.
+A session the sidebar is opening has the working marker in the accent until kitty has made its windows,
+and opening it again meanwhile, by a second click, does nothing, so its tabs are not made twice.
 The sidebar's own session's
 row is marked at its left edge, where a caret goes, by a thin bar in the accent (`|` in ASCII), or by its
 caret in the accent on a space's row, and its name is bold: a bar across the row would read as the

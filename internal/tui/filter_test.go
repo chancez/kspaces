@@ -2,6 +2,7 @@ package tui
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -144,8 +145,11 @@ func TestFilterClear(t *testing.T) {
 	if cmd := e.press("enter"); cmd == nil {
 		t.Error("enter opened nothing")
 	}
-	if got := e.spacesScreen(); !reflect.DeepEqual(got, unfiltered) || e.m.cursor != e.row("gr@fix") {
-		t.Errorf("after enter, cursor %d:\n%q\nwant\n%q", e.m.cursor, got, unfiltered)
+	// The list as it was, fix opening.
+	opened := slices.Clone(unfiltered)
+	opened[slices.Index(opened, "  "+branchIcon+"fix fix")] = "  " + workingIcon + "fix fix"
+	if got := e.spacesScreen(); !reflect.DeepEqual(got, opened) || e.m.cursor != e.row("gr@fix") {
+		t.Errorf("after enter, cursor %d:\n%q\nwant\n%q", e.m.cursor, got, opened)
 	}
 }
 

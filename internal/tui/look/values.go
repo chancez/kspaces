@@ -79,6 +79,9 @@ func KeepingMarker(suspending bool) []Span {
 	return DimIf(true, marker(elMuted, GlyphWorking)...)
 }
 
+// OpeningMarker marks a session the sidebar is opening, in the busy color, until its windows are listed.
+func OpeningMarker() []Span { return marker(elBusy, GlyphWorking) }
+
 // PendingMarker marks a worktree being created, or with removing, removed, in the busy color: it cannot be
 // opened until it is done.
 func PendingMarker(removing bool) []Span {

@@ -115,6 +115,9 @@ type sidebar struct {
 	failed error
 	// notice is what the last line says when there is no error: that the kitty files are out of date.
 	notice *look.Span
+	// opening are the sessions the sidebar started opening, by when, until their windows are listed, so a
+	// click again does not open another of their tabs, see startOpening.
+	opening map[string]time.Time
 	// exeChanged says kspaces' binary was replaced since the sidebar started, nil for no check; updated is
 	// that it was, which the last line offers to reload for, and reloading that the sidebar quit to.
 	exeChanged func() bool
@@ -333,12 +336,43 @@ func (m *sidebar) openWindowCmd(s status.Status) tea.Cmd {
 
 func (m *sidebar) openWorktreeCmd(wt spaces.Worktree, opts spaces.OpenOptions) tea.Cmd {
 	cfg, st, self, p := m.cfg, m.kitty, m.self, m.poller
+	if !m.isOpen(&wt) && !m.startOpening(wt.Session) {
+		return nil
+	}
 	return func() tea.Msg {
 		if err := spaces.OpenWorktree(cfg, st, wt, opts); err != nil {
-			return failedMsg{err}
+			return openedMsg{wt.Session, failedMsg{err}}
 		}
-		return p.Poll().View(self)
+		return openedMsg{wt.Session, p.Poll().View(self)}
 	}
+}
+
+// openingFor is how long a session the sidebar started opening is taken to be opening, see startOpening.
+const openingFor = 15 * time.Second
+
+// startOpening marks session as opening, its row saying so at once, and says whether it was not already:
+// a click on it again while kitty makes its windows would make them again.
+func (m *sidebar) startOpening(session string) bool {
+	if at, ok := m.opening[session]; ok && time.Since(at) < openingFor {
+		return false
+	}
+	if m.opening == nil {
+		m.opening = map[string]time.Time{}
+	}
+	m.opening[session] = time.Now()
+	return true
+}
+
+// isOpening is whether session is opening, see startOpening.
+func (m *sidebar) isOpening(session string) bool {
+	at, ok := m.opening[session]
+	return ok && time.Since(at) < openingFor
+}
+
+// openedMsg is opening session done, with what then follows: the poll after, or why it failed.
+type openedMsg struct {
+	session string
+	then    tea.Msg
 }
 
 // openOrResumeCmd opens wt's session as openWorktreeCmd does, unless it is suspended with no windows:
@@ -457,6 +491,11 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case rowHoverMsg:
 		if msg.gen == m.hoverGen && m.hoverRow != "" {
 			m.hoverShown = true
+		}
+	case openedMsg:
+		delete(m.opening, msg.session)
+		if msg.then != nil {
+			return m.update(msg.then)
 		}
 	case glueMsg:
 		m.notice = &msg.notice

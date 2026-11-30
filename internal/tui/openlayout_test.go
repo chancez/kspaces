@@ -791,8 +791,9 @@ func TestOpenWithoutLayoutMenu(t *testing.T) {
 	if !ok || cmd == nil {
 		t.Fatal("o ran nothing on gr@fix")
 	}
-	if msg, ok := cmd().(spaces.Snapshot); !ok || msg.Err != nil {
-		t.Fatalf("o said %v", msg.Err)
+	opened, _ := cmd().(openedMsg)
+	if msg, ok := opened.then.(spaces.Snapshot); !ok || msg.Err != nil {
+		t.Fatalf("o said %v", opened.then)
 	}
 	want := []string{"@", "focus-window", "--match", "id:11", "--",
 		"@", "action", "launch", "--type=tab", "--cwd=/src/gr/.worktrees/fix", "--add-to-session=gr@fix", "--var=kspaces_space=gr", "--var=kspaces_worktree=fix", "--",

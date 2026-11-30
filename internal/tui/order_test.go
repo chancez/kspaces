@@ -400,9 +400,10 @@ func TestDragWorktree(t *testing.T) {
 	if got, want := now(), (state{[]string{head, fix, dev}, nil, map[string][]string{"/src/gr": {"fix", "dev"}}}); !reflect.DeepEqual(got, want) {
 		t.Errorf("dropped:\n%#v\nwant\n%#v", got, want)
 	}
-	// Let go on the row it was pressed on, it is a click, which opens it.
+	// Let go on the row it was pressed on, it is a click, which opens it, the row saying so.
 	e.pressOn("gr@fix")
-	if cmd := e.letGo(5); cmd == nil || !reflect.DeepEqual(now().Rows, []string{head, fix, dev}) {
+	opening := "  " + workingIcon + "fix fix"
+	if cmd := e.letGo(5); cmd == nil || !reflect.DeepEqual(now().Rows, []string{head, opening, dev}) {
 		t.Errorf("clicking fix: opened %v, rows %q", cmd != nil, now().Rows)
 	}
 }
