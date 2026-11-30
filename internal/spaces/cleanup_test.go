@@ -42,7 +42,7 @@ func TestCleanups(t *testing.T) {
 	wts["gone"].Write("notes", "x")
 	r.Git("worktree", "add", "-q", "--detach", wt("detached"))
 
-	space := LoadSpace(root)
+	space := LoadSpace(config.Config{}, root)
 	n := space.Name
 	space.Missing = []Worktree{{Session: n + "@lost"}, {Session: n + "@saved"}}
 	windows := map[string]int{n + "@lost": 2, n + "@gone": 1}
@@ -119,7 +119,7 @@ func TestCleanupsOnHost(t *testing.T) {
 		wt("fresh"):  {PRAt: at, PRBranch: "fresh"},
 	}
 	cfg := config.Config{Spaces: []string{root}}
-	space := LoadSpace(root)
+	space := LoadSpace(config.Config{}, root)
 	n := space.Name
 	byBranch := map[string]Worktree{}
 	for _, w := range space.Worktrees {

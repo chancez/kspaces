@@ -65,7 +65,7 @@ func (s *Space) readConfig(global config.Config) {
 
 // ReadSpace is the space at root, LoadSpace's, with its file read as cfg's, see Space.Config.
 func ReadSpace(cfg config.Config, root string) Space {
-	s := LoadSpace(root)
+	s := LoadSpace(cfg, root)
 	s.readConfig(cfg)
 	return s
 }

@@ -240,7 +240,7 @@ func FindWorktree(cfg config.Config, path string) (Space, Worktree, error) {
 	var found Space
 	var best Worktree
 	for _, root := range cfg.Spaces {
-		s := LoadSpace(root)
+		s := LoadSpace(cfg, root)
 		for _, wt := range s.Worktrees {
 			if (wt.Path == path || strings.HasPrefix(path, strings.TrimSuffix(wt.Path, "/")+"/")) && len(wt.Path) > len(best.Path) {
 				found, best = s, wt

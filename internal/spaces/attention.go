@@ -1,8 +1,6 @@
 package spaces
 
 import (
-	"cmp"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -93,7 +91,7 @@ func Attend(delta int) error {
 	var local []Space
 	if hd, err := ThisHost().Load(false); err == nil {
 		for _, a := range hd.AdHoc {
-			local = append(local, Space{Name: cmp.Or(a.Name, filepath.Base(a.Root)), Group: a.Group})
+			local = append(local, Space{Name: a.Name, Group: a.Group})
 		}
 	}
 	// Seen from the focused window, Home is that window: the one focused most recently in its tab.

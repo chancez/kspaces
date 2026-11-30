@@ -57,6 +57,9 @@ type Config struct {
 	// Roots of the repositories this machine's kspaces server keeps as spaces, see KeptRoots, which Load
 	// fills in: the config lists none.
 	Spaces []string `toml:"-"`
+	// SpaceNames are the names of the spaces in Spaces not named after their directory, by root, see
+	// SpaceName.
+	SpaceNames map[string]string `toml:"-"`
 	// Ignored are the keys the files set that kspaces no longer reads, spaces and groups among them, which
 	// each host's server keeps now: for a warning, rather than an error that would stop kspaces working.
 	Ignored []string `toml:"-"`
@@ -319,7 +322,7 @@ func Load() (Config, error) {
 	}
 	cfg, err := parse(files.paths, files.texts)
 	if err == nil && KeptRoots != nil {
-		cfg.Spaces = KeptRoots()
+		cfg.Spaces, cfg.SpaceNames = KeptRoots()
 	}
 	// This machine among the hosts, as one config shared by every host lists them all, is not another.
 	if host, herr := shortHostname(); herr == nil {
@@ -336,9 +339,15 @@ func Load() (Config, error) {
 // ignoredOnce logs the keys the config sets that are no longer read once a process, as it loads often.
 var ignoredOnce sync.Once
 
-// KeptRoots, when set, are the repositories this machine's kspaces server keeps as spaces, which Load makes
-// the config's, so every command has them as spaces. The spaces package sets it.
-var KeptRoots func() []string
+// KeptRoots, when set, are the repositories this machine's kspaces server keeps as spaces, and the names
+// of those not named after their directory, by root, which Load makes the config's, so every command has
+// them as spaces. The spaces package sets it.
+var KeptRoots func() ([]string, map[string]string)
+
+// SpaceName is the name of the space at root: the one its host keeps, else its directory's.
+func (c Config) SpaceName(root string) string {
+	return cmp.Or(c.SpaceNames[root], filepath.Base(root))
+}
 
 // Parse reads the config, filling in defaults and expanding a leading ~/ in paths. A key it does not
 // know is an error, so a typo is not silently ignored.

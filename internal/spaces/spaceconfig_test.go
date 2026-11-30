@@ -27,7 +27,7 @@ func TestSpaceFileTrust(t *testing.T) {
 	}
 	cfg.Spaces = []string{r.Dir}
 	name, file := filepath.Base(r.Dir), filepath.Join(r.Dir, config.SpaceFileName)
-	worktrees := LoadSpace(r.Dir).Worktrees
+	worktrees := LoadSpace(config.Config{}, r.Dir).Worktrees
 	space := func(c *config.Config, untrusted bool) Space {
 		return Space{Name: name, Root: r.Dir, Worktrees: worktrees, Config: c, Untrusted: untrusted}
 	}
@@ -119,9 +119,9 @@ func TestBrokenSpaceFile(t *testing.T) {
 		t.Errorf("config %#v, want %#v", *sh.Config, cfg)
 	}
 	want := []sharedSpace{
-		{Name: filepath.Base(broken.Dir), Root: broken.Dir, Worktrees: LoadSpace(broken.Dir).Worktrees,
+		{Name: filepath.Base(broken.Dir), Root: broken.Dir, Worktrees: LoadSpace(config.Config{}, broken.Dir).Worktrees,
 			ConfigErr: config.Tilde(file) + `: layout is "nope", no layout has that name`},
-		{Name: filepath.Base(good.Dir), Root: good.Dir, Worktrees: LoadSpace(good.Dir).Worktrees},
+		{Name: filepath.Base(good.Dir), Root: good.Dir, Worktrees: LoadSpace(config.Config{}, good.Dir).Worktrees},
 	}
 	if !reflect.DeepEqual(sh.Spaces, want) {
 		t.Errorf("spaces:\n%#v\nwant\n%#v", sh.Spaces, want)

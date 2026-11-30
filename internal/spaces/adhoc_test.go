@@ -252,7 +252,7 @@ func TestNewSpaceChecked(t *testing.T) {
 		"<nil>",
 		"~/nope is not a directory",
 		"<nil>",
-		filepath.Base(r.Dir) + ": there is a space of that name, an ad hoc one",
+		filepath.Base(r.Dir) + ": there is a space of that name",
 		"relative/thing is not a directory",
 		fmt.Sprint([]AdHocSpace{{Name: "notes", Dir: filepath.Join(home, "notes")}, {Name: filepath.Base(r.Dir)}}),
 	}
@@ -300,8 +300,8 @@ func TestNewSpaceDetectsRepository(t *testing.T) {
 		got = append(got, made)
 	}
 	want := []AdHocSpace{
-		{Root: r.Dir, Group: "work"},
-		{Root: r.Dir},
+		{Name: filepath.Base(r.Dir), Root: r.Dir, Group: "work"},
+		{Name: filepath.Base(r.Dir), Root: r.Dir},
 		{Name: "notes", Dir: filepath.Join(home, "notes")},
 		{Name: "inbox", Dir: filepath.Join(home, "mail")},
 	}
@@ -357,10 +357,11 @@ func TestKeptAdHocOfRepositoryName(t *testing.T) {
 	}
 }
 
-// A space is written as one kind of entry, its directory, a repository's marked so, and read back as it
-// was; one written before, a repository by its root, reads the same.
+// A space is written as one kind of entry, its directory, a repository's marked so, and its name but for
+// a repository named after its directory, and read back as it was; one written before, a repository by
+// its root, reads the same.
 func TestAdHocSpaceJSON(t *testing.T) {
-	spaces := []AdHocSpace{{Name: "notes", Dir: "/tmp/notes", Group: "home"}, {Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}}}
+	spaces := []AdHocSpace{{Name: "notes", Dir: "/tmp/notes", Group: "home"}, {Name: "gr", Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}}, {Name: "api", Root: "/src/server"}}
 	b, err := json.Marshal(spaces)
 	if err != nil {
 		t.Fatal(err)
@@ -369,11 +370,11 @@ func TestAdHocSpaceJSON(t *testing.T) {
 	if err := json.Unmarshal(b, &back); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal([]byte(`[{"name":"notes","dir":"/tmp/notes","group":"home"},{"root":"/src/gr","group":"work","hidden":true,"hidden_worktrees":["old"]}]`), &old); err != nil {
+	if err := json.Unmarshal([]byte(`[{"name":"notes","dir":"/tmp/notes","group":"home"},{"root":"/src/gr","group":"work","hidden":true,"hidden_worktrees":["old"]},{"name":"api","dir":"/src/server","repo":true}]`), &old); err != nil {
 		t.Fatal(err)
 	}
 	got := []any{string(b), back, old}
-	want := []any{`[{"name":"notes","dir":"/tmp/notes","group":"home"},{"dir":"/src/gr","repo":true,"group":"work","hidden":true,"hidden_worktrees":["old"]}]`, spaces, spaces}
+	want := []any{`[{"name":"notes","dir":"/tmp/notes","group":"home"},{"dir":"/src/gr","repo":true,"group":"work","hidden":true,"hidden_worktrees":["old"]},{"name":"api","dir":"/src/server","repo":true}]`, spaces, spaces}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
 	}

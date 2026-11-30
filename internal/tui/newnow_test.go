@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/spaces"
 )
 
@@ -19,7 +20,7 @@ func TestNewWorktreeNow(t *testing.T) {
 	cfg.Spaces = []string{root}
 	cfg.Worktrees.Dir, cfg.Worktrees.BranchPrefix = ".worktrees", "pr/me"
 	calls := fakeKittenLs(t, lsWith("other"))
-	space := spaces.LoadSpace(root)
+	space := spaces.LoadSpace(config.Config{}, root)
 
 	_, errNoBranch := NewWorktreeNow(cfg, space, NewWorktree{Command: "claude"})
 	_, errNoPrompt := NewWorktreeNow(cfg, space, NewWorktree{Branch: "nope", Command: "claude"})
@@ -37,7 +38,7 @@ func TestNewWorktreeNow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev, err := NewWorktreeNow(cfg, spaces.LoadSpace(root), NewWorktree{Branch: "pr/me/dev", Args: []string{"go", "test", "{}"}})
+	dev, err := NewWorktreeNow(cfg, spaces.LoadSpace(config.Config{}, root), NewWorktree{Branch: "pr/me/dev", Args: []string{"go", "test", "{}"}})
 	if err != nil {
 		t.Fatal(err)
 	}

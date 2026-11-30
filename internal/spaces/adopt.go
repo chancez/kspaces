@@ -222,7 +222,7 @@ func spaceOfSession(cfg config.Config, session string) (Space, error) {
 	name, _, _ := strings.Cut(key, "@")
 	if host == "" {
 		for _, root := range cfg.Spaces {
-			if s := LoadSpace(root); s.Name == name {
+			if s := LoadSpace(cfg, root); s.Name == name {
 				return s, nil
 			}
 		}

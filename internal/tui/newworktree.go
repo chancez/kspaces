@@ -120,12 +120,13 @@ const spaceZone = "space"
 
 // newSpaceFields are the fields that choose the space a new worktree goes in, by root, the one at root
 // chosen: the repositories kept, in order. There is no choice when root is not one of them.
-func newSpaceFields(th *look.Theme, roots []string, root string) choiceFields[string] {
+func newSpaceFields(th *look.Theme, cfg config.Config, root string) choiceFields[string] {
+	roots := cfg.Spaces
 	if !slices.Contains(roots, root) {
 		roots = nil
 	}
-	return newChoiceFields(th, spaceZone, roots, filepath.Base, func(string) []config.Input { return nil },
-		func(r string) string { return r }, false, nil, filepath.Base(root), nil, nil)
+	return newChoiceFields(th, spaceZone, roots, cfg.SpaceName, func(string) []config.Input { return nil },
+		func(r string) string { return r }, false, nil, cfg.SpaceName(root), nil, nil)
 }
 
 // newWorktreeForm creates a worktree, on a branch to create or check out, on a pull request, or on a
@@ -187,7 +188,7 @@ func newForm(cfg config.Config, space spaces.Space) *newWorktreeForm {
 	issueBranch.fill(start)
 	f := &newWorktreeForm{th: th, cfg: cfg, space: space, branch: branch, prs: newGHPicker(th, prKind, space),
 		issues: newGHPicker(th, issueKind, space), issueBranch: issueBranch, issueFilled: start,
-		others: newSpaceFields(th, cfg.Spaces, space.Root), background: state.Load().NewWorktree.InBackground}
+		others: newSpaceFields(th, cfg, space.Root), background: state.Load().NewWorktree.InBackground}
 	f.focus = f.tabsAt() + 1
 	bases := newBaseFields(th, space)
 	for i, layout := range [...]string{cfg.LayoutFor(space.Name, true), cfg.PRLayoutFor(space.Name), cfg.IssueLayoutFor(space.Name)} {
@@ -1000,7 +1001,7 @@ func (f *newWorktreeForm) switchSpace() tea.Cmd {
 		next, err = openNewWorktree(f.global, space, spaces.FromBranch, "", "")
 	}
 	if err != nil {
-		f.others.choose(filepath.Base(f.space.Root))
+		f.others.choose(f.space.Name)
 		f.err = err
 		return nil
 	}

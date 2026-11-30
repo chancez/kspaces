@@ -19,27 +19,35 @@ func init() {
 	config.KeptRoots = keptRoots
 }
 
-// keptRoots are the repositories this machine's spaces file holds, see NewLocalHost, read as it is now.
-func keptRoots() []string {
+// keptRoots are the repositories this machine's spaces file holds, and their names but their directories', see NewLocalHost, read as it is now.
+func keptRoots() ([]string, map[string]string) {
 	dir, err := state.Dir()
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "spaces.json"))
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	var f spacesFile
 	if json.Unmarshal(b, &f) != nil {
-		return nil
+		return nil, nil
 	}
 	var out []string
+	var names map[string]string
 	for _, a := range f.Spaces {
-		if a.Root != "" {
-			out = append(out, a.Root)
+		if a.Root == "" {
+			continue
+		}
+		out = append(out, a.Root)
+		if a.Name != filepath.Base(a.Root) {
+			if names == nil {
+				names = map[string]string{}
+			}
+			names[a.Root] = a.Name
 		}
 	}
-	return out
+	return out, names
 }
 
 // arrangeSpaces is loaded, the repositories a host lists with their worktrees, and its ad hoc spaces, in

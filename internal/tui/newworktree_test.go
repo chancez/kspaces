@@ -571,7 +571,7 @@ inputs = [{ name = "prompt", label = "Prompt", default = "Fix issue #{issue}" }]
 		t.Fatalf("the form stayed: %v", f.err)
 	}
 	wt := filepath.Join(root, ".worktrees", "40-old-one-x")
-	links := spaces.WorktreeLinks(spaces.LoadSpace(root), spaces.Worktree{Path: wt, Branch: "pr/me/40-old-one-x"})
+	links := spaces.WorktreeLinks(spaces.LoadSpace(config.Config{}, root), spaces.Worktree{Path: wt, Branch: "pr/me/40-old-one-x"})
 	data, err := os.ReadFile(log)
 	if err != nil {
 		t.Fatal(err)
@@ -657,7 +657,7 @@ inputs = [{ name = "prompt", label = "Prompt", default = "Diff against {base}" }
 	if err != nil {
 		t.Fatal(err)
 	}
-	space := spaces.LoadSpace(root)
+	space := spaces.LoadSpace(config.Config{}, root)
 	f := newForm(cfg, space)
 	f.Update(tea.WindowSizeMsg{Width: 70, Height: 24})
 	typeInto(f, "stack")
@@ -704,7 +704,7 @@ func TestNewWorktreeFormStartsFrom(t *testing.T) {
 	r := gittest.New(t)
 	r.Commit("first")
 	r.Git("branch", "feat")
-	space := spaces.LoadSpace(r.Dir)
+	space := spaces.LoadSpace(config.Config{}, r.Dir)
 	type result struct {
 		Branch, Issue, Err string
 	}
@@ -810,7 +810,7 @@ func TestNewWorktreeFormSpace(t *testing.T) {
 		roots = append(roots, r.Dir)
 	}
 	cfg := config.Config{Spaces: roots, Worktrees: config.Worktrees{Dir: ".worktrees", BranchPrefix: "pr/me"}}
-	f, err := openNewWorktree(cfg, spaces.LoadSpace(roots[0]), spaces.FromBranch, "", "")
+	f, err := openNewWorktree(cfg, spaces.LoadSpace(config.Config{}, roots[0]), spaces.FromBranch, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -847,7 +847,7 @@ func TestNewWorktreeFormSpaceKeepsVim(t *testing.T) {
 		r.Commit("first")
 		roots = append(roots, r.Dir)
 	}
-	f, err := openNewWorktree(config.Config{Spaces: roots}, spaces.LoadSpace(roots[0]), spaces.FromBranch, "", "")
+	f, err := openNewWorktree(config.Config{Spaces: roots}, spaces.LoadSpace(config.Config{}, roots[0]), spaces.FromBranch, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

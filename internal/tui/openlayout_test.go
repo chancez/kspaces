@@ -476,7 +476,7 @@ func TestOpenLayoutNow(t *testing.T) {
 	root := mainRepo(t)
 	cfg := testLayouts(t)
 	cfg.Spaces = []string{root}
-	space := spaces.LoadSpace(root)
+	space := spaces.LoadSpace(config.Config{}, root)
 	wt, err := spaces.CreateWorktree(space, "fix", filepath.Join(root, ".worktrees", "fix"))
 	if err != nil {
 		t.Fatal(err)
@@ -516,7 +516,7 @@ func TestNewWorktreeFormLayout(t *testing.T) {
 	cfg := testLayouts(t)
 	cfg.Spaces = []string{root}
 	cfg.Space = map[string]config.SpaceSettings{filepath.Base(root): {WorktreeLayout: "agent"}}
-	space := spaces.LoadSpace(root)
+	space := spaces.LoadSpace(config.Config{}, root)
 	f := newForm(cfg, space)
 	f.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
 	keys := "   Create enter    Cancel esc   tab next field"
@@ -566,7 +566,7 @@ func TestNewWorktreeFormLayout(t *testing.T) {
 	if _, quit := f.Update(cmd()); quit == nil || f.err != nil {
 		t.Fatalf("the form stayed: %v", f.err)
 	}
-	wt := spaces.LoadSpace(root).Worktrees[1]
+	wt := spaces.LoadSpace(config.Config{}, root).Worktrees[1]
 	want = append(agentCalls(root, wt), "@", "action", "goto_session", wt.Session+".kitty-session", "--")
 	if got := calls(); !reflect.DeepEqual(got, want) {
 		t.Errorf("kitten ran as\n%q\nwant\n%q", got, want)
@@ -582,7 +582,7 @@ func TestNewWorktreeFormPRLayout(t *testing.T) {
 	cfg := testLayouts(t)
 	cfg.Spaces = []string{root}
 	cfg.Space = map[string]config.SpaceSettings{filepath.Base(root): {WorktreeLayout: "agent", PRLayout: "plain", IssueLayout: "plain"}}
-	f := newForm(cfg, spaces.LoadSpace(root))
+	f := newForm(cfg, spaces.LoadSpace(config.Config{}, root))
 	f.Update(tea.WindowSizeMsg{Width: 70, Height: 24})
 	chosen := func() [3]string {
 		var out [3]string
@@ -615,7 +615,7 @@ func TestNewWorktreeFormPRLayout(t *testing.T) {
 // opens the shell tab instead, and says so.
 func TestOpenWorktreeLayout(t *testing.T) {
 	root := mainRepo(t)
-	space := spaces.LoadSpace(root)
+	space := spaces.LoadSpace(config.Config{}, root)
 	wt, err := spaces.CreateWorktree(space, "fix", filepath.Join(root, ".worktrees", "fix"))
 	if err != nil {
 		t.Fatal(err)
@@ -654,7 +654,7 @@ func TestOpenWorktreeLayout(t *testing.T) {
 // where a saved file restores the session or there is no default.
 func TestOpenWithoutLayout(t *testing.T) {
 	root := mainRepo(t)
-	space := spaces.LoadSpace(root)
+	space := spaces.LoadSpace(config.Config{}, root)
 	wt := space.Worktrees[0]
 	saved := t.TempDir()
 	if err := os.WriteFile(filepath.Join(saved, wt.Session+".kitty-session"), []byte("launch\n"), 0o644); err != nil {

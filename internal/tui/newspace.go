@@ -110,12 +110,16 @@ func (f *newSpaceForm) problem() error {
 		if _, err := spaces.AdHocDir(dir); err != nil {
 			return err
 		}
-		if _, repo := f.repo(); repo {
-			// The repository's space, named after it.
+		if repo, ok := f.repo(); ok && slices.Contains(f.cfg.Spaces, repo) {
+			// A space already, which making opens.
 			return nil
 		}
 		if name == "" {
 			name = filepath.Base(f.adHocDir())
+			// The repository's space, named after its directory.
+			if repo, ok := f.repo(); ok {
+				name = filepath.Base(repo)
+			}
 		}
 	}
 	if name != "" {
@@ -268,7 +272,7 @@ func (f *newSpaceForm) render() string {
 	case f.problem() != nil:
 		lines = append(lines, line(th.Cut(width, look.Error(f.problem().Error()))...), "")
 	case isRepo:
-		says := "Adds the repository " + config.Tilde(repo) + " as the space " + filepath.Base(repo) + in + ", and opens it"
+		says := "Adds the repository " + config.Tilde(repo) + " as the space " + cmp.Or(name, filepath.Base(repo)) + in + ", and opens it"
 		lines = append(append(lines, wrappedLines(th, width, look.Muted(says))...), "")
 	case f.host != "" && name == "":
 		says := "Adds the repository " + typed + " is in on " + host + in + ", else makes a space starting there, and opens it"

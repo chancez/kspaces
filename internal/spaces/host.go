@@ -404,7 +404,8 @@ func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
 		}
 	}
 	// A directory to start in that is in a repository makes that repository's space, as one would mean
-	// it; any other, an ad hoc space starting there, named after it but for a name given.
+	// it, named after its directory but for a name given; any other, an ad hoc space starting there, named
+	// after it but for a name given.
 	if a.Root == "" && a.Dir != "" {
 		dir, err := AdHocDir(a.Dir)
 		if err != nil {
@@ -413,7 +414,7 @@ func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
 		if top, err := repoRoot(dir); err == nil {
 			if slices.Contains(cfg.Spaces, top) {
 				// A space already, which the caller opens.
-				return AdHocSpace{Root: top, Group: a.Group}, nil
+				return AdHocSpace{Name: cfg.SpaceName(top), Root: top, Group: a.Group}, nil
 			}
 			a.Root = top
 		} else {
@@ -425,18 +426,12 @@ func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
 		if err != nil {
 			return AdHocSpace{}, err
 		}
-		name := filepath.Base(root)
-		if slices.ContainsFunc(h.adHoc.list(), func(o AdHocSpace) bool { return o.Name == name && o.Root == "" }) {
-			return AdHocSpace{}, fmt.Errorf("%s: %w, an ad hoc one", name, ErrSpaceExists)
-		}
-		a.Root, a.Name, a.Dir = root, "", ""
-	} else {
-		if err := CheckAdHocName(cfg, a.Name); err != nil {
-			return AdHocSpace{}, err
-		}
-		if a.Dir, err = AdHocDir(a.Dir); err != nil {
-			return AdHocSpace{}, err
-		}
+		a.Root, a.Name, a.Dir = root, cmp.Or(a.Name, filepath.Base(root)), ""
+	} else if a.Dir, err = AdHocDir(a.Dir); err != nil {
+		return AdHocSpace{}, err
+	}
+	if err := CheckAdHocName(cfg, a.Name); err != nil {
+		return AdHocSpace{}, err
 	}
 	if err := h.adHoc.add(a); err != nil {
 		return AdHocSpace{}, err
@@ -454,7 +449,7 @@ func (h *LocalHost) RemoveSpace(name string) error {
 	}
 	// A repository's space is not one of its sessions in no space: refused before anything ends.
 	for _, root := range cfg.Spaces {
-		if filepath.Base(root) == name {
+		if cfg.SpaceName(root) == name {
 			return fmt.Errorf("%s is a repository's space here, removed where it is kept, not as a space of its sessions", name)
 		}
 	}

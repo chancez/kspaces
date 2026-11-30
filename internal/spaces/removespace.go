@@ -63,7 +63,7 @@ func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 	name := r.Name
 	if r.Host == "" {
 		for _, root := range cfg.Spaces {
-			if LoadSpace(root).Name == name {
+			if LoadSpace(cfg, root).Name == name {
 				r.Root = root
 			}
 		}

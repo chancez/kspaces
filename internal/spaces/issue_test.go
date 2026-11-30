@@ -19,7 +19,7 @@ func TestCreateIssueWorktree(t *testing.T) {
 	r.Git("switch", "-q", "-c", "feat")
 	feat := r.Commit("feat")
 	r.Git("switch", "-q", "main")
-	space := LoadSpace(r.Dir)
+	space := LoadSpace(config.Config{}, r.Dir)
 	type result struct {
 		Links Links
 		Tip   string

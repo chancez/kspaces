@@ -266,7 +266,7 @@ func TestFreshLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Spaces = []string{r.Dir}
-	space := LoadSpace(r.Dir)
+	space := LoadSpace(config.Config{}, r.Dir)
 	type result struct {
 		Space, Worktree, Layout, Err string
 		OK                           bool
