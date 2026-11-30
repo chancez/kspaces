@@ -283,7 +283,7 @@ func (m *sidebar) keep(a arrangement, r spaces.Row) tea.Cmd {
 	var remote tea.Cmd
 	regrouped := r.Main && a.groups[r.Space.Key()] != r.Space.Group
 	if regrouped || !slices.Equal(a.keys(), listed) {
-		e := spaces.SpaceEdit{Op: spaces.EditArrange, Keys: a.keys(), Configs: m.configuredOn(a.host), Groups: a.groups}
+		e := spaces.SpaceEdit{Op: spaces.EditArrange, Keys: a.keys(), Groups: a.groups}
 		if a.host == "" {
 			if err := m.editSpaces(e); err != nil {
 				m.failed, m.held = err, nil
@@ -493,25 +493,4 @@ var editOn = spaces.EditOn
 // editSpaces has this machine's server change the spaces and groups it keeps, see spaces.SpaceEdit.
 func (m *sidebar) editSpaces(e spaces.SpaceEdit) error {
 	return spaces.ThisHost().EditSpaces(e)
-}
-
-// configuredOn are the roots of host's configured spaces, "" for this machine's: those its server keeps
-// no repository of, which an arrangement places there.
-func (m *sidebar) configuredOn(host string) []string {
-	kept := m.cfg.Kept
-	if host != "" {
-		kept = nil
-		for _, a := range m.remotes[host].AdHoc {
-			if a.Root != "" && !a.Config {
-				kept = append(kept, a.Root)
-			}
-		}
-	}
-	var out []string
-	for _, s := range m.spacesOn(host) {
-		if s.Root != "" && !slices.Contains(kept, s.Root) {
-			out = append(out, s.Root)
-		}
-	}
-	return out
 }

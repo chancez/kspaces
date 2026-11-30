@@ -21,18 +21,16 @@ import (
 // or config behind it: `scratch`, `incident-123`. Its host's server keeps it, see docs/server.md, so every
 // machine sees it, and its one kitty session, named after it, is opened and shared as a worktree's is. The
 // provider's sessions in it are filed in its space of the same name, as kspaces_space says; a space the
-// provider has that no configured or ad hoc space is named after is listed as an ad hoc space too.
+// provider has that no repository's or ad hoc space is named after is listed as an ad hoc space too.
 
 // AdHocSpace is a space its host's server keeps, in the order the sidebar lists them: an ad hoc space,
 // its name and the directory its windows start in, empty for the home directory; or a repository, by its
-// root, as a configured space is; and the group it is in, empty for none. One with Config holds only a
-// configured space's place, by its root: where it is listed and its group, which the config's gives way to.
+// root; and the group it is in, empty for none.
 type AdHocSpace struct {
-	Name   string `json:"name,omitempty"`
-	Root   string `json:"root,omitempty"`
-	Dir    string `json:"dir,omitempty"`
-	Group  string `json:"group,omitempty"`
-	Config bool   `json:"config,omitempty"`
+	Name  string `json:"name,omitempty"`
+	Root  string `json:"root,omitempty"`
+	Dir   string `json:"dir,omitempty"`
+	Group string `json:"group,omitempty"`
 	// Hidden is listed apart, under the hidden spaces' header, see BuildRows, and keeps its group and its
 	// place for when it is shown again.
 	Hidden bool `json:"hidden,omitempty"`
@@ -41,12 +39,13 @@ type AdHocSpace struct {
 	HiddenWorktrees []string `json:"hidden_worktrees,omitempty"`
 }
 
-// Key names a, as SpaceEdit does: a configured space's or a repository's root, else its name.
+// Key names a, as SpaceEdit does: a repository's root, else its name.
 func (a AdHocSpace) Key() string { return cmp.Or(a.Root, a.Name) }
 
 // adHocJSON is how a space is written, in a spaces file and to other machines: its directory, which with
 // Repo is the top of a repository, the space being that repository, as it was found when the space was
-// made, and else is where an ad hoc space, Name, starts. Root is how a repository was written before.
+// made, and else is where an ad hoc space, Name, starts. Root is how a repository was written before, and
+// Config a place kept for a repository the config listed, which reads as a repository kept.
 type adHocJSON struct {
 	Name            string   `json:"name,omitempty"`
 	Dir             string   `json:"dir,omitempty"`
@@ -60,7 +59,7 @@ type adHocJSON struct {
 
 // MarshalJSON writes a as one kind of entry, see adHocJSON.
 func (a AdHocSpace) MarshalJSON() ([]byte, error) {
-	j := adHocJSON{Name: a.Name, Dir: a.Dir, Group: a.Group, Config: a.Config, Hidden: a.Hidden, HiddenWorktrees: a.HiddenWorktrees}
+	j := adHocJSON{Name: a.Name, Dir: a.Dir, Group: a.Group, Hidden: a.Hidden, HiddenWorktrees: a.HiddenWorktrees}
 	if a.Root != "" {
 		j.Name, j.Dir, j.Repo = "", a.Root, true
 	}
@@ -73,7 +72,7 @@ func (a *AdHocSpace) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &j); err != nil {
 		return err
 	}
-	*a = AdHocSpace{Name: j.Name, Dir: j.Dir, Root: j.Root, Group: j.Group, Config: j.Config, Hidden: j.Hidden, HiddenWorktrees: j.HiddenWorktrees}
+	*a = AdHocSpace{Name: j.Name, Dir: j.Dir, Root: j.Root, Group: j.Group, Hidden: j.Hidden, HiddenWorktrees: j.HiddenWorktrees}
 	if j.Repo && j.Root == "" {
 		a.Name, a.Root, a.Dir = "", j.Dir, ""
 	}
@@ -85,7 +84,7 @@ func (a *AdHocSpace) UnmarshalJSON(b []byte) error {
 var adHocName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 
 // CheckAdHocName says what is wrong with name as an ad hoc space's in cfg: one cm would refuse, default,
-// which every host has, or a configured space's.
+// which every host has, or a repository's space's.
 func CheckAdHocName(cfg config.Config, name string) error {
 	switch {
 	case !adHocName.MatchString(name) || name == "." || name == "..":
@@ -95,7 +94,7 @@ func CheckAdHocName(cfg config.Config, name string) error {
 	}
 	for _, root := range cfg.Spaces {
 		if filepath.Base(root) == name {
-			return fmt.Errorf("%s is a configured space", name)
+			return fmt.Errorf("%s is a repository's space", name)
 		}
 	}
 	return nil
@@ -198,14 +197,11 @@ func (s *adHocStore) groups() []string {
 // ErrSpaceExists is an ad hoc space made again.
 var ErrSpaceExists = errors.New("there is a space of that name")
 
-// add keeps a, last, refusing one of a key already kept but as a configured space's place.
+// add keeps a, last, refusing one of a key or a name already kept.
 func (s *adHocStore) add(a AdHocSpace) error {
 	return s.edit(func(k *spacesFile) error {
-		if i := slices.IndexFunc(k.Spaces, func(o AdHocSpace) bool { return o.Key() == a.Key() || a.Name != "" && o.Name == a.Name }); i >= 0 {
-			if !k.Spaces[i].Config {
-				return fmt.Errorf("%s: %w", cmp.Or(a.Name, a.Root), ErrSpaceExists)
-			}
-			k.Spaces = slices.Delete(k.Spaces, i, i+1)
+		if slices.ContainsFunc(k.Spaces, func(o AdHocSpace) bool { return o.Key() == a.Key() || a.Name != "" && o.Name == a.Name }) {
+			return fmt.Errorf("%s: %w", cmp.Or(a.Name, a.Root), ErrSpaceExists)
 		}
 		k.Spaces = append(k.Spaces, a)
 		// A space of a name gone before is not that one.
@@ -224,7 +220,7 @@ func (s *adHocStore) remove(name string) (bool, error) {
 	var had bool
 	err := s.edit(func(k *spacesFile) error {
 		n := len(k.Spaces)
-		k.Spaces = slices.DeleteFunc(k.Spaces, func(o AdHocSpace) bool { return !o.Config && o.Name == name })
+		k.Spaces = slices.DeleteFunc(k.Spaces, func(o AdHocSpace) bool { return o.Root == "" && o.Name == name })
 		if had = len(k.Spaces) < n; had {
 			k.gone(name, "", time.Now())
 		}

@@ -12,8 +12,8 @@ import (
 
 // Removing a space ends what kspaces holds of it: the kitty sessions of its worktrees, or of a topic
 // space its one session, closed and their saved files deleted, as nothing lists them under a space any
-// more; the provider's sessions in it done a fate to, see Fate; and the space itself, from the config for
-// a configured one, which leaves its repository alone, and from the provider for a topic space.
+// more; the provider's sessions in it done a fate to, see Fate; and the space itself, forgotten by its
+// host for a repository, which is left alone, and from the provider for a topic space.
 
 // CapRemoveSpace is the provider removing one of its spaces, remove-space.
 const CapRemoveSpace = "remove-space"
@@ -72,7 +72,7 @@ func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 				r.AdHoc = hasAdHoc(hd, name)
 			}
 		}
-		r.Kept = r.Root != "" && slices.Contains(cfg.Kept, r.Root)
+		r.Kept = r.Root != ""
 	} else if err := planRemoteSpace(cfg, &r); err != nil {
 		return r, err
 	}
@@ -139,7 +139,7 @@ func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 }
 
 // RemoveSpace removes the space name, doing fate to the provider's sessions in it, see PlanSpaceRemoval:
-// the sessions first, then its kitty sessions, closed and forgotten, then the space, from the config, and
+// the sessions first, then its kitty sessions, closed and forgotten, then the space, forgotten by its host, and
 // from the provider when it was ended, a topic space always. Leaving the sessions running marks the
 // windows kept, which tells a close watcher to leave them alone, and keeps the provider's space, which
 // then lists as a topic space holding them. One failing does not stop the rest, which were confirmed.
@@ -179,24 +179,14 @@ func RemoveSpace(cfg config.Config, ref string, fate Fate) error {
 			return errors.Join(append(errs, err)...)
 		}
 		defer hangUp()
-		switch {
-		case r.Root != "" && r.Kept:
+		if r.Root != "" {
 			return errors.Join(append(errs, h.EditSpaces(SpaceEdit{Op: EditForget, Key: r.Root}))...)
-		case r.Root != "":
-			return errors.Join(append(errs, h.RemoveConfigSpace(r.Root))...)
 		}
 		return errors.Join(append(errs, h.RemoveSpace(name))...)
 	}
-	switch {
-	case r.Kept:
-		// One this machine's server keeps, rather than the config.
+	if r.Root != "" {
+		// A repository this machine's server keeps, which it forgets.
 		errs = append(errs, ThisHost().EditSpaces(SpaceEdit{Op: EditForget, Key: r.Root}))
-	case r.Root != "":
-		errs = append(errs, config.SaveRemoveSpace(r.Root))
-		// And the place this machine's server holds for it, or the repository it keeps of it, imported.
-		if err := ThisHost().EditSpaces(SpaceEdit{Op: EditForget, Key: r.Root}); err != nil && !strings.Contains(err.Error(), ErrNoSuchSpace.Error()) {
-			errs = append(errs, err)
-		}
 	}
 	if r.Caps[CapRemoveSpace] && (r.Root == "" || fate == FateEnd) && !r.AdHoc {
 		if err := RemoveProviderSpace(cfg.Provider, name); err != nil && r.Root == "" {
@@ -228,7 +218,7 @@ func RemoveSpaceInBackground(name string, fate Fate) error {
 }
 
 // planRemoteSpace fills in r, another host's space, as its server has it: a repository it keeps, which it
-// forgets, one its config lists, which it takes out of its config, or an ad hoc space.
+// forgets, or an ad hoc space.
 func planRemoteSpace(cfg config.Config, r *SpaceRemoval) error {
 	h, hangUp, err := HostOf(cfg, r.Host)
 	if err != nil {
@@ -248,24 +238,11 @@ func planRemoteSpace(cfg config.Config, r *SpaceRemoval) error {
 		r.AdHoc = hasAdHoc(hd, r.Name)
 		return nil
 	}
-	r.Kept = slices.ContainsFunc(hd.AdHoc, func(a AdHocSpace) bool { return a.Root == r.Root && !a.Config })
+	r.Kept = true
 	return nil
 }
 
 // hasAdHoc says whether hd has the ad hoc space name, not a repository's.
 func hasAdHoc(hd HostData, name string) bool {
 	return slices.ContainsFunc(hd.AdHoc, func(a AdHocSpace) bool { return a.Name == name && a.Root == "" })
-}
-
-// RemoveConfigSpace takes the repository at root out of this host's config, as config.SaveRemoveSpace
-// does, for another machine, and forgets the place kept for it, if any; the repository and the provider's
-// sessions in it stay as they are.
-func RemoveConfigSpace(h Host, root string) error {
-	if err := config.SaveRemoveSpace(root); err != nil {
-		return err
-	}
-	if err := h.EditSpaces(SpaceEdit{Op: EditForget, Key: root}); err != nil && !strings.Contains(err.Error(), ErrNoSuchSpace.Error()) {
-		return err
-	}
-	return nil
 }

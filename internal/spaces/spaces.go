@@ -181,7 +181,7 @@ func Find(cfg config.Config, query string) (Space, error) {
 			return s, s.Err
 		}
 	}
-	return Space{}, fmt.Errorf("%s is not a configured space", query)
+	return Space{}, fmt.Errorf("%s is no space here", query)
 }
 
 // ErrOtherHost is a command asked of another host's copy that it does not do for one.

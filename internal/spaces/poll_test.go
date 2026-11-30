@@ -16,9 +16,12 @@ import (
 func TestSharedView(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	dock := map[string]string{"kspaces": "1"}
-	cfg := config.Config{SessionsDir: "/sessions", Space: map[string]config.SpaceSettings{"gr": {Group: "work"}}, Groups: []string{"work", "home"}}
+	cfg := config.Config{SessionsDir: "/sessions"}
 	sh := Shared{
 		Config: &cfg,
+		// gr in work, as this machine's server keeps it.
+		AdHoc:  []AdHocSpace{{Root: "/src/gr", Group: "work"}, {Root: "/src/broken"}},
+		Groups: []string{"work", "home"},
 		Spaces: []sharedSpace{
 			{Name: "gr", Root: "/src/gr", Worktrees: []Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}, {Path: "/src/gr/dev", Branch: "dev", Session: "gr@dev"}}},
 			{Name: "broken", Root: "/src/broken", Err: "not a git repository"},
@@ -55,8 +58,9 @@ func TestSharedView(t *testing.T) {
 		return Snapshot{
 			Config: &cfg, Spaces: spaces,
 			Others: []Space{{Name: "notes", Worktrees: []Worktree{{Session: "notes"}}}},
+			AdHoc:  sh.AdHoc,
 			Folded: map[string]bool{}, Hidden: map[string]bool{}, Saved: map[string]bool{"gr": true, "notes": true, "gr@gone": true}, Suspended: map[string]bool{}, Keeping: sh.Keeping, Kitty: st,
-			// Nothing saved: manual, with kitty's times, and kspaces.toml's groups.
+			// Nothing saved: manual, with kitty's times, and the server's groups.
 			Order: Order{Mode: SortManual, Worktrees: map[string][]string{}, Groups: []string{"work", "home"}, Focused: st.Focused},
 		}
 	}

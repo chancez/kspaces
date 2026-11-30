@@ -332,13 +332,7 @@ func RemoteViewsOf(hosts map[string]RemoteHost) (map[string]RemoteView, map[stri
 			for _, s := range hd.Spaces {
 				v.Spaces = append(v.Spaces, remoteSpace(name, hd, s))
 			}
-			groupOf := func(string) string { return "" }
-			var groups []string
-			if hd.Config != nil {
-				groupOf = func(space string) string { return hd.Config.Space[space].Group }
-				groups = hd.Config.Groups
-			}
-			v.Spaces, v.Groups = arrangeSpaces(v.Spaces, hd.AdHoc, name, groupOf), groupOrder(hd.Groups, groups)
+			v.Spaces, v.Groups = arrangeSpaces(v.Spaces, hd.AdHoc, name), hd.Groups
 			// A worktree being created is listed already, as on the host.
 			for path, op := range placePending(v.Spaces, hd.Pending) {
 				if v.Pending == nil {
@@ -367,9 +361,6 @@ func RemoteViewsOf(hosts map[string]RemoteHost) (map[string]RemoteView, map[stri
 func remoteSpace(host string, hd *HostData, s sharedSpace) Space {
 	// Its config is the host's, its own file merged in when it has one in use, see Space.Config.
 	out := Space{Name: s.Name, Root: s.Root, Config: cmp.Or(s.Config, hd.Config), Untrusted: s.Untrusted}
-	if hd.Config != nil {
-		out.Group = hd.Config.Space[s.Name].Group
-	}
 	if s.Err != "" {
 		out.Err = errors.New(s.Err)
 	}

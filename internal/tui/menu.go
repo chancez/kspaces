@@ -295,8 +295,8 @@ func (m *sidebar) toggleHiddenFold(host string) {
 	m.scrollToCursor()
 }
 
-// hideable reports whether r is a row of a space its host keeps a place for, or can: a configured space,
-// a repository, or an ad hoc space its host keeps, rather than a session in no space. A linked worktree's
+// hideable reports whether r is a row of a space its host keeps a place for, or can: a repository or an
+// ad hoc space its host keeps, rather than a session in no space. A linked worktree's
 // row, of a repository, hides the worktree, see spaces.AdHocSpace.HiddenWorktrees; a missing one's has no
 // directory to hide it by.
 func (m *sidebar) hideable(r spaces.Row) bool {
@@ -328,9 +328,6 @@ func (m *sidebar) hideSpaces(rows []spaces.Row, hidden bool) tea.Cmd {
 	for _, r := range uniqueSpaces(rows) {
 		k := hideKeyOf(r)
 		e := spaces.SpaceEdit{Op: spaces.EditHide, Key: k.key, Worktree: k.worktree, Hidden: hidden}
-		if r.Space.Root != "" && slices.Contains(m.configuredOn(r.Host), k.key) {
-			e.Config, e.Group = true, r.Space.Group
-		}
 		if m.hiding == nil {
 			m.hiding = map[hideKey]bool{}
 		}
@@ -468,7 +465,7 @@ func (m *sidebar) toggleHidden(host, name string) {
 		m.failed = err
 	}
 	at := m.cursorAt()
-	m.kitty.Statuses = spaces.Shown(m.cfg, m.hidden, m.remotes, m.statuses)
+	m.kitty.Statuses = spaces.Shown(m.spaces, m.hidden, m.remotes, m.statuses)
 	m.statusOffset = min(m.statusOffset, max(len(m.kitty.Statuses)-1, 0))
 	m.rebuildRows(at)
 	m.scrollToCursor()

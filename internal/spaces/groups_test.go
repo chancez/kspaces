@@ -4,7 +4,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/state"
 	"github.com/chancez/kspaces/internal/status"
 )
@@ -139,20 +138,17 @@ func TestGroupAttentionRows(t *testing.T) {
 // Statuses of a hidden group's spaces' sessions, the space's own and SPACE@DIR, are left out; a session
 // in no space and the other spaces' stay.
 func TestShownStatuses(t *testing.T) {
-	cfg := config.Config{
-		Spaces: []string{"/src/gr", "/src/kitty", "/src/api"},
-		Space:  map[string]config.SpaceSettings{"gr": {Group: "work"}, "api": {Group: "personal"}},
-	}
+	local := []Space{{Name: "gr", Group: "work"}, {Name: "kitty"}, {Name: "api", Group: "personal"}}
 	statuses := []status.Status{
 		statusOf("gr", "done"), statusOf("gr@dev", "blocked"), statusOf("grx", "error"), statusOf("kitty", "done"),
 		statusOf("api@v2", "done"), statusOf("default", "blocked"), statusOf("", "error"),
 	}
-	got := Shown(cfg, map[string]bool{"work": true, "personal": false}, nil, statuses)
+	got := Shown(local, map[string]bool{"work": true, "personal": false}, nil, statuses)
 	want := []status.Status{statusOf("grx", "error"), statusOf("kitty", "done"), statusOf("api@v2", "done"), statusOf("default", "blocked"), statusOf("", "error")}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v\nwant %v", got, want)
 	}
-	if got := Shown(cfg, nil, nil, statuses); !reflect.DeepEqual(got, statuses) {
+	if got := Shown(local, nil, nil, statuses); !reflect.DeepEqual(got, statuses) {
 		t.Fatalf("nothing hidden: %v", got)
 	}
 }
@@ -160,7 +156,7 @@ func TestShownStatuses(t *testing.T) {
 // Statuses of another host's copies are left out when their space is in a group of that host's that is
 // hidden, as HOST:NAME; this machine's group of the same name is its own.
 func TestShownRemoteStatuses(t *testing.T) {
-	cfg := config.Config{Spaces: []string{"/src/gr"}, Space: map[string]config.SpaceSettings{"gr": {Group: "work"}}}
+	local := []Space{{Name: "gr", Group: "work"}}
 	remotes := map[string]RemoteView{
 		"white": {Spaces: []Space{{Name: "homelab", Group: "work"}, {Name: "notes", Group: "home"}, {Name: "gr"}}},
 		"nas":   {Spaces: []Space{{Name: "homelab", Group: "work"}}},
@@ -169,7 +165,7 @@ func TestShownRemoteStatuses(t *testing.T) {
 		statusOf("gr", "done"), statusOf("white:homelab", "done"), statusOf("white:homelab@dns", "blocked"), statusOf("white:homelabx", "error"),
 		statusOf("white:notes", "done"), statusOf("white:gr", "done"), statusOf("nas:homelab@dns", "blocked"),
 	}
-	got := Shown(cfg, map[string]bool{"white:work": true}, remotes, statuses)
+	got := Shown(local, map[string]bool{"white:work": true}, remotes, statuses)
 	want := []status.Status{statusOf("gr", "done"), statusOf("white:homelabx", "error"), statusOf("white:notes", "done"), statusOf("white:gr", "done"),
 		statusOf("nas:homelab@dns", "blocked")}
 	if !reflect.DeepEqual(got, want) {

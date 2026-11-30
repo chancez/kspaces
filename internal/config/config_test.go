@@ -15,8 +15,6 @@ func TestParse(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := `
-spaces = ["~/projects/gr", "/src/kitty"]
-groups = ["personal", "work"]
 launch = ["kitten", "my_launch.py"]
 sessions = "~/.local/share/kitty/sessions"
 
@@ -43,7 +41,6 @@ fetch_timeout = 0
 vim = true
 
 [space.gr]
-group = "work"
 `
 	got, err := Parse(in)
 	if err != nil {
@@ -51,7 +48,6 @@ group = "work"
 	}
 	// worktrees.dir is left out, so it has its default.
 	want := Config{
-		Spaces:      []string{filepath.Join(home, "projects/gr"), "/src/kitty"},
 		Launch:      []string{"kitten", "my_launch.py"},
 		SessionsDir: filepath.Join(home, ".local/share/kitty/sessions"),
 		Worktrees:   Worktrees{Dir: ".worktrees", BranchPrefix: "pr/me", DeleteBranch: true},
@@ -59,8 +55,8 @@ group = "work"
 		Kitty:       Kitty{AutoInstall: true},
 		Git:         Git{Timeout: time.Minute},
 		Editor:      Editor{Vim: true},
-		Space:       map[string]SpaceSettings{"gr": {Group: "work"}},
-		Groups:      []string{"personal", "work"},
+		// A space's table, of a space the host keeps, which the config lists none of.
+		Space: map[string]SpaceSettings{"gr": {}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v\nwant %#v", got, want)
@@ -80,7 +76,6 @@ group = "work"
 		"[worktrees]\nprefix = \"pr/me\"", // a typo inside a table
 		`launch = []`,
 		`new_tab = ["launch"]`, // renamed launch
-		`spaces = "~/x"`,       // a string, not a list
 		"[sidebar]\nwidth = 11",
 		"[sidebar]\nwidth = 121",
 		"[sidebar]\npopup = \"window\"",
@@ -102,21 +97,6 @@ group = "work"
 	} {
 		if _, err := Parse(bad); err == nil {
 			t.Fatalf("%q was accepted", bad)
-		}
-	}
-}
-
-// The order of groups names each group once, and a space table with a group names a space.
-func TestParseBadGroups(t *testing.T) {
-	for _, c := range []struct{ in, want string }{
-		{`groups = ["work", ""]`, "groups: group 2 has no name"},
-		{`groups = ["work", "personal", "work"]`, "groups: work is listed twice"},
-		{`groups = "work"`, `toml: line 1 (last key "groups"): incompatible types: TOML value has type string; destination has type slice`},
-		{"spaces = [\"/src/gr\"]\n[space.vim]\ngroup = \"work\"", "space.vim: no space is named vim"},
-	} {
-		_, err := Parse(c.in)
-		if got := errString(err); got != c.want {
-			t.Errorf("%s:\ngot  %s\nwant %s", c.in, got, c.want)
 		}
 	}
 }

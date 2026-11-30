@@ -66,9 +66,7 @@ const (
 	// The host's ad hoc spaces, see spaces.AdHocSpace.
 	methodNewSpace    = "new-space"
 	methodRemoveSpace = "remove-space"
-	// methodRemoveConfigSpace takes a repository out of the host's config, see spaces.RemoveConfigSpace.
-	methodRemoveConfigSpace = "remove-config-space"
-	methodEditSpaces        = "edit-spaces"
+	methodEditSpaces  = "edit-spaces"
 	// The host's directories a path typed can be completed to, see spaces.CompleteDir.
 	methodCompleteDir = "complete-dir"
 	// methodUpdate is the push of the host data to a client that subscribed.

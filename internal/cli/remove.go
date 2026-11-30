@@ -224,13 +224,12 @@ func (a *app) removeSpaceCommand() *cobra.Command {
 	var sessions string
 	cmd := &cobra.Command{
 		Use:   "remove-space [HOST:]NAME",
-		Short: "Remove a space, after confirming in a form: a configured one from the config, its repository kept, a topic space from the session provider; its kitty sessions close and are forgotten",
-		Long: `Remove a space, after confirming in a form: a configured one from the config, its repository kept, a topic
+		Short: "Remove a space, after confirming in a form: a repository forgotten, the repository kept, a topic space from the session provider; its kitty sessions close and are forgotten",
+		Long: `Remove a space, after confirming in a form: a repository forgotten, the repository kept, a topic
 space from the session provider; its kitty sessions close and are forgotten.
 
 HOST:NAME is another host's space, HOST one of [hosts] in the config: an ad hoc space, which the host
-removes, ending its sessions there, or a repository, which it forgets or takes out of its kspaces.toml,
-leaving the repository and its sessions there.`,
+removes, ending its sessions there, or a repository, which it forgets, leaving the repository and its sessions there.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := config.Load()
@@ -251,6 +250,6 @@ leaving the repository and its sessions there.`,
 		},
 	}
 	cmd.Flags().BoolVar(&yes, "yes", false, "remove without asking, as the form does once confirmed; errors are also shown in kitty")
-	cmd.Flags().StringVar(&sessions, "sessions", "", "with --yes, what becomes of the session provider's sessions in a configured space: end (the default), shelve or leave; a topic space's are ended")
+	cmd.Flags().StringVar(&sessions, "sessions", "", "with --yes, what becomes of the session provider's sessions in a repository's space: end (the default), shelve or leave; a topic space's are ended")
 	return cmd
 }

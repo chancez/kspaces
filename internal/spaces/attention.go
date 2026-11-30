@@ -1,6 +1,7 @@
 package spaces
 
 import (
+	"cmp"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,14 +29,15 @@ func Attention(statuses []status.Status) []status.Status {
 }
 
 // Shown are the statuses but those of the sessions of spaces in hidden groups, which are out of sight: a
-// space's sessions by their names, the space's own or SPACE@DIR, as only the config is read. Another
-// host's group is hidden as HOST:NAME, see FoldKey, its spaces as remotes, the other hosts' views, have
-// them, their copies' sessions HOST:SPACE and HOST:SPACE@DIR. A session in no space is always shown.
-func Shown(cfg config.Config, hidden map[string]bool, remotes map[string]RemoteView, statuses []status.Status) []status.Status {
+// space of local, this machine's spaces in their groups, by its sessions' names, the space's own or
+// SPACE@DIR. Another host's group is hidden as HOST:NAME, see FoldKey, its spaces as remotes, the other
+// hosts' views, have them, their copies' sessions HOST:SPACE and HOST:SPACE@DIR. A session in no space is
+// always shown.
+func Shown(local []Space, hidden map[string]bool, remotes map[string]RemoteView, statuses []status.Status) []status.Status {
 	var gone []string
-	for _, root := range cfg.Spaces {
-		if name := filepath.Base(root); hidden[cfg.Space[name].Group] {
-			gone = append(gone, name)
+	for _, s := range local {
+		if s.Group != "" && hidden[s.Group] {
+			gone = append(gone, s.Name)
 		}
 	}
 	for host, v := range remotes {
@@ -76,8 +78,8 @@ func attentionStep(statuses []status.Status, current, delta int) (status.Status,
 
 // Attend focuses the window delta places from the focused one among those that need me, see
 // attentionStep, but for those in hidden groups, see Shown. With none, it does nothing: there is nothing
-// to go to, which is not an error. Only kitty, the config and the hidden groups are read, as the spaces'
-// worktrees play no part.
+// to go to, which is not an error. Only kitty, the config, the spaces' groups and the hidden groups are
+// read, as the spaces' worktrees play no part.
 func Attend(delta int) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -87,8 +89,15 @@ func Attend(delta int) error {
 	if err != nil {
 		return err
 	}
+	// This machine's spaces in their groups, as its server keeps them; no other host is asked.
+	var local []Space
+	if hd, err := ThisHost().Load(false); err == nil {
+		for _, a := range hd.AdHoc {
+			local = append(local, Space{Name: cmp.Or(a.Name, filepath.Base(a.Root)), Group: a.Group})
+		}
+	}
 	// Seen from the focused window, Home is that window: the one focused most recently in its tab.
-	s, ok := attentionStep(Shown(cfg, LoadHidden(), nil, st.Statuses), st.Home, delta)
+	s, ok := attentionStep(Shown(local, LoadHidden(), nil, st.Statuses), st.Home, delta)
 	if !ok {
 		return nil
 	}

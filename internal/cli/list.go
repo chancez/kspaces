@@ -52,7 +52,7 @@ and no branch.
 	return cmd
 }
 
-// listHere prints this machine's spaces: the configured ones, then its ad hoc spaces.
+// listHere prints this machine's spaces: its repositories, then its ad hoc spaces.
 func (a *app) listHere(cfg config.Config) {
 	for _, root := range cfg.Spaces {
 		s := spaces.ReadSpace(cfg, root)

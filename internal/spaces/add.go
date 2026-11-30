@@ -15,7 +15,7 @@ import (
 // NewSpaceRoot is the root to add as a space for path, as typed: the top of the work tree it is in, with
 // symlinks resolved, as git reports it. The error says why it cannot be added, for the form to show before
 // anything is written: there is no such directory, it is in no work tree, or the work tree already is
-// one of roots, the configured spaces.
+// one of roots, the repositories kept.
 func NewSpaceRoot(roots []string, path string) (string, error) {
 	path = strings.TrimSpace(path)
 	if path == "" {

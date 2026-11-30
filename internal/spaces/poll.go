@@ -120,7 +120,7 @@ func (sh Shared) View(self int) Snapshot {
 	}
 	spaces := make([]Space, len(sh.Spaces))
 	for i, s := range sh.Spaces {
-		spaces[i] = Space{Name: s.Name, Root: s.Root, Worktrees: s.Worktrees, Group: sh.Config.Space[s.Name].Group, Config: s.Config, Untrusted: s.Untrusted}
+		spaces[i] = Space{Name: s.Name, Root: s.Root, Worktrees: s.Worktrees, Config: s.Config, Untrusted: s.Untrusted}
 		if s.Err != "" {
 			spaces[i].Err = errors.New(s.Err)
 		}
@@ -129,7 +129,7 @@ func (sh Shared) View(self int) Snapshot {
 		}
 	}
 	st := kitty.StateOf(sh.Windows, self)
-	spaces = arrangeSpaces(spaces, sh.AdHoc, "", func(name string) string { return sh.Config.Space[name].Group })
+	spaces = arrangeSpaces(spaces, sh.AdHoc, "")
 	topics := topicSpaces(sh.Provider, spaces)
 	saved := make(map[string]bool, len(sh.Saved))
 	for _, name := range sh.Saved {
@@ -144,7 +144,7 @@ func (sh Shared) View(self int) Snapshot {
 	kept := state.Load().Sidebar
 	snap := Snapshot{Config: sh.Config, Spaces: spaces, Others: placeSessions(spaces, local(sh.Config, st.Sessions), slices.DeleteFunc(slices.Clone(sh.Saved), func(name string) bool { return isCopy(sh.Config, name) }), topics), Folded: toSet(kept.Folded), Hidden: toSet(kept.Hidden), Saved: saved, Suspended: suspended, Keeping: sh.Keeping, Kitty: st}
 	snap.AdHoc = sh.AdHoc
-	snap.Order = Order{Mode: sortMode(kept.Sort), Worktrees: worktreeOrder(kept.Order), Groups: groupOrder(sh.Groups, sh.Config.Groups), Focused: st.Focused, Statuses: st.Statuses}
+	snap.Order = Order{Mode: sortMode(kept.Sort), Worktrees: worktreeOrder(kept.Order), Groups: sh.Groups, Focused: st.Focused, Statuses: st.Statuses}
 	if sh.KittyErr != "" {
 		snap.Err = errors.New(sh.KittyErr)
 	}

@@ -12,11 +12,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/BurntSushi/toml"
 
 	"github.com/chancez/kspaces/internal/git"
+	"github.com/chancez/kspaces/internal/logs"
 )
 
 // Config is what ~/.config/kspaces/kspaces.toml says, with the other config files merged in, see readFiles:
@@ -52,12 +54,12 @@ import (
 //	name = "gr"
 //	run = ["gr"]
 type Config struct {
-	// Roots of the repositories shown as spaces, in the order they are listed. The file can list each as
-	// a path or as an inline table with a path, see spaceEntries, which Parse reads.
+	// Roots of the repositories this machine's kspaces server keeps as spaces, see KeptRoots, which Load
+	// fills in: the config lists none.
 	Spaces []string `toml:"-"`
-	// Kept are the roots in Spaces that come from this machine's kspaces server rather than a file, see
-	// KeptRoots: repositories added to its spaces.
-	Kept []string `toml:"-"`
+	// Ignored are the keys the files set that kspaces no longer reads, spaces and groups among them, which
+	// each host's server keeps now: for a warning, rather than an error that would stop kspaces working.
+	Ignored []string `toml:"-"`
 	// The kitty action every window kspaces opens for a session goes through, such as a worktree's first
 	// tab, with kspaces' own options appended: --type, --cwd, --add-to-session and the like, then any
 	// command. A kitten that passes them on to launch can stand in for it.
@@ -92,9 +94,6 @@ type Config struct {
 	DefaultIssueLayout string `toml:"issue_layout"`
 	// What each space, by name, says of itself.
 	Space map[string]SpaceSettings `toml:"space"`
-	// The order of the groups spaces are in, see SpaceSettings.Group. A group it does not list comes
-	// after those it does, by name.
-	Groups []string `toml:"groups"`
 	// The other machines whose copies of their spaces the hosts tab lists, by name, see docs/server.md.
 	Hosts map[string]HostSettings `toml:"hosts"`
 }
@@ -320,18 +319,21 @@ func Load() (Config, error) {
 	}
 	cfg, err := parse(files.paths, files.texts)
 	if err == nil && KeptRoots != nil {
-		for _, root := range KeptRoots() {
-			if !slices.Contains(cfg.Spaces, root) {
-				cfg.Spaces, cfg.Kept = append(cfg.Spaces, root), append(cfg.Kept, root)
-			}
-		}
+		cfg.Spaces = KeptRoots()
+	}
+	if len(cfg.Ignored) > 0 {
+		ignoredOnce.Do(func() {
+			logs.Error("reading the config", fmt.Errorf("%s no longer read: each host's kspaces server keeps its spaces and groups, see kspaces new-space and kspaces group", strings.Join(cfg.Ignored, ", ")))
+		})
 	}
 	return cfg, err
 }
 
-// KeptRoots, when set, are the repositories this machine's kspaces server keeps as spaces, which Load adds
-// to those the files list, after them: so a space added to the server is one as a configured space is,
-// to every command. The spaces package sets it.
+// ignoredOnce logs the keys the config sets that are no longer read once a process, as it loads often.
+var ignoredOnce sync.Once
+
+// KeptRoots, when set, are the repositories this machine's kspaces server keeps as spaces, which Load makes
+// the config's, so every command has them as spaces. The spaces package sets it.
 var KeptRoots func() []string
 
 // Parse reads the config, filling in defaults and expanding a leading ~/ in paths. A key it does not
@@ -390,31 +392,40 @@ func decode(data string) (decoded, error) {
 	if err != nil {
 		return decoded{}, fmt.Errorf("finding the home directory: %w", err)
 	}
+	// spaces and groups, which each host's server keeps now, are read only to say they are ignored.
 	var file struct {
 		Config
-		Spaces spaceEntries `toml:"spaces"`
+		Spaces any `toml:"spaces"`
+		Groups any `toml:"groups"`
 	}
 	md, err := toml.Decode(data, &file)
 	if err != nil {
 		return decoded{}, err
 	}
-	var names []string
-	for _, k := range md.Undecoded() {
-		// The entries of spaces are read by spaceEntries, which says what is wrong with their keys.
-		if len(k) > 1 && k[0] == "spaces" {
-			continue
+	var names, ignored []string
+	for _, key := range []string{"spaces", "groups"} {
+		if md.IsDefined(key) {
+			ignored = append(ignored, key)
 		}
-		names = append(names, k.String())
+	}
+	for _, k := range md.Undecoded() {
+		switch {
+		case len(k) > 1 && (k[0] == "spaces" || k[0] == "groups"):
+		case len(k) == 3 && k[0] == "space" && k[2] == "group":
+			ignored = append(ignored, k.String())
+		default:
+			names = append(names, k.String())
+		}
 	}
 	if len(names) > 0 {
 		return decoded{}, fmt.Errorf("unknown keys: %s", strings.Join(names, ", "))
 	}
-	// The toml package skips a value of the wrong type for a map rather than failing, and `space` is also
-	// what a typo of `spaces` looks like.
+	// The toml package skips a value of the wrong type for a map rather than failing.
 	if typ := md.Type("space"); typ != "" && typ != "Hash" {
-		return decoded{}, fmt.Errorf("space must be [space.NAME] tables; the list of spaces is spaces")
+		return decoded{}, fmt.Errorf("space must be [space.NAME] tables")
 	}
 	cfg := file.Config
+	cfg.Ignored = ignored
 	expand := func(p string) string {
 		if rest, ok := strings.CutPrefix(p, "~/"); ok {
 			return filepath.Join(home, rest)
@@ -429,16 +440,6 @@ func decode(data string) (decoded, error) {
 				keys[name] = append(keys[name], key)
 			}
 		}
-	}
-	for _, e := range file.Spaces {
-		cfg.Spaces = append(cfg.Spaces, expand(e.path))
-		if len(e.keys) > 0 {
-			name := filepath.Base(e.path)
-			keys[name] = append(keys[name], e.keys...)
-		}
-	}
-	if err := mergeSpaceEntries(&cfg, file.Spaces, func(name, key string) bool { return md.IsDefined("space", name, key) }); err != nil {
-		return decoded{}, err
 	}
 	cfg.SessionsDir = expand(cfg.SessionsDir)
 	cfg.Sidebar.Trace = expand(cfg.Sidebar.Trace)
@@ -466,7 +467,11 @@ func merge(names []string, overlays []bool, parts []decoded) (Config, error) {
 		return nil
 	}
 	for i, p := range parts {
-		cfg.Spaces = append(cfg.Spaces, p.cfg.Spaces...)
+		for _, key := range p.cfg.Ignored {
+			if !slices.Contains(cfg.Ignored, key) {
+				cfg.Ignored = append(cfg.Ignored, key)
+			}
+		}
 		for _, c := range p.cfg.Commands {
 			if err := once("commands."+c.Name, c.Name, i, "defined", "define"); err != nil {
 				return Config{}, fmt.Errorf("commands: %w", err)
@@ -477,19 +482,12 @@ func merge(names []string, overlays []bool, parts []decoded) (Config, error) {
 				return Config{}, fmt.Errorf("layouts: %w", err)
 			}
 		}
-		for _, g := range p.cfg.Groups {
-			if err := once("groups."+g, g, i, "listed", "list"); err != nil {
-				return Config{}, fmt.Errorf("groups: %w", err)
-			}
-		}
 		if overlays[i] {
 			cfg.Commands = upsert(cfg.Commands, p.cfg.Commands, func(c Command) string { return c.Name })
 			cfg.Layouts = upsert(cfg.Layouts, p.cfg.Layouts, func(l Layout) string { return l.Name })
-			cfg.Groups = upsert(cfg.Groups, p.cfg.Groups, func(g string) string { return g })
 		} else {
 			cfg.Commands = append(cfg.Commands, p.cfg.Commands...)
 			cfg.Layouts = append(cfg.Layouts, p.cfg.Layouts...)
-			cfg.Groups = append(cfg.Groups, p.cfg.Groups...)
 		}
 		err := mergeSettings(reflect.ValueOf(&cfg).Elem(), reflect.ValueOf(p.cfg), nil, p.md, func(key string) error {
 			return once(key, key, i, "set", "set")
@@ -544,9 +542,6 @@ func merge(names []string, overlays []bool, parts []decoded) (Config, error) {
 		return Config{}, err
 	}
 	if err := checkCommands(cfg.Commands); err != nil {
-		return Config{}, err
-	}
-	if err := checkGroups(cfg.Groups); err != nil {
 		return Config{}, err
 	}
 	if err := checkLayouts(&cfg); err != nil {
@@ -607,21 +602,6 @@ func mergeSettings(dst, src reflect.Value, key []string, md toml.MetaData, set f
 func checkTimeout(key string, t time.Duration) error {
 	if t < 0 || t > 0 && t < time.Second {
 		return fmt.Errorf("%s is %s, it must be 0 or a second or more, written with its unit, such as \"30s\"", key, t)
-	}
-	return nil
-}
-
-// checkGroups says what is wrong with the order of groups: a name empty, or listed twice.
-func checkGroups(groups []string) error {
-	seen := map[string]bool{}
-	for i, g := range groups {
-		if g == "" {
-			return fmt.Errorf("groups: group %d has no name", i+1)
-		}
-		if seen[g] {
-			return fmt.Errorf("groups: %s is listed twice", g)
-		}
-		seen[g] = true
 	}
 	return nil
 }

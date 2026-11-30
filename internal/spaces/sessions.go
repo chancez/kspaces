@@ -12,7 +12,7 @@ import (
 )
 
 // The provider's sessions with no window, see provider.go, as the sidebar lists them: by space, then by
-// host, opened in a tab of their space, and the provider's spaces that are no configured space's.
+// host, opened in a tab of their space, and the provider's spaces that are no repository's space's.
 
 // Detached are a space's sessions no kitty window shows, by the host they run on, this machine's first,
 // then by name; each host's by name, then id.
@@ -69,7 +69,7 @@ func detachedBySpace(st *ProviderState, kept map[string]bool) map[string]Detache
 	return out
 }
 
-// topicSpaces are the provider's spaces that are no configured space's, each a topic space: a kitty
+// topicSpaces are the provider's spaces that are no repository's space's, each a topic space: a kitty
 // session of its name, in no space, see placeSessions. default is one too, kitty's default session.
 func topicSpaces(st *ProviderState, spaces []Space) []string {
 	if st == nil {

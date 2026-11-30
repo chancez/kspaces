@@ -231,7 +231,7 @@ func RunEditSpace(ctx context.Context, cfg config.Config, host, name string) err
 	var taken []string
 	dir, found := "", false
 	for _, a := range hd.AdHoc {
-		if a.Name != "" && !a.Config {
+		if a.Name != "" {
 			taken = append(taken, a.Name)
 		}
 		if a.Name == name && a.Root == "" {

@@ -6,136 +6,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
-
-	"github.com/chancez/kspaces/internal/logs"
 )
 
 // Adding a space edits the config as text rather than encoding the config again, so its comments and
 // layout survive: the files are often hand-written, and kept in dotfiles.
-
-// AddSpace is the config text with root, an absolute and clean path, added to the end of spaces, written
-// with ~/ for the home directory, in group, empty for none, see spaceValue. The result is parsed back and
-// must list the spaces it listed and then root, in group, so a mistake in the edit is an error rather than
-// a broken config.
-func AddSpace(text, root, group string) (string, error) {
-	return addSpace(text, root, group, func(text string) (Config, []string, error) {
-		cfg, err := Parse(text)
-		return cfg, cfg.Spaces, err
-	})
-}
-
-// addSpace is AddSpace with parse reading a text as the config it makes and the spaces the text itself
-// lists.
-func addSpace(text, root, group string, parse func(string) (Config, []string, error)) (string, error) {
-	before, own, err := parse(text)
-	if err != nil {
-		return "", fmt.Errorf("the config has an error to fix first: %w", err)
-	}
-	if slices.Contains(before.Spaces, root) {
-		return "", fmt.Errorf("%s is already a space", Tilde(root))
-	}
-	out, err := appendSpace(text, spaceValue(root, group))
-	if err != nil {
-		return "", err
-	}
-	after, listed, err := parse(out)
-	if err != nil {
-		return "", fmt.Errorf("adding %s would break the config, so it was left as is: %w", Tilde(root), err)
-	}
-	if want := append(slices.Clone(own), root); !slices.Equal(listed, want) {
-		return "", fmt.Errorf("adding %s would list spaces %q, so the config was left as is", Tilde(root), listed)
-	}
-	if g := after.Space[filepath.Base(root)].Group; g != group {
-		return "", fmt.Errorf("adding %s would put it in group %q, so the config was left as is", Tilde(root), g)
-	}
-	return out, nil
-}
-
-// spaceValue is the entry of spaces for root in group: its path, with ~/ for the home directory, or with
-// a group an inline table, { path = "~/src/gr", group = "work" }.
-func spaceValue(root, group string) string {
-	path := tomlString(Tilde(root))
-	if group == "" {
-		return path
-	}
-	return "{ path = " + path + ", group = " + tomlString(group) + " }"
-}
-
-// SaveSpace adds root to the spaces, in group, empty for none, see AddSpace and EditFile, in the file
-// that lists group's spaces, see groupFile, checked merged with the other config files. A missing
-// kspaces.toml is created.
-func SaveSpace(root, group string) (err error) {
-	defer func(start time.Time) { logs.Action("add space", start, err, "root", root, "group", group) }(time.Now())
-	files, cfg, err := readMerged()
-	if err != nil {
-		return err
-	}
-	i, err := groupFile(files, cfg, group, "")
-	if err != nil {
-		return err
-	}
-	return EditFile(files.paths[i], func(text string) (string, error) {
-		return addSpace(text, root, group, func(text string) (Config, []string, error) {
-			cfg, p, err := files.with(i, text)
-			return cfg, p.cfg.Spaces, err
-		})
-	})
-}
-
-// GroupFile is the path of the config file a space in group goes in, see groupFile.
-func GroupFile(group string) (string, error) {
-	files, cfg, err := readMerged()
-	if err != nil {
-		return "", err
-	}
-	i, err := groupFile(files, cfg, group, "")
-	if err != nil {
-		return "", err
-	}
-	return files.paths[i], nil
-}
-
-// readMerged reads the config files, and the config they make.
-func readMerged() (configFiles, Config, error) {
-	files, err := readFiles()
-	if err != nil {
-		return configFiles{}, Config{}, err
-	}
-	cfg, err := parse(files.paths, files.texts)
-	if err != nil {
-		return configFiles{}, Config{}, fmt.Errorf("the config has an error to fix first: %w", err)
-	}
-	return files, cfg, nil
-}
-
-// groupFile is the index in files of the file a space in group, empty for none, goes in: the one that
-// lists the most of the group's spaces, but except, the first of those, else kspaces.toml. The files are
-// told apart by what they list, not by their names: conf.d/work.toml listing the work group's spaces is
-// where another work space goes, as conf.d/local.toml would be. cfg is the files merged, which says each
-// space's group.
-func groupFile(files configFiles, cfg Config, group, except string) (int, error) {
-	best, most := 0, 0
-	for i, text := range files.texts {
-		p, err := decode(text)
-		if err != nil {
-			return 0, fmt.Errorf("%s: %w", files.paths[i], err)
-		}
-		n := 0
-		for _, root := range p.cfg.Spaces {
-			if root != except && cfg.Space[filepath.Base(root)].Group == group {
-				n++
-			}
-		}
-		if n > most {
-			best, most = i, n
-		}
-	}
-	return best, nil
-}
 
 // EditFile rewrites the config file at path, the global config or a space's, with edit. A symlinked
 // file, as from dotfiles, has its target written, so it stays a symlink. The write is a rename from a
@@ -207,59 +83,6 @@ func tomlString(s string) string {
 	}
 	b.WriteByte('"')
 	return b.String()
-}
-
-// appendSpace is text with entry, a TOML value, added to the end of the top-level spaces array, in the
-// array's own style: on a line of its own, indented as the item before it, in a multi-line array, and
-// after a comma in a single-line one. Without a top-level spaces key, one is added before the first table,
-// and the comments right above it, or at the end.
-func appendSpace(text, entry string) (string, error) {
-	sc := scanner{s: text}
-	open, stop, err := sc.spacesArray()
-	switch {
-	case err != nil:
-		return "", err
-	case open >= 0:
-		return sc.appendItem(open, entry)
-	case stop >= len(text):
-		sep := ""
-		if text != "" && !strings.HasSuffix(text, "\n") {
-			sep = "\n"
-		}
-		return text + sep + "spaces = [" + entry + "]\n", nil
-	}
-	at := commentsAbove(text, lineStart(text, stop))
-	return text[:at] + "spaces = [" + entry + "]\n\n" + text[at:], nil
-}
-
-// spacesArray is where the top-level spaces array opens, or -1 without one, and then stop is where the
-// top-level keys end: the first table, or the end of the text.
-func (sc *scanner) spacesArray() (open, stop int, err error) {
-	text := sc.s
-	for {
-		i := sc.skipBlank(sc.i)
-		if i >= len(text) || text[i] == '[' {
-			return -1, i, nil
-		}
-		key, j, err := sc.key(i)
-		if err != nil {
-			return 0, 0, err
-		}
-		j = sc.skipSpace(j)
-		if j >= len(text) || text[j] != '=' {
-			return 0, 0, fmt.Errorf("line %d: expected = after the key", sc.line(j))
-		}
-		j = sc.skipSpace(j + 1)
-		if len(key) == 1 && key[0] == "spaces" {
-			if j >= len(text) || text[j] != '[' {
-				return 0, 0, fmt.Errorf("line %d: spaces is not a list", sc.line(j))
-			}
-			return j, 0, nil
-		}
-		if sc.i, err = sc.value(j); err != nil {
-			return 0, 0, err
-		}
-	}
 }
 
 // scanner reads just enough TOML to find the top-level keys and step over their values: strings, arrays

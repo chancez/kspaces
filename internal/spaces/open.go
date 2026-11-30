@@ -223,7 +223,7 @@ func OpenFromOverlay(cfg config.Config, wt Worktree, opts OpenOptions) error {
 	return OpenWorktree(cfg, st, wt, opts)
 }
 
-// FindWorktree is the worktree at path and its space, from any of the configured spaces, its file read as
+// FindWorktree is the worktree at path and its space, from any of the repositories kept, its file read as
 // cfg's, see ReadSpace.
 func FindWorktree(cfg config.Config, path string) (Space, Worktree, error) {
 	asked := path

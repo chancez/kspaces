@@ -1,10 +1,12 @@
 package tui
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -201,9 +203,12 @@ func TestSortMenu(t *testing.T) {
 // test's own.
 const orderConfig = "# Mine.\nspaces = [\n  \"/src/gr\", # work\n  # the terminal\n  \"/src/kitty\",\n  \"/src/docs\",\n  \"/src/broken\",\n]\n"
 
-// newConfig writes text as the config, and returns a function that reads it back.
+// newConfig writes text as the config, and returns a function that reads it back. The spaces it lists,
+// which kspaces no longer reads, this machine's server keeps, in their groups, as a host that had them in
+// its config now does.
 func newConfig(t *testing.T, text string) func() string {
 	t.Helper()
+	keepListed(t, text)
 	path := filepath.Join(t.TempDir(), "kspaces", "kspaces.toml")
 	t.Setenv("XDG_CONFIG_HOME", filepath.Dir(filepath.Dir(path)))
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -253,7 +258,7 @@ func TestMoveKeys(t *testing.T) {
 	e.press("J")
 	want := state{
 		Screen: screen(spacesTitle, "", gr[0], fix, dev, "", kitty, "", docs, "", broken),
-		Cursor: []string{dev}, Config: orderConfig, Order: map[string][]string{"/src/gr": {"fix", "dev"}},
+		Cursor: []string{dev}, Config: orderConfig, Kept: []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"}, Order: map[string][]string{"/src/gr": {"fix", "dev"}},
 	}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("J on dev:\n%#v\nwant\n%#v", got, want)
@@ -359,7 +364,7 @@ func TestDragSpace(t *testing.T) {
 
 	// kitty, on screen row 8, onto docs on 10.
 	e.pressOn("kitty", 9, 10)
-	want := state{screen(gr[0], gr[1], gr[2], "", docs, "", kitty, "", broken), []string{kitty}, orderConfig, nil}
+	want := state{screen(gr[0], gr[1], gr[2], "", docs, "", kitty, "", broken), []string{kitty}, orderConfig, []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("dragging kitty onto docs:\n%#v\nwant\n%#v", got, want)
 	}
@@ -545,5 +550,39 @@ func TestDragAdHocSpace(t *testing.T) {
 	want := []any{[]string{"notes", "scratch"}, []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken", "notes", "scratch"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// listedSpace is an entry of a config's spaces list in a test: "/src/gr", or { path = "/src/gr", group = "work" }.
+var listedSpace = regexp.MustCompile(`\{ path = "([^"]+)", group = "([^"]+)" \}|"(/src/[^"]+)"`)
+
+// keepListed has this machine's server keep the spaces text's spaces list names, in order, each in its
+// group, in the state directory the sidebar's test env gave it.
+func keepListed(t *testing.T, text string) {
+	t.Helper()
+	var kept []spaces.AdHocSpace
+	for _, m := range listedSpace.FindAllStringSubmatch(text, -1) {
+		if m[1] != "" {
+			kept = append(kept, spaces.AdHocSpace{Root: m[1], Group: m[2]})
+		} else {
+			kept = append(kept, spaces.AdHocSpace{Root: m[3]})
+		}
+	}
+	if len(kept) == 0 {
+		return
+	}
+	data, err := json.Marshal(map[string]any{"spaces": kept})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := state.Dir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "spaces.json"), data, 0o644); err != nil {
+		t.Fatal(err)
 	}
 }

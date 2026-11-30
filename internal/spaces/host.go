@@ -90,8 +90,6 @@ type Host interface {
 	NewSpace(a AdHocSpace) (AdHocSpace, error)
 	// RemoveSpace removes the host's ad hoc space name, ending the provider's sessions in it there.
 	RemoveSpace(name string) error
-	// RemoveConfigSpace takes the repository at root out of the host's config, see RemoveConfigSpace.
-	RemoveConfigSpace(root string) error
 	// EditSpaces changes the spaces and groups the host keeps, see SpaceEdit.
 	EditSpaces(e SpaceEdit) error
 	// CompleteDir are the host's directories prefix can be completed to, see CompleteDir.
@@ -405,7 +403,6 @@ func (h *LocalHost) NewSpace(a AdHocSpace) (AdHocSpace, error) {
 			return AdHocSpace{}, err
 		}
 	}
-	a.Config = false
 	// A directory to start in that is in a repository makes that repository's space, as one would mean
 	// it; any other, an ad hoc space starting there, named after it but for a name given.
 	if a.Root == "" && a.Dir != "" {
@@ -474,14 +471,7 @@ func (h *LocalHost) RemoveSpace(name string) error {
 	return err
 }
 
-// RemoveConfigSpace takes the repository at root out of the config here, and loads.
-func (h *LocalHost) RemoveConfigSpace(root string) error {
-	err := RemoveConfigSpace(h, root)
-	h.Load(true)
-	return err
-}
-
-// EditSpaces does e to the spaces and groups kept here, with the config's groups, and loads.
+// EditSpaces does e to the spaces and groups kept here, and loads.
 func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -498,17 +488,11 @@ func (h *LocalHost) EditSpaces(e SpaceEdit) error {
 			return err
 		}
 	}
-	configured := map[string][]string{}
-	for _, root := range cfg.Spaces {
-		if g := cfg.Space[filepath.Base(root)].Group; g != "" {
-			configured[g] = append(configured[g], root)
-		}
-	}
 	err = h.adHoc.edit(func(k *spacesFile) error {
 		if e.Op == EditHide {
-			e = e.byName(k, cfg)
+			e = e.byName(k)
 		}
-		return e.apply(k, configured)
+		return e.apply(k)
 	})
 	if err == nil && e.Op == EditRename {
 		// Its sessions, its layout and its kitty session's file here follow it.

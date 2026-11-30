@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -84,9 +83,6 @@ type SpaceSettings struct {
 	PRLayout string `toml:"pr_layout"`
 	// The layout the new worktree form opens a worktree for an issue with, see Config.IssueLayoutFor.
 	IssueLayout string `toml:"issue_layout"`
-	// The group the sidebar lists the space under, such as work; empty for none. Only the global config
-	// sets it: a group is about how every space is shown, which one space's own file has no say in.
-	Group string `toml:"group"`
 }
 
 // checkLayouts fills in the layouts' defaults and inputs and says what is wrong with the first that has a
@@ -121,14 +117,8 @@ func checkLayouts(cfg *Config) error {
 	if err := known("issue_layout", cfg.DefaultIssueLayout); err != nil {
 		return err
 	}
-	names := map[string]bool{}
-	for _, root := range cfg.Spaces {
-		names[filepath.Base(root)] = true
-	}
+	// A [space.NAME] table is of a space a host keeps, which the config does not list, so any name is one.
 	for _, name := range slices.Sorted(maps.Keys(cfg.Space)) {
-		if !names[name] {
-			return fmt.Errorf("space.%s: no space is named %s", name, name)
-		}
 		s := cfg.Space[name]
 		if err := known("space."+name+".layout", s.Layout); err != nil {
 			return err

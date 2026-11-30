@@ -261,11 +261,11 @@ func TestFreshLayout(t *testing.T) {
 	r.Commit("first")
 	linked := r.Worktree("dev", ".worktrees/dev")
 	name := filepath.Base(r.Dir)
-	cfg, err := config.Parse(fmt.Sprintf("spaces = [%q]\n", r.Dir) + agentConfig +
-		fmt.Sprintf("[space.%s]\nlayout = \"plain\"\nworktree_layout = \"agent\"\n", name))
+	cfg, err := config.Parse(agentConfig + fmt.Sprintf("[space.%s]\nlayout = \"plain\"\nworktree_layout = \"agent\"\n", name))
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.Spaces = []string{r.Dir}
 	space := LoadSpace(r.Dir)
 	type result struct {
 		Space, Worktree, Layout, Err string

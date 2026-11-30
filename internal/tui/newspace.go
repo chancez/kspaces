@@ -94,7 +94,7 @@ func (f *newSpaceForm) moveTo(delta int) tea.Cmd {
 }
 
 // problem is why the space cannot be made as typed, nil when it can: a name that is none, or, on this
-// machine, a configured space's, or a directory that is none. Another host's spaces and directories are
+// machine, a repository's space's, or a directory that is none. Another host's spaces and directories are
 // the host's to check, as this machine's config is not its.
 func (f *newSpaceForm) problem() error {
 	if g := f.chosenGroup(); g != "" {

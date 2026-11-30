@@ -18,7 +18,7 @@ import (
 // in the groups its config puts them in and with its config, and git's states of them kept by host and
 // path.
 func TestRemoteViews(t *testing.T) {
-	cfg := config.Config{Space: map[string]config.SpaceSettings{"homelab": {Group: "home"}}}
+	cfg := config.Config{}
 	state := gitstate.State{Status: &gitstate.Status{Changes: 3}, PR: &gh.PR{Number: 9}}
 	hosts := map[string]RemoteHost{
 		"white": {Data: &HostData{Config: &cfg, Spaces: []sharedSpace{
@@ -27,12 +27,13 @@ func TestRemoteViews(t *testing.T) {
 				{Path: "/home/me/homelab/.worktrees/dns", Branch: "dns", Session: "homelab@dns"},
 			}},
 			{Name: "broken", Root: "/home/me/broken", Err: "not a git repository"},
-		}, Git: map[string]gitstate.State{"/home/me/homelab": state}}, Err: "lost it a moment ago"},
+		}, Git: map[string]gitstate.State{"/home/me/homelab": state},
+			AdHoc: []AdHocSpace{{Root: "/home/me/homelab", Group: "home"}, {Root: "/home/me/broken"}}, Groups: []string{"home"}}, Err: "lost it a moment ago"},
 		"nas": {Err: "unreachable"},
 	}
 	views, git := RemoteViewsOf(hosts)
 	wantViews := map[string]RemoteView{
-		"white": {Loaded: true, Err: "lost it a moment ago", Spaces: []Space{
+		"white": {Loaded: true, Err: "lost it a moment ago", AdHoc: hosts["white"].Data.AdHoc, Groups: []string{"home"}, Spaces: []Space{
 			{Name: "homelab", Root: "/home/me/homelab", Group: "home", Config: &cfg, Worktrees: []Worktree{
 				{Path: "/home/me/homelab", Branch: "main", Session: "white:homelab", Host: "white"},
 				{Path: "/home/me/homelab/.worktrees/dns", Branch: "dns", Session: "white:homelab@dns", Host: "white"},

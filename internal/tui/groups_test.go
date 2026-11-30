@@ -25,13 +25,13 @@ func groupsFixture() spaces.Snapshot {
 	snap := fixture(time.Now())
 	cfg := *snap.Config
 	cfg.Spaces = []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"}
-	cfg.Space = map[string]config.SpaceSettings{"gr": {Group: "work"}, "docs": {Group: "work"}, "kitty": {Group: "personal"}}
-	cfg.Groups = []string{"work", "personal"}
 	snap.Config = &cfg
+	// The groups this machine's server keeps the spaces in.
+	groups := map[string]string{"gr": "work", "docs": "work", "kitty": "personal"}
 	for i := range snap.Spaces {
-		snap.Spaces[i].Group = cfg.Space[snap.Spaces[i].Name].Group
+		snap.Spaces[i].Group = groups[snap.Spaces[i].Name]
 	}
-	snap.Order.Groups = cfg.Groups
+	snap.Order.Groups = []string{"work", "personal"}
 	return snap
 }
 
@@ -298,7 +298,7 @@ func TestMoveKeysInGroup(t *testing.T) {
 		Kept           []string
 	}
 	now := func() state { return state{e.spacesScreen(), e.highlighted(), cfg(), keptOrder(t)} }
-	unmoved := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupDocs, "", homeHeader, groupKitty), []string{groupGr[0]}, orderConfig, nil}
+	unmoved := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupDocs, "", homeHeader, groupKitty), []string{groupGr[0]}, orderConfig, []string{"/src/gr", "/src/kitty", "/src/docs", "/src/broken"}}
 
 	e.m.Update(tea.FocusMsg{})
 	e.press("k", "K")
@@ -449,14 +449,14 @@ func TestHideSpace(t *testing.T) {
 		cmd()
 	}
 	want := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", homeHeader, groupKitty, "", headerLine(true, "HIDDEN", 30)),
-		[]string{"work:/src/docs (hidden)"}, nil}
+		[]string{"work:/src/gr", "personal:/src/kitty", "work:/src/docs (hidden)", ":/src/broken"}, nil}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("docs hidden:\n%#v\nwant\n%#v", got, want)
 	}
 
 	e.click(fmt.Sprintf(caretZone, e.hiddenRow()), tea.MouseLeft)
 	want = state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", homeHeader, groupKitty, "", headerLine(false, "HIDDEN", 30), "  "+groupDocs),
-		[]string{"work:/src/docs (hidden)"}, []string{"/src/docs", spaces.HiddenKey}}
+		[]string{"work:/src/gr", "personal:/src/kitty", "work:/src/docs (hidden)", ":/src/broken"}, []string{"/src/docs", spaces.HiddenKey}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("hidden spaces unfolded:\n%#v\nwant\n%#v", got, want)
 	}
@@ -473,7 +473,7 @@ func TestHideSpace(t *testing.T) {
 		cmd()
 	}
 	want = state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupDocs, "", homeHeader, groupKitty),
-		[]string{"work:/src/docs"}, []string{"/src/docs", spaces.HiddenKey}}
+		[]string{"work:/src/gr", "personal:/src/kitty", "work:/src/docs", ":/src/broken"}, []string{"/src/docs", spaces.HiddenKey}}
 	if got := now(); !reflect.DeepEqual(got, want) {
 		t.Errorf("docs shown again:\n%#v\nwant\n%#v", got, want)
 	}
@@ -484,7 +484,7 @@ func TestHideSpace(t *testing.T) {
 	if cmd := e.press("H"); cmd != nil {
 		cmd()
 	}
-	if got, want := keptHidden(t), []string{"work:/src/docs", "personal:/src/kitty (hidden)"}; !reflect.DeepEqual(got, want) {
+	if got, want := keptHidden(t), []string{"work:/src/gr", "personal:/src/kitty (hidden)", "work:/src/docs", ":/src/broken"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("H on kitty: kept %q, want %q", got, want)
 	}
 	// A linked worktree's row hides the worktree alone, into its space's hidden worktrees' row, folded.
@@ -493,7 +493,7 @@ func TestHideSpace(t *testing.T) {
 		cmd()
 	}
 	gotWt := []any{keptHidden(t), e.spacesScreen()[7:11]}
-	wantWt := []any{[]string{"work:/src/docs", "personal:/src/kitty (hidden)", "work:/src/gr [dev]"},
+	wantWt := []any{[]string{"work:/src/gr [dev]", "personal:/src/kitty (hidden)", "work:/src/docs", ":/src/broken"},
 		[]string{"\u25bc " + repoIcon + "gr main", "  " + branchIcon + "fix fix", "  \u25b6 1 hidden", ""}}
 	if !reflect.DeepEqual(gotWt, wantWt) {
 		t.Errorf("Hide worktree on gr@dev:\n%q\nwant\n%q", gotWt, wantWt)
@@ -528,7 +528,7 @@ func TestHideRemoteSpace(t *testing.T) {
 	}
 	hidden := slices.IndexFunc(e.m.rows, func(r spaces.Row) bool { return r.Group != nil && r.Group.Hidden && r.Host == "white" })
 	got := []any{edits, hidden >= 0 && e.m.rows[hidden].Folded, slices.ContainsFunc(e.m.rows, func(r spaces.Row) bool { return r.Space != nil && r.Space.Name == "homelab" })}
-	want := []any{[]spaces.SpaceEdit{{Op: spaces.EditHide, Key: "/home/me/homelab", Config: true, Hidden: true}}, true, false}
+	want := []any{[]spaces.SpaceEdit{{Op: spaces.EditHide, Key: "/home/me/homelab", Hidden: true}}, true, false}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -551,7 +551,7 @@ func TestMoveWithHidden(t *testing.T) {
 	unmoved := groupsScreen("", homeHeader, groupKitty, "", workHeader, groupGr[0], groupGr[1], groupGr[2], "", headerLine(false, "HIDDEN", 30),
 		"  \u25bc "+repoIcon+"docs main", "    \uf110  notes notes")
 	now := func() []any { return []any{e.spacesScreen(), keptOrder(t)} }
-	want := []any{unmoved, []string(nil)}
+	want := []any{unmoved, []string{"work:/src/gr", "personal:/src/kitty", "work:/src/docs", "/src/broken"}}
 
 	e.m.Update(tea.FocusMsg{})
 	e.press("k", "J")
@@ -638,7 +638,7 @@ func TestHideSelected(t *testing.T) {
 	e.clickRow(e.row("kitty"))
 	run(e.press("H"))
 	got := []any{keptHidden(t), e.m.selecting}
-	want := []any{[]string{"work:/src/gr [dev fix]", "personal:/src/kitty (hidden)"}, false}
+	want := []any{[]string{"work:/src/gr [dev fix]", "personal:/src/kitty (hidden)", "work:/src/docs", ":/src/broken"}, false}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("H on gr's worktrees and kitty: %q, want %q", got, want)
 	}
@@ -650,7 +650,7 @@ func TestHideSelected(t *testing.T) {
 	}
 	e.clickRow(e.row("kitty"))
 	run(e.clickButton("Unhide"))
-	if got, want := keptHidden(t), []string{"work:/src/gr [dev fix]", "personal:/src/kitty"}; !reflect.DeepEqual(got, want) {
+	if got, want := keptHidden(t), []string{"work:/src/gr [dev fix]", "personal:/src/kitty", "work:/src/docs", ":/src/broken"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Unhide on docs and kitty: kept %q, want %q", got, want)
 	}
 }

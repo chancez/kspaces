@@ -15,7 +15,7 @@ import (
 )
 
 // The view groups the provider's sessions no window shows, those it lists with no windows, by their
-// space. Its spaces that are no configured space's are sessions in no space, each a topic space, default
+// space. Its spaces that are no repository's space's are sessions in no space, each a topic space, default
 // among them.
 func TestViewDetached(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())

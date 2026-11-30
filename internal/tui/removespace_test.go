@@ -9,7 +9,7 @@ import (
 	"github.com/chancez/kspaces/internal/spaces"
 )
 
-// The remove space form says what goes: a configured space from the config, this machine's or another
+// The remove space form says what goes: a repository forgotten, this machine's or another
 // host's, its repository kept, or a topic space from the provider, its kitty sessions, and the provider's sessions as chosen; a topic space
 // the provider cannot remove is refused.
 func TestRemoveSpaceForm(t *testing.T) {

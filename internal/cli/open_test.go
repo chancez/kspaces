@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -23,7 +22,8 @@ func TestOpenNoLayout(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "kitten"), []byte(kitten), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	toml := fmt.Sprintf("spaces = [%q]\nlayout = \"two\"\n\n[[layouts]]\nname = \"two\"\ntabs = [{ panes = [{}, { split = \"right\" }] }]\n", r.Dir)
+	keepSpaces(t, r.Dir)
+	toml := "layout = \"two\"\n\n[[layouts]]\nname = \"two\"\ntabs = [{ panes = [{}, { split = \"right\" }] }]\n"
 	if err := os.MkdirAll(filepath.Join(config, "kspaces"), 0o755); err != nil {
 		t.Fatal(err)
 	}

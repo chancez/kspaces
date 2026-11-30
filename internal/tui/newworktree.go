@@ -119,7 +119,7 @@ func newBaseFieldsOf(th *look.Theme, space spaces.Space, branches []string) choi
 const spaceZone = "space"
 
 // newSpaceFields are the fields that choose the space a new worktree goes in, by root, the one at root
-// chosen: the configured spaces, in order. There is no choice when root is not one of them.
+// chosen: the repositories kept, in order. There is no choice when root is not one of them.
 func newSpaceFields(th *look.Theme, roots []string, root string) choiceFields[string] {
 	if !slices.Contains(roots, root) {
 		roots = nil

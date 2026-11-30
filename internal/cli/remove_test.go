@@ -176,7 +176,8 @@ func fakeRemoval(t *testing.T, root string) (func() []string, string) {
 			t.Fatal(err)
 		}
 	}
-	toml := fmt.Sprintf("spaces = [%q]\nsessions = %q\n", root, sessions)
+	keepSpaces(t, root)
+	toml := fmt.Sprintf("sessions = %q\n", sessions)
 	if err := os.MkdirAll(filepath.Join(config, "kspaces"), 0o755); err != nil {
 		t.Fatal(err)
 	}

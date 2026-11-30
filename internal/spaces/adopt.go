@@ -214,7 +214,7 @@ func adoptAfter(cfg config.Config, st kitty.State, wt Worktree) {
 	}
 }
 
-// spaceOfSession is the space a worktree's kitty session is of, its worktrees listed: a configured space
+// spaceOfSession is the space a worktree's kitty session is of, its worktrees listed: a repository's space
 // of this machine's, or of another host's for its copy, as its server has it, else a space of that one
 // session, as a topic or ad hoc space is.
 func spaceOfSession(cfg config.Config, session string) (Space, error) {

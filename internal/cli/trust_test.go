@@ -22,13 +22,13 @@ func TestTrust(t *testing.T) {
 	linked := r.Worktree("dev", ".worktrees/dev")
 	other := gittest.New(t)
 	other.Commit("first")
-	cfgDir, state := t.TempDir(), t.TempDir()
+	cfgDir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfgDir)
-	t.Setenv("XDG_STATE_HOME", state)
+	keepSpaces(t, r.Dir, other.Dir)
 	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte(fmt.Sprintf("spaces = [%q, %q]\n", r.Dir, other.Dir)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	file := filepath.Join(r.Dir, config.SpaceFileName)

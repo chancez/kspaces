@@ -68,18 +68,5 @@ func groupsOn(cfg config.Config, host string) []string {
 	if err != nil {
 		return nil
 	}
-	out := slices.Clone(hd.Groups)
-	if hd.Config != nil {
-		for _, g := range hd.Config.Groups {
-			if !slices.Contains(out, g) {
-				out = append(out, g)
-			}
-		}
-		for _, s := range hd.Config.Space {
-			if s.Group != "" && !slices.Contains(out, s.Group) {
-				out = append(out, s.Group)
-			}
-		}
-	}
-	return out
+	return slices.Clone(hd.Groups)
 }

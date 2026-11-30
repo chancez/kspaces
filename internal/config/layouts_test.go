@@ -138,9 +138,8 @@ tabs = [{ panes = [{ command = "claude" }, { command = "other", split = "right" 
 		{`pr_layout = "nope"`, `pr_layout is "nope", no layout has that name`},
 		{one("[{}]") + "[space.gr]\nissue_layout = \"nope\"", `space.gr.issue_layout is "nope", no layout has that name`},
 		{`issue_layout = "nope"`, `issue_layout is "nope", no layout has that name`},
-		{one("[{}]") + "[space.vim]\nlayout = \"a\"", "space.vim: no space is named vim"},
-		{`space = ["~/x"]`, "space must be [space.NAME] tables; the list of spaces is spaces"},
-		{"space = 1", "space must be [space.NAME] tables; the list of spaces is spaces"},
+		{`space = ["~/x"]`, "space must be [space.NAME] tables"},
+		{"space = 1", "space must be [space.NAME] tables"},
 	} {
 		_, err := Parse(c.in)
 		if got := errString(err); got != c.want {

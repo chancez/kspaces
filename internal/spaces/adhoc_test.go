@@ -14,7 +14,7 @@ import (
 	"github.com/chancez/kspaces/internal/gittest"
 )
 
-// An ad hoc space is named as cm names a space, and is not default nor a configured space.
+// An ad hoc space is named as cm names a space, and is not default nor a repository's space.
 func TestCheckAdHocName(t *testing.T) {
 	cfg := config.Config{Spaces: []string{"/src/gr"}}
 	got := map[string]bool{}
@@ -65,24 +65,22 @@ func TestAdHocSpaces(t *testing.T) {
 	}
 }
 
-// This machine's spaces are listed in the order and the groups it keeps: the configured spaces it holds
-// no place for first, in the config's order and groups, then each it keeps, an ad hoc space as a space of
-// its one session starting in its directory, a configured space where its place is, in its group there,
-// hidden as it is kept.
+// This machine's spaces are listed in the order and the groups it keeps, each it keeps a repository where
+// its root is, in its group, hidden as it is kept, an ad hoc space as a space of its one session starting
+// in its directory; a repository loaded with no place kept, as one kept a moment before, comes first.
 func TestKeptSpacesListed(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	cfg := &config.Config{Space: map[string]config.SpaceSettings{"docs": {Group: "work"}, "gr": {Group: "work"}}, Groups: []string{"work"}}
-	sh := Shared{Config: cfg,
+	sh := Shared{Config: &config.Config{},
 		Spaces: []sharedSpace{{Name: "gr", Root: "/src/gr"}, {Name: "docs", Root: "/src/docs"}},
-		AdHoc:  []AdHocSpace{{Name: "scratch", Dir: "/tmp/scratch", Group: "home"}, {Root: "/src/gr", Config: true, Hidden: true, HiddenWorktrees: []string{"old"}}, {Name: "notes", Hidden: true}},
-		Groups: []string{"home"},
+		AdHoc:  []AdHocSpace{{Name: "scratch", Dir: "/tmp/scratch", Group: "home"}, {Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}}, {Name: "notes", Hidden: true}},
+		Groups: []string{"home", "work"},
 	}
 	snap := sh.View(0)
 	got := []any{snap.Spaces, snap.Others, snap.Order.Groups}
 	want := []any{[]Space{
-		{Name: "docs", Root: "/src/docs", Group: "work"},
+		{Name: "docs", Root: "/src/docs"},
 		{Name: "scratch", Group: "home", Worktrees: []Worktree{{Session: "scratch", Path: "/tmp/scratch"}}},
-		{Name: "gr", Root: "/src/gr", Hidden: true, HiddenWorktrees: []string{"old"}},
+		{Name: "gr", Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}},
 		{Name: "notes", Hidden: true, Worktrees: []Worktree{{Session: "notes"}}},
 	}, []Space(nil), []string{"home", "work"}}
 	if !reflect.DeepEqual(got, want) {
@@ -178,8 +176,8 @@ func TestRemoveAdHocSpace(t *testing.T) {
 	})
 }
 
-// A repository this machine's server keeps is a space as a configured one is, to every command: the
-// config lists it after the files' own, once, and says it is kept.
+// The repositories this machine's server keeps are the config's spaces, to every command, the config's own
+// list ignored; an entry of a repository's space's place, from before, is one of them.
 func TestKeptRootsInConfig(t *testing.T) {
 	cfgDir, stateDir := t.TempDir(), t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfgDir)
@@ -191,17 +189,28 @@ func TestKeptRootsInConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := NewLocalHost("", filepath.Join(stateDir, "kspaces"))
-	for _, a := range []AdHocSpace{{Root: "/src/kitty"}, {Root: "/src/gr", Config: true}, {Name: "scratch"}} {
+	for _, a := range []AdHocSpace{{Root: "/src/kitty"}, {Name: "scratch"}} {
 		if err := h.adHoc.add(a); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// A repository's space's place, as a spaces file from before has it.
+	if err := h.adHoc.edit(func(k *spacesFile) error {
+		var old []AdHocSpace
+		if err := json.Unmarshal([]byte(`[{"root":"/src/gr","config":true}]`), &old); err != nil {
+			return err
+		}
+		k.Spaces = append(k.Spaces, old...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := []any{cfg.Spaces, cfg.Kept}
-	if want := []any{[]string{"/src/gr", "/src/kitty"}, []string{"/src/kitty"}}; !reflect.DeepEqual(got, want) {
+	got := []any{cfg.Spaces, cfg.Ignored}
+	if want := []any{[]string{"/src/kitty", "/src/gr"}, []string{"spaces"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
@@ -338,7 +347,7 @@ func TestSetDirChecked(t *testing.T) {
 func TestKeptAdHocOfRepositoryName(t *testing.T) {
 	loaded := []Space{{Name: "kspaces", Root: "/src/kspaces", Worktrees: []Worktree{{Session: "kspaces", Path: "/src/kspaces"}}}}
 	kept := []AdHocSpace{{Name: "kspaces", Dir: "/src/kspaces"}, {Root: "/src/kspaces", Group: "tools"}, {Name: "notes"}}
-	got := arrangeSpaces(loaded, kept, "", func(string) string { return "" })
+	got := arrangeSpaces(loaded, kept, "")
 	want := []Space{
 		{Name: "kspaces", Root: "/src/kspaces", Group: "tools", Worktrees: []Worktree{{Session: "kspaces", Path: "/src/kspaces"}}},
 		{Name: "notes", Worktrees: []Worktree{{Session: "notes"}}},

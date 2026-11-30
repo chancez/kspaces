@@ -214,7 +214,7 @@ func buildLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr
 }
 
 // freshLayout is the layout wt's session opens with afresh, its default, see config.LayoutFor, for a
-// worktree of a configured space, with that space, the worktree as git lists it and the config as the
+// worktree of a repository's space, with that space, the worktree as git lists it and the config as the
 // space sees it; ok false for none. A layout that needs an input it has no default for is not one to open
 // without asking: err says so.
 func freshLayout(global config.Config, wt Worktree) (cfg config.Config, space Space, found Worktree, lr LayoutRun, ok bool, err error) {

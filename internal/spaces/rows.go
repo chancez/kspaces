@@ -311,7 +311,7 @@ func mainSession(space Space) string {
 }
 
 // placeSessions sorts the sessions that are open or have a saved file but belong to no worktree, and the
-// sessions of topics, the provider's spaces that are no configured space's, whether or not they are either. One
+// sessions of topics, the provider's spaces that are no repository's space's, whether or not they are either. One
 // named SPACE@DIR after a space whose worktrees were listed is a missing worktree of that space, added to
 // its Missing in name order: its directory is gone, as when a worktree is removed while its session has
 // windows. The rest are returned as the others, such as the one kitty starts with, each a space of its
@@ -407,7 +407,7 @@ type Snapshot struct {
 	AdHoc []AdHocSpace
 	// The worktrees being created or removed, by GitKey, another host's too, see placePending.
 	Pending map[string]PendingOp
-	// The provider's sessions no kitty window shows, by space, which is a configured space's name or a
+	// The provider's sessions no kitty window shows, by space, which is a repository's space's name or a
 	// session's in no space; nil without a provider that lists them. Only the sidebar asks.
 	Detached map[string]Detached
 	// Every session the provider lists, those windows show too, for the hosts tab, see HostRows.

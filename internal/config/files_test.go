@@ -32,9 +32,7 @@ func configDir(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-const mainConfig = `groups = ["work", "tools"]
-spaces = [{ path = "~/gr", group = "tools" }]
-layout = "review"
+const mainConfig = `layout = "review"
 
 [worktrees]
 dir = ".wt"
@@ -44,10 +42,7 @@ name = "gr"
 run = ["gr"]
 `
 
-const workConfig = `spaces = ["~/work/api", { path = "~/work/web", group = "work" }]
-
-[space.api]
-group = "work"
+const workConfig = `[space.api]
 worktree_layout = "review"
 
 [worktrees]
@@ -66,7 +61,7 @@ func TestLoadFiles(t *testing.T) {
 	configDir(t, map[string]string{
 		"kspaces.toml":        mainConfig,
 		"conf.d/work.toml":    workConfig,
-		"conf.d/extra.toml":   "groups = [\"extra\"]\n",
+		"conf.d/extra.toml":   "[editor]\nvim = true\n",
 		".kspaces.toml.123":   "nope = 1\n",
 		"conf.d/.hidden.toml": "nope = 1\n",
 		"notes.txt":           "nope",
@@ -75,17 +70,17 @@ func TestLoadFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := Parse(`groups = ["work", "tools", "extra"]
-spaces = [{ path = "~/gr", group = "tools" }, "~/work/api", { path = "~/work/web", group = "work" }]
-layout = "review"
+	want, err := Parse(`layout = "review"
 
 [worktrees]
 dir = ".wt"
 branch_prefix = "pr/me"
 delete_branch = true
 
+[editor]
+vim = true
+
 [space.api]
-group = "work"
 worktree_layout = "review"
 
 [[commands]]
@@ -106,12 +101,12 @@ tabs = [{ panes = [{ command = "gr" }] }]
 
 // Without kspaces.toml the other files are the config; without any file, it is missing.
 func TestLoadFilesWithoutMain(t *testing.T) {
-	configDir(t, map[string]string{"conf.d/work.toml": "spaces = [\"~/api\"]\n"})
+	configDir(t, map[string]string{"conf.d/work.toml": "launch = [\"x\"]\n"})
 	got, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, _ := Parse("spaces = [\"~/api\"]\n")
+	want, _ := Parse("launch = [\"x\"]\n")
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)
 	}
@@ -138,10 +133,10 @@ func TestLoadFilesLegacy(t *testing.T) {
 	}
 }
 
-// A setting, a key of a space, a command, a layout or a group in two files is an error naming both; an
-// error in one file names it, and one of them all the directory.
+// A setting, a key of a space, a command or a layout in two files is an error naming both; an error in one
+// file names it, and one of them all the directory.
 func TestLoadFilesErrors(t *testing.T) {
-	main := "groups = [\"tools\"]\nspaces = [{ path = \"~/gr\", group = \"tools\" }]\n\n[worktrees]\ndir = \".wt\"\n\n[[commands]]\nname = \"gr\"\nrun = [\"gr\"]\n"
+	main := "[worktrees]\ndir = \".wt\"\n\n[space.gr]\nlayout = \"review\"\n\n[[commands]]\nname = \"gr\"\nrun = [\"gr\"]\n\n[[layouts]]\nname = \"review\"\ntabs = [{ panes = [{}] }]\n"
 	for _, c := range []struct {
 		work string
 		// Whether the error is work.toml's alone rather than the files'.
@@ -149,13 +144,10 @@ func TestLoadFilesErrors(t *testing.T) {
 		want string
 	}{
 		{"launch = [\"x\"]\n[worktrees]\ndir = \"w\"\n", false, "worktrees.dir is set both in kspaces.toml and in conf.d/work.toml; set it in one"},
-		{"[space.gr]\ngroup = \"work\"\n", false, "gr's group is set both in kspaces.toml and in conf.d/work.toml; set it in one"},
-		{"spaces = [{ path = \"~/other/gr\", group = \"work\" }]\n", false, "gr's group is set both in kspaces.toml and in conf.d/work.toml; set it in one"},
+		{"[space.gr]\nlayout = \"review\"\n", false, "gr's layout is set both in kspaces.toml and in conf.d/work.toml; set it in one"},
 		{"[[commands]]\nname = \"gr\"\nrun = [\"x\"]\n", false, "commands: gr is defined both in kspaces.toml and in conf.d/work.toml; define it in one"},
-		{"groups = [\"tools\"]\n", false, "groups: tools is listed both in kspaces.toml and in conf.d/work.toml; list it in one"},
-		{"[[layouts]]\nname = \"review\"\ntabs = [{ panes = [{ command = \"nope\" }] }]\n", false,
-			`layouts: review: tab 1 pane 1: command is "nope", no command has that name`},
-		{"[space.vim]\ngroup = \"work\"\n", false, "space.vim: no space is named vim"},
+		{"[[layouts]]\nname = \"other\"\ntabs = [{ panes = [{ command = \"nope\" }] }]\n", false,
+			`layouts: other: tab 1 pane 1: command is "nope", no command has that name`},
 		{"nope = 1\n", true, "unknown keys: nope"},
 	} {
 		dir := configDir(t, map[string]string{"kspaces.toml": main, "conf.d/work.toml": c.work})
@@ -166,32 +158,6 @@ func TestLoadFilesErrors(t *testing.T) {
 		if _, err := Load(); err == nil || err.Error() != where+": "+c.want {
 			t.Errorf("%q: %v", c.work, err)
 		}
-	}
-}
-
-// Moving spaces moves each file's among its own places; a group's spaces in two files keep the files'
-// order, so moving one before a space of an earlier file is an error that leaves both as they were.
-func TestSaveSpacesOrderFiles(t *testing.T) {
-	main := "groups = [\"work\"]\nspaces = [\"~/a\", { path = \"~/b\", group = \"work\" }]\n"
-	work := "spaces = [{ path = \"~/c\", group = \"work\" }, \"~/d\", { path = \"~/e\", group = \"work\" }]\n"
-	dir := configDir(t, map[string]string{"kspaces.toml": main, "conf.d/work.toml": work})
-	read := func() []string {
-		a, _ := os.ReadFile(filepath.Join(dir, "kspaces.toml"))
-		b, _ := os.ReadFile(filepath.Join(dir, "conf.d/work.toml"))
-		return []string{string(a), string(b)}
-	}
-	// The sidebar's order: the spaces in no group, then work's, e moved before c.
-	err := SaveSpacesOrder([]string{"/home/me/a", "/home/me/d", "/home/me/b", "/home/me/e", "/home/me/c"})
-	want := []string{main, "spaces = [\"~/d\", { path = \"~/e\", group = \"work\" }, { path = \"~/c\", group = \"work\" }]\n"}
-	if got := read(); err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("within files: %v\n%q\nwant %q", err, got, want)
-	}
-	err = SaveSpacesOrder([]string{"/home/me/a", "/home/me/d", "/home/me/e", "/home/me/b", "/home/me/c"})
-	if err == nil || err.Error() != "e cannot go before b: it is in conf.d/work.toml, whose spaces come after kspaces.toml's" {
-		t.Errorf("across files: %v", err)
-	}
-	if got := read(); !reflect.DeepEqual(got, want) {
-		t.Errorf("across files changed them: %q", got)
 	}
 }
 
@@ -222,36 +188,14 @@ func TestSaveLayoutFiles(t *testing.T) {
 	}
 }
 
-// A space in no group is added to kspaces.toml, which lists as many of those as work.toml, checked with the
-// other files, which can say it is a space already.
-func TestSaveSpaceFiles(t *testing.T) {
-	dir := configDir(t, map[string]string{
-		"kspaces.toml":     "layout = \"review\"\nspaces = [\"~/a\"]\n",
-		"conf.d/work.toml": "spaces = [\"~/b\"]\n\n[[layouts]]\nname = \"review\"\ntabs = [{ panes = [{}] }]\n",
-	})
-	if err := SaveSpace("/home/me/b", ""); err == nil || err.Error() != filepath.Join(dir, "kspaces.toml")+": ~/b is already a space" {
-		t.Errorf("listed by work.toml: %v", err)
-	}
-	if err := SaveSpace("/home/me/c", ""); err != nil {
-		t.Fatal(err)
-	}
-	got, _ := os.ReadFile(filepath.Join(dir, "kspaces.toml"))
-	if want := "layout = \"review\"\nspaces = [\"~/a\", \"~/c\"]\n"; string(got) != want {
-		t.Errorf("got %q\nwant %q", got, want)
-	}
-}
-
 // The overlays of the environments, in KSPACES_ENV's order, then kspaces.local.toml, come after the other
 // files and take the place of what they set: a setting, a key of a space, a command or layout called the
-// same. Their spaces are added, and a group listed before stays where it was. An environment not listed
-// is left out.
+// same. An environment not listed is left out.
 func TestLoadOverlays(t *testing.T) {
 	configDir(t, map[string]string{
 		"kspaces.toml":     mainConfig,
 		"conf.d/work.toml": workConfig,
-		"kspaces.mbp.toml": `groups = ["work", "home"]
-spaces = [{ path = "~/home/nas", group = "home" }]
-layout = "shell"
+		"kspaces.mbp.toml": `layout = "shell"
 
 [worktrees]
 dir = ".mbp"
@@ -271,7 +215,7 @@ name = "shell"
 tabs = [{ panes = [{}] }]
 `,
 		"kspaces.desk.toml":  "[worktrees]\ndir = \".desk\"\n",
-		"kspaces.other.toml": "spaces = [\"~/other\"]\n",
+		"kspaces.other.toml": "[worktrees]\ndir = \".other\"\n",
 		"kspaces.local.toml": "[sidebar]\nwidth = 32\n",
 	})
 	t.Setenv(EnvVar, "desk,mbp")
@@ -279,9 +223,7 @@ tabs = [{ panes = [{}] }]
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := Parse(`groups = ["work", "tools", "home"]
-spaces = [{ path = "~/gr", group = "tools" }, "~/work/api", { path = "~/work/web", group = "work" }, { path = "~/home/nas", group = "home" }]
-layout = "shell"
+	want, err := Parse(`layout = "shell"
 
 [worktrees]
 dir = ".mbp"
@@ -292,7 +234,6 @@ delete_branch = true
 width = 32
 
 [space.api]
-group = "work"
 worktree_layout = "shell"
 
 [[commands]]

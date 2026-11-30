@@ -14,7 +14,7 @@ import (
 )
 
 // removeSpaceForm shows what removing a space does, see spaces.RemoveSpace, and starts it when confirmed:
-// for a configured space taking it out of the config, its repository left alone; for a topic space
+// for a repository forgetting it, the repository left alone; for a topic space
 // removing the provider's space; either way closing its kitty sessions and forgetting their files, and
 // doing what is chosen to the provider's sessions in it. It is meant for a kitty popup, like the remove
 // worktree form.

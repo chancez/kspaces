@@ -465,7 +465,7 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if e, ok := errors.AsType[*spaces.PendingError](m.failed); ok && m.busy[e.Pending.Path] == "" {
 				m.failed = nil
 			}
-			m.kitty.Statuses = spaces.Shown(m.cfg, m.hidden, msg.Remotes, m.statuses)
+			m.kitty.Statuses = spaces.Shown(m.spaces, m.hidden, msg.Remotes, m.statuses)
 			m.order = msg.Order
 			m.git = msg.Git
 			m.detached, m.caps, m.providerSpaces, m.sessions, m.remotes = msg.Detached, msg.Caps, msg.ProviderSpaces, msg.Sessions, msg.Remotes

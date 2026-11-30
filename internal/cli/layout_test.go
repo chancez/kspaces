@@ -18,11 +18,11 @@ func TestLayoutSave(t *testing.T) {
 	r.Commit("first")
 	cfgDir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfgDir)
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	keepSpaces(t, r.Dir)
 	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), []byte(fmt.Sprintf("spaces = [%q]\n", r.Dir)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	// A kitten whose kitty has no windows.

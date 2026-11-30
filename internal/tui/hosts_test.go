@@ -397,7 +397,7 @@ func TestByHostNewSpace(t *testing.T) {
 }
 
 // whiteSpacesFixture is remoteFixture with white keeping the ad hoc space scratch after homelab, its
-// configured space, both in no group.
+// repository's space, both in no group.
 func whiteSpacesFixture() spaces.Snapshot {
 	snap := remoteFixture()
 	rv := snap.Remotes["white"]
@@ -408,14 +408,14 @@ func whiteSpacesFixture() spaces.Snapshot {
 }
 
 // K and J move another host's space among its spaces, as on this machine's: the rows show it at once, and
-// the host's server keeps the order, its configured spaces placed there with the rest. A drag stays among
+// the host's server keeps the order. A drag stays among
 // the host's own rows: let go on this machine's, nothing moves.
 func TestByHostMoveSpace(t *testing.T) {
 	e := newSidebarEnv(t)
 	var edits []string
 	was := queueEdit
 	queueEdit = func(_ *spaces.Poller, host string, ed spaces.SpaceEdit) <-chan error {
-		edits = append(edits, fmt.Sprintf("%s %s %q %q", host, ed.Op, ed.Keys, ed.Configs))
+		edits = append(edits, fmt.Sprintf("%s %s %q", host, ed.Op, ed.Keys))
 		done := make(chan error, 1)
 		done <- nil
 		return done
@@ -435,7 +435,7 @@ func TestByHostMoveSpace(t *testing.T) {
 		}
 	}
 	cmd()
-	want := []any{[]string{"scratch", "homelab"}, []string{`white arrange ["scratch" "/home/me/homelab"] ["/home/me/homelab"]`}}
+	want := []any{[]string{"scratch", "homelab"}, []string{`white arrange ["scratch" "/home/me/homelab"]`}}
 	if got := []any{order, edits}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

@@ -290,7 +290,7 @@ var (
 			return spaces.AskCleanup(*snap.Config, snap.Kitty, r.Space.Root)
 		},
 	}
-	// rowRemoveSpace removes a space: a configured one from the config, a topic space from the provider,
+	// rowRemoveSpace removes a space: a repository forgotten by its host, a topic space from the provider,
 	// with what becomes of the provider's sessions in it chosen in its form.
 	// rowRenameSpace changes an ad hoc space, this machine's or another host's: its name, which its form
 	// refuses while it has windows open here, and its directory.

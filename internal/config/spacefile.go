@@ -54,8 +54,8 @@ type spaceFileWorktrees struct {
 }
 
 // globalOnly are the global config's keys a space file cannot have: they are about every space, or name
-// spaces, which a space's own file has no say in. group is a space table's, there for a file that sets it
-// at its top, as it sets its layouts.
+// spaces, which a space's own file has no say in. group is its host's
+// server's to keep, there for a file that sets it at its top, as it sets its layouts.
 var globalOnly = []string{"spaces", "launch", "sessions", "provider", "keeper", "sidebar", "kitty", "editor", "space", "groups", "group", "hosts"}
 
 // ParseSpaceFile reads a space file, its commands checked as the global config's are. Its layouts are
@@ -85,7 +85,7 @@ func ParseSpaceFile(data string) (SpaceFile, error) {
 	case slices.Contains(global, "space"):
 		return SpaceFile{}, fmt.Errorf("space tables are for the global config; a space's file sets its own layout, worktree_layout, pr_layout and issue_layout at the top")
 	case slices.Contains(global, "group"):
-		return SpaceFile{}, fmt.Errorf("a space's group is set in the global config, as group in its [space.NAME]")
+		return SpaceFile{}, fmt.Errorf("a space's group is kept by its host's kspaces server, see kspaces group")
 	case len(global) > 0:
 		return SpaceFile{}, fmt.Errorf("only the global config can have %s", strings.Join(global, ", "))
 	case len(unknown) > 0:
@@ -143,14 +143,12 @@ func (cfg Config) WithSpace(name string, f SpaceFile) (Config, error) {
 		if out.Space == nil {
 			out.Space = map[string]SpaceSettings{}
 		}
-		// The file's linked default falls back on its own main one before the space table's. The group is
-		// the table's alone.
+		// The file's linked default falls back on its own main one before the space table's.
 		out.Space[name] = SpaceSettings{
 			Layout:         cmp.Or(f.Layout, s.Layout),
 			WorktreeLayout: cmp.Or(f.WorktreeLayout, f.Layout, s.WorktreeLayout),
 			PRLayout:       cmp.Or(f.PRLayout, s.PRLayout),
 			IssueLayout:    cmp.Or(f.IssueLayout, s.IssueLayout),
-			Group:          s.Group,
 		}
 	}
 	if f.Dir != nil {

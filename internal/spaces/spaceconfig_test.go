@@ -21,10 +21,11 @@ func TestSpaceFileTrust(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	r := gittest.New(t)
 	r.Commit("first")
-	cfg, err := config.Parse(fmt.Sprintf("spaces = [%q]\n", r.Dir))
+	cfg, err := config.Parse("")
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.Spaces = []string{r.Dir}
 	name, file := filepath.Base(r.Dir), filepath.Join(r.Dir, config.SpaceFileName)
 	worktrees := LoadSpace(r.Dir).Worktrees
 	space := func(c *config.Config, untrusted bool) Space {
@@ -78,11 +79,19 @@ func TestBrokenSpaceFile(t *testing.T) {
 	broken, good := gittest.New(t), gittest.New(t)
 	broken.Commit("first")
 	good.Commit("first")
-	text := fmt.Sprintf("spaces = [%q, %q]\n", broken.Dir, good.Dir)
 	if err := os.MkdirAll(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "kspaces"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "kspaces", "kspaces.toml"), []byte(text), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "kspaces", "kspaces.toml"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Both kept by this machine's server, as its spaces file says.
+	state := filepath.Join(os.Getenv("XDG_STATE_HOME"), "kspaces")
+	if err := os.MkdirAll(state, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	kept := fmt.Sprintf(`{"spaces":[{"dir":%q,"repo":true},{"dir":%q,"repo":true}]}`, broken.Dir, good.Dir)
+	if err := os.WriteFile(filepath.Join(state, "spaces.json"), []byte(kept), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	file := filepath.Join(broken.Dir, config.SpaceFileName)
@@ -93,10 +102,11 @@ func TestBrokenSpaceFile(t *testing.T) {
 	if err := Trust(file, data); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Parse(text)
+	cfg, err := config.Parse("")
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.Spaces = []string{broken.Dir, good.Dir}
 	// A kitten that fails, so no kitty is asked for its windows, an error of their own.
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "kitten"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
@@ -129,10 +139,11 @@ func TestSaveSpaceLayout(t *testing.T) {
 	r := gittest.New(t)
 	r.Commit("first")
 	linked := r.Worktree("dev", ".worktrees/dev")
-	global, err := config.Parse(fmt.Sprintf("spaces = [%q]\n\n[[commands]]\nname = \"review\"\nrun = [\"gr\"]\n", r.Dir))
+	global, err := config.Parse("[[commands]]\nname = \"review\"\nrun = [\"gr\"]\n")
 	if err != nil {
 		t.Fatal(err)
 	}
+	global.Spaces = []string{r.Dir}
 	space := ReadSpace(global, r.Dir)
 	file := filepath.Join(r.Dir, config.SpaceFileName)
 	exclude := filepath.Join(r.Dir, ".git", "info", "exclude")
@@ -251,10 +262,11 @@ func TestSaveSpaceLayoutOnHost(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	r := gittest.New(t)
 	r.Commit("first")
-	cfg, err := config.Parse(fmt.Sprintf("spaces = [%q]\n\n[[commands]]\nname = \"review\"\nrun = [\"gr\"]\n", r.Dir))
+	cfg, err := config.Parse("[[commands]]\nname = \"review\"\nrun = [\"gr\"]\n")
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.Spaces = []string{r.Dir}
 	data, err := json.Marshal(config.Layout{Name: "review", Tabs: []config.LayoutTab{{Panes: []config.Pane{{Command: "review"}}}}})
 	if err != nil {
 		t.Fatal(err)

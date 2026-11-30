@@ -1,9 +1,6 @@
 package spaces
 
 import (
-	"path/filepath"
-	"slices"
-
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/state"
@@ -41,24 +38,6 @@ func EditOn(cfg config.Config, host string, e SpaceEdit) error {
 		})
 	}
 	return nil
-}
-
-// ImportConfig has this machine's server keep the spaces the config lists, as repositories of its own,
-// in their groups and order, and the config's groups, see EditImport, so the config need no longer list
-// them. It is how many it imported.
-func ImportConfig(cfg config.Config) (int, error) {
-	var roots []string
-	groups := map[string]string{}
-	for _, root := range cfg.Spaces {
-		if slices.Contains(cfg.Kept, root) {
-			continue
-		}
-		roots = append(roots, root)
-		if g := cfg.Space[filepath.Base(root)].Group; g != "" {
-			groups[root] = g
-		}
-	}
-	return len(roots), EditOn(cfg, "", SpaceEdit{Op: EditImport, Keys: roots, Groups: groups, Names: cfg.Groups})
 }
 
 // AskNewGroup opens the form that makes a group on host, "" for this machine, in a popup as

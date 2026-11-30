@@ -100,7 +100,7 @@ func TestNewSpaceForm(t *testing.T) {
 	}
 }
 
-// Another host's space may have a name this machine's configured space has: only the host checks it
+// Another host's space may have a name this machine's repository's space has: only the host checks it
 // against its own.
 func TestNewSpaceFormOtherHostsNames(t *testing.T) {
 	cfg := config.Config{Spaces: []string{"/home/me/.dotfiles"}}
@@ -111,7 +111,7 @@ func TestNewSpaceFormOtherHostsNames(t *testing.T) {
 		typeInto(f, ".dotfiles")
 		got = append(got, fmt.Sprint(f.problem()))
 	}
-	if want := []string{".dotfiles is a configured space", "<nil>"}; !reflect.DeepEqual(got, want) {
+	if want := []string{".dotfiles is a repository's space", "<nil>"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

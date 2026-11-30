@@ -58,7 +58,7 @@ func TestPlanMoves(t *testing.T) {
 		t.Errorf("planMoves() = %#v\nwant %#v", got, want)
 	}
 
-	// A space no configured space is, a topic space, is a session of its own name.
+	// A space no repository's space is, a topic space, is a session of its own name.
 	topic := ProviderSession{ID: "@cccc", Space: "scratch", Windows: []int{3}}
 	if got, want := planMoves([]ProviderSession{topic}, nil, kitty.State{}, data, 1),
 		[]spaceMove{{Window: 3, Session: topic, Target: Worktree{Session: "scratch"}}}; !reflect.DeepEqual(got, want) {
