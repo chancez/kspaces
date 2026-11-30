@@ -208,11 +208,16 @@ var (
 	rowSaveAsLayout = &rowAction{
 		title:   "Save as layout",
 		section: sectionSession,
+		// Another host's copy's too, to its space's own file there, which that host writes.
+		remote: true,
 		// A worktree's session with windows to save, whose cwds are templates of the worktree's.
 		applies: func(snap spaces.Snapshot, r spaces.Row) bool {
 			return !r.Other && !r.Absent() && r.Worktree != nil && snap.Kitty.Windows[r.Worktree.Session] > 0
 		},
 		ask: func(snap spaces.Snapshot, r spaces.Row) error {
+			if r.Remote() {
+				return spaces.AskSaveLayoutCopy(*snap.Config, snap.Kitty, r.Worktree.Host, r.Worktree.Path)
+			}
 			return spaces.AskSaveLayout(*snap.Config, snap.Kitty, r.Worktree.Path)
 		},
 	}

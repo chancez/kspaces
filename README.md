@@ -264,7 +264,8 @@ kspaces run NAME [PATH...]  run a configured command in the worktrees at PATH or
 kspaces run [PATH...] -- ARGS...  run the command line ARGS the same way, without a form
 kspaces layout NAME [PATH]  open a configured layout's tabs in the worktree's session, in a form, as run
 kspaces layout save [NAME] [PATH]  save the session's tabs as a layout, choosing what each pane runs in a
-  --tab                  form; --tab saves only this tab
+  --tab, --host HOST     form; --tab saves only this tab; --host to HOST's copy of the space's own file,
+                         PATH its worktree's path or session there
 kspaces close [SESSION...]  close every window of the sessions, after confirming; with the session saver,
                          keeping them to open again
 kspaces suspend [SESSION...]  stop what runs in the sessions and close them, keeping them, and with a

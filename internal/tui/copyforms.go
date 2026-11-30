@@ -798,22 +798,42 @@ func copyWorktree(h spaces.Host, host, query string) (spaces.Worktree, int, erro
 		return spaces.Worktree{}, 0, fmt.Errorf("asking %s: %w", host, err)
 	}
 	views, git := spaces.RemoteViewsOf(map[string]spaces.RemoteHost{host: {Data: &hd}})
-	for _, s := range views[host].Spaces {
-		for i, wt := range s.Worktrees {
-			if wt.Path != query && wt.Session != spaces.CopyName(host, query) {
-				continue
+	s, wt, err := copyIn(views[host], host, query)
+	if err != nil {
+		return spaces.Worktree{}, 0, err
+	}
+	if wt.Path == s.Worktrees[0].Path {
+		return spaces.Worktree{}, 0, fmt.Errorf("%s is the main worktree of %s on %s, which cannot be removed", wt.Path, s.Name, host)
+	}
+	changes := -1
+	if st := git[spaces.GitKey(wt)].Status; st != nil {
+		changes = st.Changes
+	}
+	return wt, changes, nil
+}
+
+// findCopy is the worktree of host, h, at the path query there, or whose session there query is, the main
+// one too, and its space.
+func findCopy(h spaces.Host, host, query string) (spaces.Space, spaces.Worktree, error) {
+	hd, err := h.Load(false)
+	if err != nil {
+		return spaces.Space{}, spaces.Worktree{}, fmt.Errorf("asking %s: %w", host, err)
+	}
+	views, _ := spaces.RemoteViewsOf(map[string]spaces.RemoteHost{host: {Data: &hd}})
+	return copyIn(views[host], host, query)
+}
+
+// copyIn is the worktree of v, host's view, at the path query there, or whose session there query is, and
+// its space.
+func copyIn(v spaces.RemoteView, host, query string) (spaces.Space, spaces.Worktree, error) {
+	for _, s := range v.Spaces {
+		for _, wt := range s.Worktrees {
+			if wt.Path == query || wt.Session == spaces.CopyName(host, query) {
+				return s, wt, nil
 			}
-			if i == 0 {
-				return spaces.Worktree{}, 0, fmt.Errorf("%s is the main worktree of %s on %s, which cannot be removed", wt.Path, s.Name, host)
-			}
-			changes := -1
-			if st := git[spaces.GitKey(wt)].Status; st != nil {
-				changes = st.Changes
-			}
-			return wt, changes, nil
 		}
 	}
-	return spaces.Worktree{}, 0, fmt.Errorf("%s has no worktree %s", host, query)
+	return spaces.Space{}, spaces.Worktree{}, fmt.Errorf("%s has no worktree %s", host, query)
 }
 
 // copyNewSubject is the new worktree form of another host's copy, and copyRemoveSubject its remove form.

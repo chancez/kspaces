@@ -348,6 +348,12 @@ func AskSaveLayout(cfg config.Config, st kitty.State, path string) error {
 	return launchForm(cfg, st, listPanel, "layout", "save", "", path)
 }
 
+// AskSaveLayoutCopy opens the save layout form of host's copy of the worktree at path there, or whose
+// session there path is, in a popup as AskSaveLayout's.
+func AskSaveLayoutCopy(cfg config.Config, st kitty.State, host, path string) error {
+	return launchForm(cfg, st, listPanel, "layout", "save", "--host", host, "", path)
+}
+
 // AskCloseSession opens the form that confirms closing sessions, in a popup as NewWorktree's, or as
 // AskCleanup's for several, which the form lists.
 func AskCloseSession(cfg config.Config, st kitty.State, sessions ...string) error {

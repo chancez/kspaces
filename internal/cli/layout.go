@@ -64,6 +64,7 @@ func (a *app) layoutCommand() *cobra.Command {
 func (a *app) layoutSaveCommand() *cobra.Command {
 	var tab bool
 	var window int
+	var host string
 	cmd := &cobra.Command{
 		Use:   "save [NAME] [PATH]",
 		Short: "Save the tabs of the session of the worktree at PATH, the current directory's by default, as the layout NAME in the config, after choosing what each pane runs in a form",
@@ -73,7 +74,14 @@ func (a *app) layoutSaveCommand() *cobra.Command {
 				return errors.New("--from saves the session of the window's worktree, named in the form; give no NAME or PATH")
 			}
 			if window != 0 {
-				return a.popupForWorktree(window, func(cfg config.Config, st kitty.State, _ spaces.Space, wt spaces.Worktree) error {
+				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
+					if h, session, ok := spaces.HostCopy(cfg, st.Current); ok {
+						return spaces.AskSaveLayoutCopy(cfg, st, h, session)
+					}
+					_, wt, err := spaces.Current(cfg, st)
+					if err != nil {
+						return err
+					}
 					return spaces.AskSaveLayout(cfg, st, wt.Path)
 				})
 			}
@@ -88,11 +96,19 @@ func (a *app) layoutSaveCommand() *cobra.Command {
 			if len(args) > 1 {
 				dir = args[1]
 			}
+			if host != "" {
+				if len(args) < 2 {
+					return errors.New("--host needs the worktree on that host, its path or session there")
+				}
+				return tui.SaveCopyLayoutForm(cmd.Context(), cfg, host, dir, name, tab)
+			}
 			return tui.SaveLayoutForm(cmd.Context(), cfg, dir, name, tab)
 		},
 	}
 	cmd.Flags().BoolVar(&tab, "tab", false, "save this tab alone: the one kspaces runs in, if the session's, else the session's most recently focused")
 	a.fromFlag(cmd, &window, "the worktree of its session")
+	cmd.Flags().StringVar(&host, "host", "", "save the session of this host's copy of the worktree at PATH there, or whose session there PATH is, to its space's own file there, one of [hosts]")
 	cmd.MarkFlagsMutuallyExclusive("from", "tab")
+	cmd.MarkFlagsMutuallyExclusive("from", "host")
 	return cmd
 }

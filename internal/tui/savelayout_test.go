@@ -456,3 +456,68 @@ func TestSaveLayoutFormDraft(t *testing.T) {
 		t.Errorf("cleared to\n%v\nwant\n%v", got, blank)
 	}
 }
+
+// savingHost is a host whose space file has the layout watch, recording the layouts it is asked to save.
+type savingHost struct {
+	spaces.Host
+	saved *[]string
+}
+
+func (h savingHost) SaveSpaceLayout(root string, l config.Layout, replace, exclude bool) error {
+	*h.saved = append(*h.saved, fmt.Sprintf("%s %s %d %v %v", root, l.Name, len(l.Tabs), replace, exclude))
+	return nil
+}
+
+// Another host's copy saves its session as a layout in its space's own file there alone, which its host
+// writes: a name the file there has asks to replace it, and one it has not is added, the file made and
+// kept out of git when it has none.
+func TestSaveLayoutToCopy(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	body := saveConfig[strings.Index(saveConfig, "[[commands]]"):strings.Index(saveConfig, "[space.gr]")]
+	hostCfg, err := config.Parse(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wt := spaces.Worktree{Path: "/home/me/homelab", Session: "white:homelab", Host: "white"}
+	space := spaces.Space{Name: "homelab", Root: "/home/me/homelab", Config: &hostCfg, Worktrees: []spaces.Worktree{wt}}
+	saved := new([]string)
+	form := func(file spaces.SpaceFile) *saveLayoutForm {
+		f := newSaveLayoutForm(config.Config{}, space, wt, capturedTabs, 1, "watch", true)
+		copySaveTarget(f, savingHost{saved: saved}, file)
+		f.Update(tea.WindowSizeMsg{Width: 70, Height: 30})
+		return f
+	}
+	there := form(spaces.SpaceFile{Path: "/home/me/homelab/.kspaces.toml", Exists: true, Data: []byte("[[layouts]]\nname = \"watch\"\ntabs = [{ panes = [{}] }]\n")})
+	screen := formScreen(there)
+	there.Update(keyMsg("enter"))
+	asked := formScreen(there)[11]
+	_, cmd := there.Update(keyMsg("y"))
+	there.Update(cmd())
+	missing := form(spaces.SpaceFile{Path: "/home/me/homelab/.kspaces.toml"})
+	_, cmd = missing.Update(keyMsg("enter"))
+	missing.Update(cmd())
+	type result struct {
+		Screen []string
+		Asked  string
+		Saved  []string
+	}
+	got := result{screen, asked, *saved}
+	want := result{
+		Screen: []string{
+			"", "  Save white:homelab as a layout", "",
+			"  name       watch",
+			"  save       < this tab >",
+			"  tab 1, pane 1: make watch {x}",
+			"  runs       < run >",
+			"  run        make watch {{x}}",
+			"", "  Adds 1 tab to homelab's .kspaces.toml on white", "",
+			"   Save enter    Cancel esc   tab next field", "",
+		},
+		Asked: "  A layout called watch exists. Replace it?",
+		Saved: []string{"/home/me/homelab watch 1 true false", "/home/me/homelab watch 1 false true"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%q\nwant\n%q", got, want)
+	}
+}

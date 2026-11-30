@@ -577,7 +577,9 @@ own session, else the session's most recently focused. `save to` says where: `SP
 space's [own config](kitty.md#per-space-config), at first, or `the global config`, kspaces.toml. A space
 file that is not there yet is made, and a box below, `keep out of git (adds it to .git/info/exclude)`,
 ticked at first, `space` or a click to change, adds it to the repository's `info/exclude`; one that is
-there but not trusted is refused, and the form says so under the field. Below them a line for each pane of
+there but not trusted is refused, and the form says so under the field. On another host's copy it saves to
+the space's file there alone, `SPACE's .kspaces.toml on HOST`, which that host writes and trusts, and its
+`info/exclude` there (`kspaces layout save --host HOST [NAME] PATH`). Below them a line for each pane of
 the tabs saved, `tab 1, pane 2: claude --resume abc`, saying what runs there now, then `runs`, chosen as
 `command` is in the forms above: a configured command, the space's own included, at first the one whose
 program is what runs there, as `claude --resume abc` is the `claude` command; `run`, at first for anything

@@ -58,6 +58,10 @@ type saveLayoutForm struct {
 	zones   map[string][]look.Zone
 	buttons controls[*saveLayoutForm]
 	kept    drafts
+	// path is where the space's own file is, on the copy's host for another host's copy, whose host
+	// saves to it; saveSpace saves the layout there, as SaveSpaceLayout says.
+	path      string
+	saveSpace func(l config.Layout, replace, exclude bool) error
 }
 
 // paneChoice is what a saved pane can run: a configured command by name, its command line as run, or the
@@ -94,10 +98,16 @@ func (c paneChoice) name() string {
 type layoutSavedMsg struct{ err error }
 
 // newSaveLayoutForm is the form for saving tabs, wt's session's, a worktree of space, as the layout called
-// name, this tab alone when only says so, with global the global config.
+// name, this tab alone when only says so, with global the global config. For another host's copy the
+// layout goes to the space's own file there alone, which the caller reads and saves to, see
+// SaveCopyLayoutForm.
 func newSaveLayoutForm(global config.Config, space spaces.Space, wt spaces.Worktree, tabs []spaces.CapturedTab, this int, name string, only bool) *saveLayoutForm {
 	th, cfg := look.New(true), space.ConfigOf(global)
-	f := &saveLayoutForm{th: th, cfg: cfg, global: global, space: space, wt: wt, tabs: tabs, this: this, name: newLineField(th, "required"), exclude: true}
+	f := &saveLayoutForm{th: th, cfg: cfg, global: global, space: space, wt: wt, tabs: tabs, this: this, name: newLineField(th, "required"), exclude: true,
+		path: space.ConfigPath()}
+	f.saveSpace = func(l config.Layout, replace, exclude bool) error {
+		return spaces.SaveSpaceLayout(global, space, l, replace, exclude)
+	}
 	f.name.fill(name)
 	scope := everyTab
 	if only {
@@ -106,16 +116,15 @@ func newSaveLayoutForm(global config.Config, space spaces.Space, wt spaces.Workt
 	plain := func(s string) string { return s }
 	none := func(string) []config.Input { return nil }
 	f.scope = newChoiceFields(th, scopeZone, []string{thisTab, everyTab}, plain, none, nil, false, nil, scope, nil, nil)
-	// The space's file first, so a layout of one repository stays out of the global config.
-	f.target = newChoiceFields(th, targetZone, []string{space.Name + "'s " + config.SpaceFileName, globalTarget}, plain, none, nil, false, nil, "", nil, nil)
-	if data, err := os.ReadFile(space.ConfigPath()); err == nil {
-		f.own.exists = true
-		if file, err := config.ParseSpaceFile(string(data)); err == nil {
-			for _, l := range file.Layouts {
-				f.own.layouts = append(f.own.layouts, l.Name)
-			}
-		}
+	// The space's file first, so a layout of one repository stays out of the global config. This
+	// machine's global config is no other host's.
+	targets := []string{space.Name + "'s " + config.SpaceFileName, globalTarget}
+	if wt.Host != "" {
+		targets = []string{space.Name + "'s " + config.SpaceFileName + " on " + wt.Host}
+	} else if data, err := os.ReadFile(space.ConfigPath()); err == nil {
+		f.setOwn(data)
 	}
+	f.target = newChoiceFields(th, targetZone, targets, plain, none, nil, false, nil, "", nil, nil)
 	choices := make([]paneChoice, 0, len(cfg.Commands)+2)
 	for _, c := range cfg.Commands {
 		choices = append(choices, paneChoice{command: c.Name})
@@ -141,6 +150,16 @@ func newSaveLayoutForm(global config.Config, space spaces.Space, wt spaces.Workt
 	}
 	moveFocus(f.boxes(), &f.focus, 0)
 	return f
+}
+
+// setOwn has the space's file be there, with data, the layouts it has by name.
+func (f *saveLayoutForm) setOwn(data []byte) {
+	f.own.exists, f.own.layouts = true, nil
+	if file, err := config.ParseSpaceFile(string(data)); err == nil {
+		for _, l := range file.Layouts {
+			f.own.layouts = append(f.own.layouts, l.Name)
+		}
+	}
 }
 
 // prefill is the choice for a pane running prog: the shell at a prompt; the first configured command
@@ -287,7 +306,11 @@ func (f *saveLayoutForm) layout() (config.Layout, error) {
 func (f *saveLayoutForm) save(replace bool) tea.Cmd {
 	l, err := f.layout()
 	if err == nil && f.untrusted() {
-		err = fmt.Errorf("%s is not trusted: trust it before saving to it", config.Tilde(f.space.ConfigPath()))
+		path := config.Tilde(f.path)
+		if f.wt.Host != "" {
+			path = f.wt.Host + ":" + f.path
+		}
+		err = fmt.Errorf("%s is not trusted: trust it before saving to it", path)
 	}
 	f.err = err
 	if err != nil {
@@ -305,8 +328,8 @@ func (f *saveLayoutForm) save(replace bool) tea.Cmd {
 	if !f.toSpace() {
 		return func() tea.Msg { return layoutSavedMsg{config.SaveLayout(l, replace)} }
 	}
-	global, space, exclude := f.global, f.space, f.creates() && f.exclude
-	return func() tea.Msg { return layoutSavedMsg{spaces.SaveSpaceLayout(global, space, l, replace, exclude)} }
+	saveSpace, exclude := f.saveSpace, f.creates() && f.exclude
+	return func() tea.Msg { return layoutSavedMsg{saveSpace(l, replace, exclude)} }
 }
 
 func (f *saveLayoutForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -468,7 +491,8 @@ func (f *saveLayoutForm) render() string {
 
 // openSaveLayoutForm is newSaveLayoutForm with the draft kept for wt, name and only restored.
 func openSaveLayoutForm(global config.Config, space spaces.Space, wt spaces.Worktree, tabs []spaces.CapturedTab, this int, name string, only bool) *saveLayoutForm {
-	f, _ := withDraft(draftKey("save layout", []string{wt.Path, name, strconv.FormatBool(only)}, nil), func(saved map[string]string) (*saveLayoutForm, error) {
+	// By host too: another host's worktree can be at a path of this machine's.
+	f, _ := withDraft(draftKey("save layout", []string{spaces.GitKey(wt), name, strconv.FormatBool(only)}, nil), func(saved map[string]string) (*saveLayoutForm, error) {
 		f := newSaveLayoutForm(global, space, wt, tabs, this, name, only)
 		f.restore(saved)
 		return f, nil
@@ -542,4 +566,46 @@ func SaveLayoutForm(ctx context.Context, cfg config.Config, dir, name string, on
 		return fmt.Errorf("running the save layout form: %w", err)
 	}
 	return nil
+}
+
+// SaveCopyLayoutForm runs the save form for the session of host's worktree query names, its path or its
+// session there, as SaveLayoutForm does, saving to its space's own file on the host, which the host
+// writes.
+func SaveCopyLayoutForm(ctx context.Context, cfg config.Config, host, query, name string, only bool) error {
+	h, hangUp, err := spaces.HostOf(cfg, host)
+	if err != nil {
+		return err
+	}
+	defer hangUp()
+	space, wt, err := findCopy(h, host, query)
+	if err != nil {
+		return err
+	}
+	file, err := h.SpaceFile(space.Root)
+	if err != nil {
+		return fmt.Errorf("asking %s: %w", host, err)
+	}
+	tabs, this, err := spaces.CaptureSession(cfg, wt, kitty.ThisWindowID())
+	if err != nil {
+		return err
+	}
+	f := openSaveLayoutForm(cfg, space, wt, tabs, this, name, only)
+	copySaveTarget(f, h, file)
+	if err := runPopup(ctx, f); err != nil {
+		return fmt.Errorf("running the save layout form: %w", err)
+	}
+	return nil
+}
+
+// copySaveTarget has f, the save form of another host's copy, whose server is h, save to its space's own
+// file there, file as the host has it.
+func copySaveTarget(f *saveLayoutForm, h spaces.Host, file spaces.SpaceFile) {
+	f.path, f.own.exists, f.own.layouts = file.Path, false, nil
+	if file.Exists {
+		f.setOwn(file.Data)
+	}
+	root := f.space.Root
+	f.saveSpace = func(l config.Layout, replace, exclude bool) error {
+		return h.SaveSpaceLayout(root, l, replace, exclude)
+	}
 }

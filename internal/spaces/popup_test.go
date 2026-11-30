@@ -73,6 +73,7 @@ func TestPopups(t *testing.T) {
 		{func(cfg config.Config) error { return AskRunCommand(cfg, st, "claude", "/src/gr/dev", "/src/gr/fix") }, "100", "32", form, []string{"run", "claude", "/src/gr/dev", "/src/gr/fix"}},
 		{func(cfg config.Config) error { return AskOpenLayout(cfg, st, "review", "/src/gr/dev") }, "90", "24", form, []string{"layout", "review", "/src/gr/dev"}},
 		{func(cfg config.Config) error { return AskSaveLayout(cfg, st, "/src/gr/dev") }, "100", "32", form, []string{"layout", "save", "", "/src/gr/dev"}},
+		{func(cfg config.Config) error { return AskSaveLayoutCopy(cfg, st, "white", "/src/gr/dev") }, "100", "32", form, []string{"layout", "save", "--host", "white", "", "/src/gr/dev"}},
 		{func(cfg config.Config) error { return AskCloseSession(cfg, st, "gr@dev") }, "90", "24", form, []string{"close", "gr@dev"}},
 		{func(cfg config.Config) error { return AskCloseSession(cfg, st, "gr@dev", "gr@fix") }, "100", "32", form, []string{"close", "gr@dev", "gr@fix"}},
 		{func(cfg config.Config) error { return AskForgetSession(cfg, st, "gr@dev") }, "90", "24", form, []string{"forget", "gr@dev"}},
