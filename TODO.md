@@ -47,6 +47,15 @@ tabs with sessions and `tab_bar_filter`, not kspaces. Drafts are in `~/projects/
    mismatch offering a docs line or letting `--next-to` choose the OS window, is
    `drafts/issue-launch-next-to-rc.md`.
 10. `launch --hold` with a launch wrapper runs the held shell outside the wrapper, and `LaunchContext`
-    does not say the window is held: kovidgoyal/kitty#10901. Until then a cm wrapper cannot tell kspaces'
-    held commands, which it types into the session's shell (`cm-attach --in-shell`), from others.
+    does not say the window is held: kovidgoyal/kitty#10901, fixed in bc275c277, in 0.51.1:
+    `LaunchContext.hold`, and a `LaunchPrefix(handles_hold=True)` the wrapper holds itself. The dotfiles'
+    wrapper still types every command into the session's shell (`cm-attach --in-shell`) rather than
+    going by `ctx.hold`.
+11. `LaunchContext.argv` resolved to an absolute path for some launches: kovidgoyal/kitty#10914, fixed in
+    8f8c3033b, in 0.51.1.
+12. Moving an existing window or tab to another session: kovidgoyal/kitty#10941, `set_session` and
+    `kitten @ set-session` in aa7f58126, on master for 1.0.0, not released. Following a renamed space
+    (`spaces/gone.go`) already uses it, and falls back where kitty refuses.
+13. Floating windows: kovidgoyal/kitty#10965, `launch --type=float-window|float-tab|float-os-window`
+    with `--float-spec`, on master for 1.0.0, not released. A candidate third `[sidebar] popup` kind.
 
