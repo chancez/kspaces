@@ -54,8 +54,9 @@ tabs with sessions and `tab_bar_filter`, not kspaces. Drafts are in `~/projects/
 11. `LaunchContext.argv` resolved to an absolute path for some launches: kovidgoyal/kitty#10914, fixed in
     8f8c3033b, in 0.51.1.
 12. Moving an existing window or tab to another session: kovidgoyal/kitty#10941, `set_session` and
-    `kitten @ set-session` in aa7f58126, on master for 1.0.0, not released. Following a renamed space
-    (`spaces/gone.go`) already uses it, and falls back where kitty refuses.
+    `kitten @ set-session` in aa7f58126, on master for the next release. Following a renamed space
+    (`spaces/gone.go`) and a session's space changing (`spaces/follow.go`) use it, and fall back where
+    kitty refuses.
 13. Floating windows: kovidgoyal/kitty#10965, `launch --type=float-window|float-tab|float-os-window`
-    with `--float-spec`, on master for 1.0.0, not released. A candidate third `[sidebar] popup` kind.
+    with `--float-spec`, on master for the next release. A candidate third `[sidebar] popup` kind.
 

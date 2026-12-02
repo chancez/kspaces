@@ -478,6 +478,31 @@ func SetSession(match, name string) error {
 	return err
 }
 
+// SetWindowSession moves the window id to the kitty session name, as kitty's set-session does: its tab
+// goes too when no other window in it stays in another session, else the window stays in that tab. kitty
+// before set-session refuses.
+func SetWindowSession(id int, name string) error {
+	_, err := kitten("set-session", "--match", fmt.Sprintf("id:%d", id), name)
+	return err
+}
+
+// DetachWindow moves the window id to a new tab of its own, which has the window's session. The keyboard
+// goes along unless keepFocus.
+func DetachWindow(id int, keepFocus bool) error {
+	args := []string{"detach-window", "--match", fmt.Sprintf("id:%d", id), "--target-tab", "new"}
+	if keepFocus {
+		args = append(args, "--stay-in-tab")
+	}
+	_, err := kitten(args...)
+	return err
+}
+
+// SetWindowVars sets the user variables vars, each KEY=VALUE, or KEY to unset it, on the window id.
+func SetWindowVars(id int, vars ...string) error {
+	_, err := kitten(append([]string{"set-user-vars", "--match", fmt.Sprintf("id:%d", id)}, vars...)...)
+	return err
+}
+
 // SaveSessions saves sessions to their files now, with the session saver's kspaces_save_sessions action.
 // kitty runs it before answering.
 func SaveSessions(sessions ...string) error {

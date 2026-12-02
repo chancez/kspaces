@@ -1,7 +1,10 @@
 package spaces
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/chancez/kspaces/internal/config"
@@ -31,7 +34,8 @@ func TestSpaceWatchChanged(t *testing.T) {
 
 // The windows of a moved session move into a tab of its new space's session, each by the sidebar of its own
 // OS window, and the keyboard goes along only from the window that had it. A window already in the space, and
-// one of kspaces' own, stay.
+// one of kspaces' own, stay. A window sharing its tab with another, but for kspaces' own, says so, as it
+// leaves the tab.
 func TestPlanMoves(t *testing.T) {
 	data := []kitty.OSWindow{
 		{IsFocused: true, Tabs: []kitty.Tab{
@@ -39,7 +43,7 @@ func TestPlanMoves(t *testing.T) {
 				{ID: 1, UserVars: map[string]string{"kspaces_dock": "1"}},
 				{ID: 2, SessionName: "default", IsActive: true},
 			}},
-			{Windows: []kitty.Window{{ID: 3, SessionName: "cm@fix", IsActive: true}}},
+			{Windows: []kitty.Window{{ID: 3, SessionName: "cm@fix", IsActive: true}, {ID: 5, SessionName: "cm@fix"}}},
 			{Windows: []kitty.Window{{ID: 4, SessionName: "homelab", IsActive: true}}},
 		}},
 		{Tabs: []kitty.Tab{{IsActive: true, Windows: []kitty.Window{{ID: 9, SessionName: "default", IsActive: true}}}}},
@@ -51,7 +55,7 @@ func TestPlanMoves(t *testing.T) {
 	got := planMoves([]ProviderSession{moved, own}, []Space{homelab}, kitty.State{}, data, 1)
 	want := []spaceMove{
 		{Window: 2, Session: moved, Target: Worktree{Session: "homelab"}, Focused: true},
-		{Window: 3, Session: moved, Target: Worktree{Session: "homelab"}},
+		{Window: 3, Session: moved, Target: Worktree{Session: "homelab"}, Shared: true},
 		// 4 is in homelab already, 9 is another OS window's sidebar's, and 1 is the sidebar itself.
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -61,7 +65,7 @@ func TestPlanMoves(t *testing.T) {
 	// A space no repository's space is, a topic space, is a session of its own name.
 	topic := ProviderSession{ID: "@cccc", Space: "scratch", Windows: []int{3}}
 	if got, want := planMoves([]ProviderSession{topic}, nil, kitty.State{}, data, 1),
-		[]spaceMove{{Window: 3, Session: topic, Target: Worktree{Session: "scratch"}}}; !reflect.DeepEqual(got, want) {
+		[]spaceMove{{Window: 3, Session: topic, Target: Worktree{Session: "scratch"}, Shared: true}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("planMoves(topic) = %#v\nwant %#v", got, want)
 	}
 }
@@ -82,5 +86,78 @@ func TestBehindLaunch(t *testing.T) {
 	// With no window of its session to go by, the tab is the session's first.
 	if got := behindLaunch(cfg, Worktree{Session: "scratch"}, 0, []string{"x"}, "/tmp"); got[0] != "launch" {
 		t.Errorf("behindLaunch() with no anchor = %q, want it to start at launch", got)
+	}
+}
+
+// A window moved to a session gets that session's launchVars, and loses the ones it had that the session
+// does not.
+func TestMovedVars(t *testing.T) {
+	for _, tt := range []struct {
+		session string
+		want    []string
+	}{
+		{"cm@fix", []string{"kspaces_space=cm", "kspaces_worktree=fix", "kspaces_host"}},
+		{"scratch", []string{"kspaces_space=scratch", "kspaces_worktree", "kspaces_host"}},
+		{"white:cm", []string{"kspaces_space=cm", "kspaces_host=white", "kspaces_worktree"}},
+	} {
+		if got := movedVars(tt.session); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("movedVars(%q) = %q, want %q", tt.session, got, tt.want)
+		}
+	}
+}
+
+// A move is kitty's set-session, then, for a window sharing its tab, a tab of its own, the keyboard staying
+// put for one that did not have it, and the session's launch variables. A kitty before set-session refuses
+// it and changes nothing, and the move reopens the provider's session in a tab of the space's session and
+// closes the window, marked kept.
+func TestMoveWindow(t *testing.T) {
+	dir, _ := fakeProvider(t, map[string]string{"open": `{"argv": ["cm", "attach", "@aaaa"]}`}, nil)
+	log := filepath.Join(dir, "kitten-calls")
+	script := "#!/bin/sh\necho \"$*\" >> " + log + "\n" +
+		"if [ \"$2\" = set-session ] && [ -f " + filepath.Join(dir, "old") + " ]; then echo 'Error: set-session is not a known subcommand for @.' >&2; exit 1; fi\n"
+	if err := os.WriteFile(filepath.Join(dir, "kitten"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KITTY_INSTALLATION_DIR", "")
+	calls := func() []string {
+		data, _ := os.ReadFile(log)
+		os.Remove(log)
+		return strings.Split(strings.TrimSpace(string(data)), "\n")
+	}
+	cfg := config.Config{Launch: []string{"launch"}, Provider: []string{filepath.Join(dir, "prov")}}
+	st := kitty.State{Sessions: map[string]int{"homelab": 7}}
+	s := ProviderSession{ID: "@aaaa", Name: "notes"}
+	target := Worktree{Session: "homelab", Path: "/src/homelab"}
+	vars := "set-user-vars --match id:3 kspaces_space=homelab kspaces_worktree kspaces_host"
+
+	if err := moveWindow(cfg, st, spaceMove{Window: 3, Session: s, Target: target}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := calls(), []string{"@ set-session --match id:3 homelab", "@ " + vars}; !reflect.DeepEqual(got, want) {
+		t.Errorf("alone in its tab: kitten %q\nwant %q", got, want)
+	}
+
+	if err := moveWindow(cfg, st, spaceMove{Window: 3, Session: s, Target: target, Shared: true}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"@ set-session --match id:3 homelab", "@ detach-window --match id:3 --target-tab new --stay-in-tab", "@ " + vars}
+	if got := calls(); !reflect.DeepEqual(got, want) {
+		t.Errorf("sharing its tab: kitten %q\nwant %q", got, want)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "old"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := moveWindow(cfg, st, spaceMove{Window: 3, Session: s, Target: target}); err != nil {
+		t.Fatal(err)
+	}
+	want = []string{
+		"@ set-session --match id:3 homelab",
+		"@ action --match=id:7 launch --type=tab --keep-focus --cwd=/src/homelab --add-to-session=homelab --var=kspaces_space=homelab cm attach @aaaa",
+		"@ set-user-vars --match id:3 kspaces_keep=" + string(KeepClosed),
+		"@ close-window --ignore-no-match --match id:3",
+	}
+	if got := calls(); !reflect.DeepEqual(got, want) {
+		t.Errorf("kitty before set-session: kitten %q\nwant %q", got, want)
 	}
 }

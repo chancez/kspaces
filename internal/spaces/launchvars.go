@@ -1,6 +1,7 @@
 package spaces
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/chancez/kspaces/internal/kitty"
@@ -19,17 +20,41 @@ func inSession(session string) []string {
 // default or a topic space's, is a space of its own name. A window of another host's copy, HOST:SESSION,
 // carries kspaces_host too, see SplitCopy. See kitty.LaunchVars, which are not kspaces' own windows' marks.
 func launchVars(session string) []string {
+	vars := placeVars(session)
+	for i, v := range vars {
+		vars[i] = kitty.Quote("--var=" + v)
+	}
+	return vars
+}
+
+// placeVarNames are the user variables placeVars sets.
+var placeVarNames = []string{"kspaces_space", "kspaces_worktree", "kspaces_host"}
+
+// placeVars are launchVars as KEY=VALUE.
+func placeVars(session string) []string {
 	host, session := SplitCopy(session)
 	space, dir, linked := strings.Cut(session, "@")
 	if space == "" {
 		return nil
 	}
-	vars := []string{kitty.Quote("--var=kspaces_space=" + space)}
+	vars := []string{"kspaces_space=" + space}
 	if linked && dir != "" {
-		vars = append(vars, kitty.Quote("--var=kspaces_worktree="+dir))
+		vars = append(vars, "kspaces_worktree="+dir)
 	}
 	if host != "" {
-		vars = append(vars, kitty.Quote("--var=kspaces_host="+host))
+		vars = append(vars, "kspaces_host="+host)
+	}
+	return vars
+}
+
+// movedVars are the user variables of a window moved to session: placeVars, and the name alone, which
+// set-user-vars unsets, of each the session has none of.
+func movedVars(session string) []string {
+	vars := placeVars(session)
+	for _, name := range placeVarNames {
+		if !slices.ContainsFunc(vars, func(v string) bool { return strings.HasPrefix(v, name+"=") }) {
+			vars = append(vars, name)
+		}
 	}
 	return vars
 }

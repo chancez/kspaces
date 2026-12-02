@@ -179,13 +179,17 @@ spaces; one no space this machine keeps is named after is a topic space, below. 
 | `windows` | the ids of the windows that show it, which is the provider's to decide: by a window's pid, a user variable, its program, anything W carries |
 
 A session whose `space` changes while windows show it moves them there: a provider's session moved from a
-shell, as `cm space move` does, belongs to the other space now. kitty keeps a window in the kitty session it
-was made in, so a move is a new tab in the space's session, opened as `open` opens a session no window shows, and the
+shell, as `cm space move` does, belongs to the other space now. kitty's `set-session` moves the window
+itself to the space's session, what it shows untouched; one sharing its tab then goes to a tab of its own,
+with `detach-window`, and it gets the session's `kspaces_space` and `kspaces_worktree`, which a split
+opened from it goes by. A kitty before `set-session` keeps a window in the kitty session it was made in, so
+there a move is a new tab in the space's session, opened as `open` opens a session no window shows, and the
 old window closed with `kspaces_keep` set, so a watcher ending a window's session on close leaves this one,
-which the new tab shows. The keyboard goes along only from the window that had it; any other opens behind,
-with `--keep-focus`. Only a change moves a window: one already disagreeing with its session's space when the
-sidebar starts stays, as does one whose space's session is not open but restored from its file, which a tab
-added now would keep from restoring. Each window is moved by the sidebar of its own OS window, so several
+which the new tab shows; so is a move to a space's session that is not open but restored from its file,
+which a tab moved there now would keep from restoring. The keyboard goes along only from the window that
+had it; any other moves behind, with `--keep-focus` or `--stay-in-tab`. Only a change moves a window: one
+already disagreeing with its session's space when the sidebar starts stays, as does one whose space's
+session is not open but restored from its file, unless it has the keyboard, which opens the file. Each window is moved by the sidebar of its own OS window, so several
 sidebars move it once, and a move that fails is logged and not tried again.
 
 A session with no `windows` belongs to a worktree of its space, by host, see [Session

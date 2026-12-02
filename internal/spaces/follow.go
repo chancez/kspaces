@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
@@ -14,8 +15,10 @@ import (
 
 // A session's space changing moves the windows that show it: a session moved with the provider, as `cm space
 // move` does from a shell, belongs to the other space now, and a window left in the old one says otherwise.
-// kitty keeps a window in the session it was made in, so moving one is a new tab in the other space's session
-// showing the same provider session, opened as a detached row opens, and the old window closed.
+// kitty's set-session moves the window itself, in a tab of its own, so what it shows stays as it is. A kitty
+// before set-session keeps a window in the session it was made in, so there moving one is a new tab in the
+// other space's session showing the same provider session, opened as a detached row opens, and the old
+// window closed.
 
 // spaceWatch remembers the space of each session a window shows, so a change of it can be told from a
 // session that has always been elsewhere. Only changes move a window: one that disagrees with its session's
@@ -43,13 +46,14 @@ func (w *spaceWatch) changed(st *ProviderState) []ProviderSession {
 	return out
 }
 
-// spaceMove is a window to move: the provider session it shows, where to open it instead, and whether it has
-// the keyboard, which goes with it.
+// spaceMove is a window to move: the provider session it shows, where to open it instead, whether it has
+// the keyboard, which goes with it, and whether its tab has other windows, which stay.
 type spaceMove struct {
 	Window  int
 	Session ProviderSession
 	Target  Worktree
 	Focused bool
+	Shared  bool
 }
 
 // sessionSpace is the space of a kitty session, SPACE or SPACE@DIR, default for a window in none.
@@ -80,7 +84,13 @@ func planMoves(changed []ProviderSession, spaces []Space, st kitty.State, data [
 			if sessionSpace(w.SessionName) == space.Name {
 				continue
 			}
-			out = append(out, spaceMove{Window: id, Session: s, Target: OpenTarget(st, space, s), Focused: id == keyboard})
+			out = append(out, spaceMove{
+				Window:  id,
+				Session: s,
+				Target:  OpenTarget(st, space, s),
+				Focused: id == keyboard,
+				Shared:  sharesTab(data, id),
+			})
 		}
 	}
 	return out
@@ -90,11 +100,42 @@ func planMoves(changed []ProviderSession, spaces []Space, st kitty.State, data [
 // tab added now would be all the session had, and the file would not be restored when it is gone to.
 var errLeftForRestore = errors.New("its space's session is not open and is restored from its file, so it is left")
 
-// moveWindow opens m's session in its target and closes the window it was in. The keyboard goes to the new
+// sharesTab is whether the window id's tab has windows other than it and kspaces' own.
+func sharesTab(data []kitty.OSWindow, id int) bool {
+	for _, osw := range data {
+		for _, tab := range osw.Tabs {
+			if !slices.ContainsFunc(tab.Windows, func(w kitty.Window) bool { return w.ID == id }) {
+				continue
+			}
+			return slices.ContainsFunc(tab.Windows, func(w kitty.Window) bool { return w.ID != id && !kitty.Own(w) })
+		}
+	}
+	return false
+}
+
+// moveWindow moves m's window to its target's session with kitty's set-session, then out of a shared tab into
+// one of its own, the keyboard going along only from the window that had it, and gives it the target's
+// launchVars, which a split opened from it goes by. Where kitty has no set-session, or the session would be
+// restored from its file, which a tab moved there now would keep from restoring, it reopens it there, see
+// reopenWindow.
+func moveWindow(cfg config.Config, st kitty.State, m spaceMove) error {
+	_, open := st.Sessions[m.Target.Session]
+	if !open && !opensAfresh(cfg, st, m.Target) || kitty.SetWindowSession(m.Window, m.Target.Session) != nil {
+		return reopenWindow(cfg, st, m)
+	}
+	if m.Shared {
+		if err := kitty.DetachWindow(m.Window, !m.Focused); err != nil {
+			return err
+		}
+	}
+	return kitty.SetWindowVars(m.Window, movedVars(m.Target.Session)...)
+}
+
+// reopenWindow opens m's session in its target and closes the window it was in. The keyboard goes to the new
 // tab only when the old window had it, as opening a detached row switches there; otherwise the tab opens
 // behind, and nothing moves under the user. The old window is marked kept before it closes, so a watcher
 // ending a window's multiplexer session on close leaves this one, which the new tab shows.
-func moveWindow(cfg config.Config, st kitty.State, m spaceMove) error {
+func reopenWindow(cfg config.Config, st kitty.State, m spaceMove) error {
 	if m.Focused {
 		if err := OpenSession(cfg, st, m.Target, m.Session); err != nil {
 			return err
