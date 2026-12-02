@@ -1,6 +1,10 @@
 package spaces
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -56,8 +60,8 @@ func TestRunActions(t *testing.T) {
 		for _, open := range config.Opens {
 			r := Run{Command: cmd, Inputs: map[string]string{"prompt": "fix it's $HOME"}, Open: open, Links: Links{PR: 12, Issue: 4}}
 			got[open] = result{
-				Open:   runActions(cfg, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, space, wt, r),
-				Closed: runActions(cfg, kitty.State{}, space, wt, r),
+				Open:   mustRunActions(t, cfg, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, space, wt, r),
+				Closed: mustRunActions(t, cfg, kitty.State{}, space, wt, r),
 			}
 		}
 		if !reflect.DeepEqual(got, want) {
@@ -69,8 +73,8 @@ func TestRunActions(t *testing.T) {
 	r := Run{Command: cmd, Inputs: map[string]string{"prompt": "fix it's $HOME"}, Open: "split", Links: Links{PR: 12, Issue: 4}, Stay: true}
 	cfg := config.Config{Launch: []string{"launch"}}
 	got := result{
-		Open:   runActions(cfg, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, space, wt, r),
-		Closed: runActions(cfg, kitty.State{}, space, wt, r),
+		Open:   mustRunActions(t, cfg, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, space, wt, r),
+		Closed: mustRunActions(t, cfg, kitty.State{}, space, wt, r),
 	}
 	at = append(at, "--keep-focus")
 	want := result{
@@ -79,6 +83,69 @@ func TestRunActions(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("staying:\ngot  %q\nwant %q", got, want)
+	}
+}
+
+func mustRunActions(t *testing.T, cfg config.Config, st kitty.State, space Space, wt Worktree, r Run) [][]string {
+	t.Helper()
+	actions, err := runActions(cfg, st, space, wt, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return actions
+}
+
+// {prompt@file} is the path of a file in the state directory holding the prompt, named by its hash, only
+// readable by the user; running it again with the same prompt names the same file. The environment has
+// the path too, so the prompt is in none of the launch action's words.
+func TestRunActionsFile(t *testing.T) {
+	stateHome := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", stateHome)
+	space := Space{Name: "gr", Root: "/src/gr", Worktrees: []Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
+	wt := Worktree{Path: "/src/gr/.worktrees/fix", Branch: "pr/me/fix", Session: "gr@fix"}
+	cmd := config.Command{
+		Name:   "claude",
+		Run:    []string{"claude", "Read {prompt@file}"},
+		Inputs: []config.Input{{Name: "prompt", Label: "prompt"}},
+	}
+	prompt := "fix it's $HOME\nthen test"
+	r := Run{Command: cmd, Inputs: map[string]string{"prompt": prompt}, Open: "tab", Stay: true}
+	cfg := config.Config{Launch: []string{"launch"}}
+	first := mustRunActions(t, cfg, kitty.State{}, space, wt, r)
+	again := mustRunActions(t, cfg, kitty.State{}, space, wt, r)
+
+	sum := sha256.Sum256([]byte(prompt))
+	path := filepath.Join(stateHome, "kspaces", "inputs", hex.EncodeToString(sum[:])+".txt")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		Actions [][]string
+		Same    bool
+		Content string
+		Mode    os.FileMode
+	}
+	got := result{first, reflect.DeepEqual(first, again), string(data), info.Mode().Perm()}
+	want := result{
+		Actions: [][]string{{
+			"launch", "--type=tab", "--cwd=/src/gr/.worktrees/fix", "--add-to-session=gr@fix", "--var=kspaces_space=gr",
+			"--var=kspaces_worktree=fix", "--keep-focus",
+			"--env=KSPACES_SPACE=gr", "--env=KSPACES_ROOT=/src/gr", "--env=KSPACES_WORKTREE=/src/gr/.worktrees/fix",
+			"--env=KSPACES_BRANCH=pr/me/fix", "--env=KSPACES_BASE=main", "--env=KSPACES_SESSION=gr@fix", "--env=KSPACES_PR=",
+			"--env=KSPACES_ISSUE=", kitty.Quote("--env=KSPACES_INPUT_PROMPT_FILE=" + path),
+			"--hold", "claude", kitty.Quote("Read " + path),
+		}},
+		Same:    true,
+		Content: prompt,
+		Mode:    0o600,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %#v\nwant %#v", got, want)
 	}
 }
 

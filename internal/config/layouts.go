@@ -181,7 +181,7 @@ func (cfg *Config) checkLayout(l *Layout) error {
 		if len(tab.Panes) == 0 {
 			return fmt.Errorf("tab %d has no panes", t+1)
 		}
-		if err := checkTemplate(fmt.Sprintf("tab %d title", t+1), tab.Title, known); err != nil {
+		if err := checkTemplate(fmt.Sprintf("tab %d title", t+1), tab.Title, known, false); err != nil {
 			return err
 		}
 		if tab.Layout != "" && !slices.Contains(KittyLayouts, tab.Layout) {
@@ -232,7 +232,7 @@ func checkPane(p *Pane, i int, layout string, known map[string]bool, cfg *Config
 			return err
 		}
 	}
-	if err := checkTemplate("cwd", p.Cwd, known); err != nil {
+	if err := checkTemplate("cwd", p.Cwd, known, false); err != nil {
 		return err
 	}
 	placed := p.Split != "" || p.Of != 0 || p.Size != 0

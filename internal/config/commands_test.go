@@ -99,6 +99,17 @@ name = "a"
 run = ["x", "{nope?}"]`, "commands: a: run[1]: {nope} is neither a built-in nor an input"},
 		{`[[commands]]
 name = "a"
+run = ["x", "{nope@file}"]`, "commands: a: run[1]: {nope} is neither a built-in nor an input"},
+		{`[[commands]]
+name = "a"
+run = ["x", "{p@dir}"]
+inputs = [{ name = "p" }]`, `commands: a: run[1]: "{p@dir}" has {p@dir}; the only modifier is @file`},
+		{`[[commands]]
+name = "a"
+run = ["x"]
+inputs = [{ name = "p", default = "{pr@file}" }]`, "commands: a: input p default: {pr@file} is only for a command's run and env"},
+		{`[[commands]]
+name = "a"
 run = ["x"]
 [[commands.inputs]]
 name = "Prompt"`, `commands: a: input name "Prompt" must be lowercase letters, digits and _, starting with a letter`},
@@ -184,6 +195,49 @@ name = "model"
 			"KSPACES_BRANCH=pr/me/fix", "KSPACES_BASE=main", "KSPACES_SESSION=gr@fix", "KSPACES_PR=", "KSPACES_ISSUE=",
 			`KSPACES_INPUT_PROMPT=fix "it" in $HOME; rm -rf {x}`, "KSPACES_INPUT_MODEL= \n",
 			"KSPACES_PR=overridden", "TASK_PR=#",
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %#v\nwant %#v", got, want)
+	}
+}
+
+// {NAME@file} is the path FileVar names in vars, and {NAME@file?} is left out by the value, not the path.
+// Files lists each name once, those of run, then of env, and the environment has their paths, not their
+// values.
+func TestCommandFiles(t *testing.T) {
+	cfg, err := Parse(`
+[[commands]]
+name = "claude"
+run = ["claude", "Read {prompt@file}", "{model@file?}", "{prompt@file?}", "{prompt}"]
+env = { TASK = "{task@file}", PROMPT = "{prompt@file}" }
+[[commands.inputs]]
+name = "prompt"
+[[commands.inputs]]
+name = "model"
+[[commands.inputs]]
+name = "task"
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := cfg.Command("claude")
+	if !ok {
+		t.Fatal("no command claude")
+	}
+	vars := map[string]string{
+		"prompt": "fix it", "model": " ", "task": "t",
+		FileVar("prompt"): "/state/p", FileVar("model"): "/state/m", FileVar("task"): "/state/t",
+	}
+	type result struct{ Files, Argv, Env []string }
+	got := result{c.Files(), c.Argv(vars), c.Environ(vars)}
+	want := result{
+		Files: []string{"prompt", "model", "task"},
+		Argv:  []string{"claude", "Read /state/p", "/state/p", "fix it"},
+		Env: []string{
+			"KSPACES_SPACE=", "KSPACES_ROOT=", "KSPACES_WORKTREE=", "KSPACES_BRANCH=", "KSPACES_BASE=", "KSPACES_SESSION=",
+			"KSPACES_PR=", "KSPACES_ISSUE=", "KSPACES_INPUT_PROMPT_FILE=/state/p", "KSPACES_INPUT_MODEL_FILE=/state/m",
+			"KSPACES_INPUT_TASK_FILE=/state/t", "PROMPT=/state/p", "TASK=/state/t",
 		},
 	}
 	if !reflect.DeepEqual(got, want) {

@@ -19,7 +19,8 @@ import (
 //
 // run and the values of env are templates: {NAME} is a built-in, see Builtins, or an input, substituted
 // as text within the argument, and {{ and }} are literal braces. {NAME?} is substituted the same, but a
-// word of run with one whose value is empty is left out.
+// word of run with one whose value is empty is left out. {NAME@file}, or {NAME@file?}, is the path of a
+// file holding the value, see FileVar.
 type Command struct {
 	Name string `toml:"name"`
 	// The command line, its first word the program. Never run through a shell.
@@ -133,22 +134,26 @@ func (c *Command) check() error {
 		if k == "" || strings.ContainsAny(k, "= \t\n") {
 			return fmt.Errorf("env has a bad name %q", k)
 		}
-		if err := checkTemplate("env."+k, c.Env[k], known); err != nil {
+		if err := checkTemplate("env."+k, c.Env[k], known, true); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// checkTemplate says what is wrong with tmpl, found at where, whose placeholders must be in known.
-func checkTemplate(where, tmpl string, known map[string]bool) error {
+// checkTemplate says what is wrong with tmpl, found at where, whose placeholders must be in known. Only a
+// template of what a command runs with, files, can have {NAME@file}.
+func checkTemplate(where, tmpl string, known map[string]bool, files bool) error {
 	parts, err := parseTemplate(tmpl)
 	if err != nil {
 		return fmt.Errorf("%s: %w", where, err)
 	}
 	for _, p := range parts {
-		if p.name != "" && !known[p.name] {
+		switch {
+		case p.name != "" && !known[p.name]:
 			return fmt.Errorf("%s: {%s} is neither a built-in nor an input", where, p.name)
+		case p.file && !files:
+			return fmt.Errorf("%s: {%s@file} is only for a command's run and env", where, p.name)
 		}
 	}
 	return nil
@@ -162,8 +167,11 @@ func checkDefault(where, tmpl string) error {
 		return fmt.Errorf("%s: %w", where, err)
 	}
 	for _, p := range parts {
-		if p.name != "" && !slices.Contains(Builtins, p.name) {
+		switch {
+		case p.name != "" && !slices.Contains(Builtins, p.name):
 			return fmt.Errorf("%s: {%s} is not a built-in, the only placeholders a default can have", where, p.name)
+		case p.file:
+			return fmt.Errorf("%s: {%s@file} is only for a command's run and env", where, p.name)
 		}
 	}
 	return nil
@@ -172,19 +180,35 @@ func checkDefault(where, tmpl string) error {
 // checkRun checks each word of run with checkTemplate.
 func checkRun(run []string, known map[string]bool) error {
 	for i, arg := range run {
-		if err := checkTemplate(fmt.Sprintf("run[%d]", i), arg, known); err != nil {
+		if err := checkTemplate(fmt.Sprintf("run[%d]", i), arg, known, true); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// part is a piece of a template: literal text, or the placeholder name, optional when written {name?}.
+// part is a piece of a template: literal text, or the placeholder name, optional when written {name?}, and
+// the path of a file holding its value when written {name@file}.
 type part struct {
 	text     string
 	name     string
 	optional bool
+	file     bool
 }
+
+// key is the name of p's value in a template's vars.
+func (p part) key() string {
+	if p.file {
+		return FileVar(p.name)
+	}
+	return p.name
+}
+
+// fileSuffix marks a placeholder whose value is the path of a file holding it.
+const fileSuffix = "@file"
+
+// FileVar is the name in a command's vars of the path of a file holding the value of name, for {name@file}.
+func FileVar(name string) string { return name + fileSuffix }
 
 // parseTemplate splits tmpl into text and placeholders. {{ and }} are a literal brace; a brace that is not
 // doubled and closes no placeholder is an error.
@@ -202,14 +226,18 @@ func parseTemplate(tmpl string) ([]part, error) {
 				return nil, fmt.Errorf("%q has a { with no }; write {{ for a brace", tmpl)
 			}
 			name, optional := strings.CutSuffix(tmpl[i+1:i+end], "?")
+			name, file := strings.CutSuffix(name, fileSuffix)
 			if name == "" {
 				return nil, fmt.Errorf("%q has an empty {}", tmpl)
+			}
+			if strings.Contains(name, "@") {
+				return nil, fmt.Errorf("%q has {%s}; the only modifier is %s", tmpl, name, fileSuffix)
 			}
 			if text.Len() > 0 {
 				parts = append(parts, part{text: text.String()})
 				text.Reset()
 			}
-			parts = append(parts, part{name: name, optional: optional})
+			parts = append(parts, part{name: name, optional: optional, file: file})
 			i += end
 		case c == '}':
 			return nil, fmt.Errorf("%q has a } with no {; write }} for a brace", tmpl)
@@ -229,7 +257,7 @@ func expand(tmpl string, vars map[string]string) string {
 	var b strings.Builder
 	for _, p := range parts {
 		if p.name != "" {
-			b.WriteString(vars[p.name])
+			b.WriteString(vars[p.key()])
 		} else {
 			b.WriteString(p.text)
 		}
@@ -249,7 +277,8 @@ func (c Command) Argv(vars map[string]string) []string {
 	return out
 }
 
-// omitted is whether tmpl has an optional placeholder whose value in vars is empty or only spaces.
+// omitted is whether tmpl has an optional placeholder whose value in vars is empty or only spaces, the
+// value itself for {NAME@file?}, not its file's path.
 func omitted(tmpl string, vars map[string]string) bool {
 	parts, _ := parseTemplate(tmpl)
 	return slices.ContainsFunc(parts, func(p part) bool {
@@ -257,16 +286,43 @@ func omitted(tmpl string, vars map[string]string) bool {
 	})
 }
 
+// Files are the names the command's run and env have as {NAME@file}, in order, each once: the values it
+// needs written to files, their paths in vars as FileVar names them, before Argv and Environ.
+func (c Command) Files() []string {
+	var out []string
+	add := func(tmpl string) {
+		parts, _ := parseTemplate(tmpl)
+		for _, p := range parts {
+			if p.file && !slices.Contains(out, p.name) {
+				out = append(out, p.name)
+			}
+		}
+	}
+	for _, arg := range c.Run {
+		add(arg)
+	}
+	for _, k := range slices.Sorted(maps.Keys(c.Env)) {
+		add(c.Env[k])
+	}
+	return out
+}
+
 // Environ is the environment the command runs with, as NAME=VALUE: KSPACES_ and the built-in's name in
 // capitals for each built-in, KSPACES_INPUT_ and the input's for each input, then env, by name, expanded
-// with vars, overriding them.
+// with vars, overriding them. An input of Files is KSPACES_INPUT_NAME_FILE, its file's path, instead of
+// its value, which would put the value in the launch action's words.
 func (c Command) Environ(vars map[string]string) []string {
 	var out []string
 	for _, b := range Builtins {
 		out = append(out, "KSPACES_"+strings.ToUpper(b)+"="+vars[b])
 	}
+	files := c.Files()
 	for _, in := range c.Inputs {
-		out = append(out, "KSPACES_INPUT_"+strings.ToUpper(in.Name)+"="+vars[in.Name])
+		if slices.Contains(files, in.Name) {
+			out = append(out, "KSPACES_INPUT_"+strings.ToUpper(in.Name)+"_FILE="+vars[FileVar(in.Name)])
+		} else {
+			out = append(out, "KSPACES_INPUT_"+strings.ToUpper(in.Name)+"="+vars[in.Name])
+		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(c.Env)) {
 		out = append(out, k+"="+expand(c.Env[k], vars))

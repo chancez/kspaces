@@ -176,7 +176,10 @@ func buildLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr
 				args = append(args, at...)
 			}
 			if cmd, ok := cfg.PaneCommand(lr.Layout, p); ok {
-				env, argv := commandWords(cmd, vars)
+				env, argv, err := commandWords(cmd, vars)
+				if err != nil {
+					return err
+				}
 				args = append(append(append(args, env...), "--hold"), argv...)
 			}
 			id, err := k.Launch(args)

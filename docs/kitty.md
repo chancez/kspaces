@@ -338,7 +338,19 @@ whatever is in them: a value's newlines stay in its word, so `claude {prompt}` g
 lines as one argument.
 `{NAME?}` is the same, except that a word of `run` with one whose value is empty or only spaces is left
 out: `["claude", "{prompt?}"]` runs `claude` alone for an empty prompt, rather than with an empty argument,
-and `"--pr={pr?}"` goes when there is no PR. `{{` and `}}` are a literal brace. Anything else in braces, a bad input or an unknown `open` is an error when the
+and `"--pr={pr?}"` goes when there is no PR. `{NAME@file}` is the path of a file holding the value, for
+a long prompt to stay out of `ps`: kspaces writes it to
+`$XDG_STATE_HOME/kspaces/inputs`, readable by you alone, named by a hash of the value, so restoring the
+session finds it again; nothing removes them. `{NAME@file?}` leaves a word out by the value, as `?` does.
+Only `run` and `env` have it, and the file is on this machine, so a `launch` kitten running the command
+elsewhere does not see it:
+
+```toml
+run = ["claude", "Read {prompt@file} and do the task in it."]
+run = ["sh", "-c", "exec llm < \"$1\"", "sh", "{prompt@file}"]  # a program reading stdin
+```
+
+`{{` and `}}` are a literal brace. Anything else in braces, a bad input or an unknown `open` is an error when the
 config loads.
 
 An input's default can use the built-ins, not other inputs. The forms show it filled in, and the new
@@ -349,7 +361,8 @@ or `}}`.
 
 The command also gets `KSPACES_SPACE`, `KSPACES_ROOT`, `KSPACES_WORKTREE`, `KSPACES_BRANCH`, `KSPACES_BASE`,
 `KSPACES_SESSION`, `KSPACES_PR`, `KSPACES_ISSUE` and `KSPACES_INPUT_NAME` for each input, then `env`, which
-can override them. kitty strips spaces from either end of an environment value.
+can override them. An input used as `{NAME@file}` is `KSPACES_INPUT_NAME_FILE`, its file's path, instead,
+so its value is in no process's arguments. kitty strips spaces from either end of an environment value.
 
 In a session with no windows the command runs as its first tab, wherever `open` says:
 

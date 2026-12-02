@@ -114,7 +114,8 @@ delete_branch = false
 
 # Commands to run in a worktree, from the new worktree form, a worktree's Run or kspaces run. run and
 # env are templates: {prompt} is the input, {worktree}, {branch}, {pr} and the like are built in. With a
-# ?, {prompt?}, a word of run is left out when the value is empty.
+# ?, {prompt?}, a word of run is left out when the value is empty. {prompt@file} is the path of a file
+# holding the value, as in run = ["claude", "Read {prompt@file} and do the task in it."].
 [[commands]]
 name = "claude"
 run = ["claude", "{prompt?}"]

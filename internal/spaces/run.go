@@ -102,7 +102,11 @@ func WorktreePR(space Space, wt Worktree) int {
 // which sessions have windows. r's links are looked up when not given.
 func RunCommand(cfg config.Config, st kitty.State, space Space, wt Worktree, r Run) error {
 	r.Links = r.Links.fill(space, wt)
-	for _, args := range runActions(cfg, st, space, wt, r) {
+	actions, err := runActions(cfg, st, space, wt, r)
+	if err != nil {
+		return err
+	}
+	for _, args := range actions {
 		if err := kitty.Action(args...); err != nil {
 			return err
 		}
@@ -152,10 +156,14 @@ func BuiltinVars(space Space, wt Worktree, links Links) map[string]string {
 // a kitten as well as plain launch, and --next-to names it for a split or an overlay. --hold has kitty
 // start the shell once the command exits, so the window stays usable; not for an overlay, which closes
 // back to the window it was over. With r.Stay there is no switch, and --keep-focus, after
-// --add-to-session, keeps kitty from focusing what launch opens.
-func runActions(cfg config.Config, st kitty.State, space Space, wt Worktree, r Run) [][]string {
+// --add-to-session, keeps kitty from focusing what launch opens. An error is a value of {NAME@file} that
+// could not be written.
+func runActions(cfg config.Config, st kitty.State, space Space, wt Worktree, r Run) ([][]string, error) {
 	vars := commandVars(space, wt, r)
-	env, argv := commandWords(r.Command, vars)
+	env, argv, err := commandWords(r.Command, vars)
+	if err != nil {
+		return nil, err
+	}
 	goTo := []string{"goto_session", SessionFile(cfg, wt.Session)}
 	var stay []string
 	if r.Stay {
@@ -166,9 +174,9 @@ func runActions(cfg config.Config, st kitty.State, space Space, wt Worktree, r R
 		launch := append(append(firstTab(cfg, wt.Path, wt.Session), stay...), env...)
 		launch = append(append(launch, "--hold"), argv...)
 		if r.Stay {
-			return [][]string{launch}
+			return [][]string{launch}, nil
 		}
-		return [][]string{launch, goTo}
+		return [][]string{launch, goTo}, nil
 	}
 	next := fmt.Sprintf("--next-to=id:%d", id)
 	launch := append([]string{fmt.Sprintf("--match=id:%d", id)}, cfg.Launch...)
@@ -188,14 +196,18 @@ func runActions(cfg config.Config, st kitty.State, space Space, wt Worktree, r R
 		launch = append(launch, "--hold")
 	}
 	if r.Stay {
-		return [][]string{append(launch, argv...)}
+		return [][]string{append(launch, argv...)}, nil
 	}
-	return [][]string{goTo, append(launch, argv...)}
+	return [][]string{goTo, append(launch, argv...)}, nil
 }
 
 // commandWords are cmd's --env options and its command line with vars, each word quoted for a kitty
-// action to pass on as it is.
-func commandWords(cmd config.Command, vars map[string]string) (env, argv []string) {
+// action to pass on as it is, the values it has as {NAME@file} written to files first, see withFiles.
+func commandWords(cmd config.Command, vars map[string]string) (env, argv []string, err error) {
+	vars, err = withFiles(cmd, vars)
+	if err != nil {
+		return nil, nil, err
+	}
 	for _, e := range cmd.Environ(vars) {
 		// launch expands $VAR in --env values itself, after kitty has in the action's words.
 		env = append(env, kitty.Quote("--env="+strings.ReplaceAll(e, "$", "$$")))
@@ -203,5 +215,5 @@ func commandWords(cmd config.Command, vars map[string]string) (env, argv []strin
 	for _, arg := range cmd.Argv(vars) {
 		argv = append(argv, kitty.Quote(arg))
 	}
-	return env, argv
+	return env, argv, nil
 }

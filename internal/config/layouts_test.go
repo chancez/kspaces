@@ -114,6 +114,8 @@ func TestParseBadLayouts(t *testing.T) {
 		{one(`[{ focus = true }, { split = "right", focus = true }]`), "layouts: a: tab 1 has 2 panes with focus, it can have one"},
 		{one(`[{}]`) + "title = \"{nope}\"", "layouts: a: tab 1 title: {nope} is neither a built-in nor an input"},
 		{one(`[{ cwd = "{worktree}/{nope}" }]`), `layouts: a: tab 1 pane 1: cwd: {nope} is neither a built-in nor an input`},
+		{one(`[{ cwd = "{worktree@file}" }]`), "layouts: a: tab 1 pane 1: cwd: {worktree@file} is only for a command's run and env"},
+		{one(`[{}]`) + "title = \"{branch@file}\"", "layouts: a: tab 1 title: {branch@file} is only for a command's run and env"},
 		{one(`[{}]`) + `layout = "columns"`, `layouts: a: tab 1 layout is "columns", it must be one of kitty's fat, grid, horizontal, splits, stack, tall, vertical, and in its enabled_layouts`},
 		{one(`[{}, { split = "right" }]`) + `layout = "tall"`, "layouts: a: tab 1 pane 2: the tab's layout is tall, which places its panes in order: split, of and size are only for splits"},
 		{one(`[{}, { size = 30 }]`) + `layout = "stack"`, "layouts: a: tab 1 pane 2: the tab's layout is stack, which places its panes in order: split, of and size are only for splits"},
