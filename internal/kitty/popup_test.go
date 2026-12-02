@@ -11,7 +11,8 @@ import (
 )
 
 // fakeKitten puts a kitten on PATH that records each call, its arguments one a line, prints ls for
-// `@ ls`, and fails a launch of a panel when refuse is not empty, as kitty does on X11. It returns the
+// `@ ls`, and fails a launch of a panel or a float when refuse is not empty, as kitty does on X11 or
+// before floats. It returns the
 // calls so far.
 func fakeKitten(t *testing.T, ls, refuse string) func() [][]string {
 	t.Helper()
@@ -23,7 +24,7 @@ for a; do printf '%s\n' "$a"; done >> ` + log + `
 echo -- >> ` + log + `
 case "$2 $3" in
 "ls ") printf '%s\n' '` + ls + `' ;;
-"launch --type=os-panel") if [ -n "` + refuse + `" ]; then echo "` + refuse + `" >&2; exit 1; fi ;;
+"launch --type=os-panel"|"launch --type=float-tab") if [ -n "` + refuse + `" ]; then echo "` + refuse + `" >&2; exit 1; fi ;;
 esac
 `
 	if err := os.WriteFile(filepath.Join(dir, "kitten"), []byte(script), 0o755); err != nil {
@@ -45,7 +46,8 @@ esac
 }
 
 // A panel is centered, of the popup's size, takes the keyboard, sits above other windows and is told
-// the window it is for; an overlay goes over that window, as it always has.
+// the window it is for; a float is modal over that window's tab, of the popup's size; an overlay goes over
+// that window, as it always has.
 func TestLaunchPopup(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -57,20 +59,28 @@ func TestLaunchPopup(t *testing.T) {
 		"--os-panel", "lines=24", "--os-panel", "focus-policy=exclusive", "--os-panel", "layer=overlay",
 		"--var=kspaces_form=1", "--var=kspaces_popup=1", "--env", "KSPACES_FROM=11", exe, "new", "/src/gr",
 	}
+	float := Popup{Float: true, Size: "60%x70%"}
+	floatLaunch := []string{
+		"@", "launch", "--type=float-tab", "--match", "window_id:11", "--float-spec", "size=60%x70% " + floatSpec,
+		"--var=kspaces_form=1", exe, "new", "/src/gr",
+	}
 	overlayLaunch := []string{"@", "launch", "--type=overlay", "--var=kspaces_form=1", "--next-to", "id:11", exe, "new", "/src/gr"}
 	for _, c := range []struct {
 		name   string
 		p      Popup
 		from   int
 		refuse string
+		kind   string
 		want   [][]string
 	}{
-		{"overlay", Popup{}, 11, "", [][]string{overlayLaunch}},
-		{"overlay over the active window", Popup{}, 0, "", [][]string{{"@", "launch", "--type=overlay", "--var=kspaces_form=1", exe, "new", "/src/gr"}}},
-		{"panel", panel, 11, "", [][]string{panelLaunch}},
+		{"overlay", Popup{}, 11, "", "", [][]string{overlayLaunch}},
+		{"overlay over the active window", Popup{}, 0, "", "", [][]string{{"@", "launch", "--type=overlay", "--var=kspaces_form=1", exe, "new", "/src/gr"}}},
+		{"panel", panel, 11, "", "", [][]string{panelLaunch}},
 		// With no window to be for, it would be for no session.
-		{"panel for no window", panel, 0, "", [][]string{{"@", "launch", "--type=overlay", "--var=kspaces_form=1", exe, "new", "/src/gr"}}},
-		{"panel refused", panel, 11, "Creating desktop panels is not supported on this platform", [][]string{panelLaunch, overlayLaunch}},
+		{"panel for no window", panel, 0, "", "", [][]string{{"@", "launch", "--type=overlay", "--var=kspaces_form=1", exe, "new", "/src/gr"}}},
+		{"panel refused", panel, 11, "Creating desktop panels is not supported on this platform", "panel", [][]string{panelLaunch, overlayLaunch}},
+		{"float", float, 11, "", "", [][]string{floatLaunch}},
+		{"float refused", float, 11, "unknown type float-tab", "floating window", [][]string{floatLaunch, overlayLaunch}},
 	} {
 		calls := fakeKitten(t, "", c.refuse)
 		acted.Store(false)
@@ -82,11 +92,11 @@ func TestLaunchPopup(t *testing.T) {
 		if got := calls(); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: launched %q, want %q", c.name, got, c.want)
 		}
-		var refused *PanelRefused
+		var refused *PopupRefused
 		switch {
 		case c.refuse == "" && err != nil:
 			t.Errorf("%s: %v", c.name, err)
-		case c.refuse != "" && (!errors.As(err, &refused) || err.Error() != "opened an overlay, as kitty could not open a panel: kitten @ launch: "+c.refuse):
+		case c.refuse != "" && (!errors.As(err, &refused) || err.Error() != "opened an overlay, as kitty could not open a "+c.kind+": kitten @ launch: "+c.refuse):
 			t.Errorf("%s: error %v", c.name, err)
 		}
 	}

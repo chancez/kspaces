@@ -358,21 +358,29 @@ type Popup struct {
 	// cells, rather than as an overlay over a window.
 	Panel          bool
 	Columns, Lines int
+	// Float opens it as a modal window floating over the tab of the window it is for, Size big, as
+	// --float-spec has it: COLUMNSxLINES, each in cells or a percentage of the tab.
+	Float bool
+	Size  string
 }
 
 // LaunchPopup runs this kspaces with args, such as `new ROOT`, in a popup for the window from, marked
 // with the user variable v, kspaces_form or kspaces_picker, which keeps it out of saved sessions, whose
 // match leaves out kspaces' own variables. An overlay goes over from, or over the active window when from is zero.
-// A panel is told from in FromEnv. When kitty cannot open a panel, as on GNOME's Wayland or before kitty
-// had them, it opens as an overlay, and the error says so. The popup takes the keyboard, which counts as
-// acting, see Acted.
+// A panel is told from in FromEnv; a float is in from's tab, as an overlay is. When kitty cannot open a
+// panel, as on GNOME's Wayland or before kitty had them, or a float, before kitty had them, it opens as an
+// overlay, and the error says so. The popup takes the keyboard, which counts as acting, see Acted.
 func LaunchPopup(p Popup, from int, v string, args ...string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	if p.Panel && from != 0 {
-		_, perr := kitten(append(append(panelLaunch(p, from, v), exe), args...)...)
+	if (p.Panel || p.Float) && from != 0 {
+		launch, kind := panelLaunch(p, from, v), "panel"
+		if p.Float {
+			launch, kind = floatLaunch(p, from, v), "floating window"
+		}
+		_, perr := kitten(append(append(launch, exe), args...)...)
 		if perr == nil {
 			acted.Store(true)
 			return nil
@@ -381,7 +389,7 @@ func LaunchPopup(p Popup, from int, v string, args ...string) error {
 			return err
 		}
 		acted.Store(true)
-		return &PanelRefused{perr}
+		return &PopupRefused{Kind: kind, Err: perr}
 	}
 	if _, err = kitten(append(append(overlayLaunch(from, v), exe), args...)...); err != nil {
 		return err
@@ -390,15 +398,18 @@ func LaunchPopup(p Popup, from int, v string, args ...string) error {
 	return nil
 }
 
-// PanelRefused is LaunchPopup's error when kitty could not open a panel, and the popup opened as an
-// overlay instead.
-type PanelRefused struct{ Err error }
-
-func (e *PanelRefused) Error() string {
-	return "opened an overlay, as kitty could not open a panel: " + e.Err.Error()
+// PopupRefused is LaunchPopup's error when kitty could not open a panel or a float, the Kind, and the
+// popup opened as an overlay instead.
+type PopupRefused struct {
+	Kind string
+	Err  error
 }
 
-func (e *PanelRefused) Unwrap() error { return e.Err }
+func (e *PopupRefused) Error() string {
+	return "opened an overlay, as kitty could not open a " + e.Kind + ": " + e.Err.Error()
+}
+
+func (e *PopupRefused) Unwrap() error { return e.Err }
 
 // overlayLaunch is the launch command of an overlay over from, see LaunchPopup.
 func overlayLaunch(from int, v string) []string {
@@ -422,6 +433,21 @@ func panelLaunch(p Popup, from int, v string) []string {
 		"--os-panel", "layer=overlay",
 		"--var=" + v + "=1", "--var=" + PopupVar + "=1",
 		"--env", fmt.Sprintf("%s=%d", FromEnv, from),
+	}
+}
+
+// floatSpec is how a float popup looks, after its size: drawn as kitty draws its own popups, rounded and
+// casting a shadow, but opaque, as a form's text is read against it.
+const floatSpec = "modal=yes border-width=1pt border-radius=8pt shadow=24px shadow-color=#000000@0.6 shadow-offset=0,8"
+
+// floatLaunch is the launch command of p's float over from's tab, see LaunchPopup: a tab --match finds,
+// as --next-to does not choose a float's. It is modal, so it keeps the keyboard until it closes, which
+// gives it back to the window below. A modal window is never saved in a session.
+func floatLaunch(p Popup, from int, v string) []string {
+	return []string{
+		"launch", "--type=float-tab", "--match", fmt.Sprintf("window_id:%d", from),
+		"--float-spec", "size=" + p.Size + " " + floatSpec,
+		"--var=" + v + "=1",
 	}
 }
 

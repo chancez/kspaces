@@ -109,10 +109,10 @@ func (h HostSettings) Command() string { return cmp.Or(h.Kspaces, "kspaces") }
 type Sidebar struct {
 	// The dock's width in columns.
 	Width int `toml:"width"`
-	// Where the forms and the picker open: PopupOverlay or PopupPanel.
+	// Where the forms and the picker open: PopupOverlay, PopupPanel or PopupFloat.
 	Popup string `toml:"popup"`
-	// The size of each kind of panel, DefaultPopupSizes' for one unset; an overlay is the size of the
-	// window it is over.
+	// The size of each kind of panel or float, DefaultPopupSizes' for one unset; an overlay is the size of
+	// the window it is over.
 	PopupSize PopupSizes `toml:"popup_size"`
 	// A file bubbletea appends what the sidebar writes to its terminal to, as TEA_TRACE does, for debugging
 	// how it draws; empty for none. Read when the sidebar starts.
@@ -142,7 +142,7 @@ var DefaultPopupSizes = PopupSizes{
 func AllPopups(size PopupSize) PopupSizes { return PopupSizes{Form: size, List: size, Picker: size} }
 
 // PopupSize is a panel's size, written COLUMNSxLINES, each in cells or as a percentage of the screen's,
-// such as "90x24" or "60%x70%".
+// such as "90x24" or "60%x70%". A float's percentage is of its tab's.
 type PopupSize struct {
 	Columns int
 	// ColumnsPercent makes Columns a percentage of the screen's columns.
@@ -229,11 +229,13 @@ func (s *PopupSize) Set(v string) error { return s.UnmarshalText([]byte(v)) }
 // Type is what a command line flag's help calls the value.
 func (s *PopupSize) Type() string { return "COLUMNSxLINES" }
 
-// The places a form or the picker can open: an overlay over the window it is for, or a kitty panel, an
-// OS window of its own of a fixed size, centered on the screen.
+// The places a form or the picker can open: an overlay over the window it is for, a kitty panel, an OS
+// window of its own of a fixed size, centered on the screen, or a modal window floating over the tab of
+// the window it is for.
 const (
 	PopupOverlay = "overlay"
 	PopupPanel   = "panel"
+	PopupFloat   = "float"
 )
 
 // Kitty is what `kspaces kitty install` puts in kitty's config directory.
@@ -489,8 +491,8 @@ func merge(names []string, overlays []bool, parts []decoded) (Config, error) {
 	if w := cfg.Sidebar.Width; w < MinSidebarWidth || w > MaxSidebarWidth {
 		return Config{}, fmt.Errorf("sidebar.width is %d, it must be from %d to %d", w, MinSidebarWidth, MaxSidebarWidth)
 	}
-	if p := cfg.Sidebar.Popup; p != PopupOverlay && p != PopupPanel {
-		return Config{}, fmt.Errorf("sidebar.popup is %q, it must be %q or %q", p, PopupOverlay, PopupPanel)
+	if p := cfg.Sidebar.Popup; p != PopupOverlay && p != PopupPanel && p != PopupFloat {
+		return Config{}, fmt.Errorf("sidebar.popup is %q, it must be %q, %q or %q", p, PopupOverlay, PopupPanel, PopupFloat)
 	}
 	if err := checkTimeout("git.timeout", cfg.Git.Timeout); err != nil {
 		return Config{}, err

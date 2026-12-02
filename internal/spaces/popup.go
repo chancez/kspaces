@@ -33,14 +33,18 @@ func (size panelSize) of(sizes config.PopupSizes) config.PopupSize {
 }
 
 // popup is where cfg opens a popup of size for the window from, the default for a size it has none of. A
-// size by the screen's is of from's screen, and the default where that is not known.
+// panel's size by the screen's is of from's screen, and the default where that is not known; a float's is
+// of from's tab, which kitty works out.
 func popup(cfg config.Config, size panelSize, from int) kitty.Popup {
-	if cfg.Sidebar.Popup != config.PopupPanel {
+	if cfg.Sidebar.Popup != config.PopupPanel && cfg.Sidebar.Popup != config.PopupFloat {
 		return kitty.Popup{}
 	}
 	s := size.of(cfg.Sidebar.PopupSize)
 	if s == (config.PopupSize{}) {
 		s = size.of(config.DefaultPopupSizes)
+	}
+	if cfg.Sidebar.Popup == config.PopupFloat {
+		return kitty.Popup{Float: true, Size: s.String()}
 	}
 	columns, lines := s.Columns, s.Lines
 	if s.Relative() {

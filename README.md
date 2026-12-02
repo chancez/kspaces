@@ -157,8 +157,9 @@ worktree_layout = "agent"
 pr_layout = "review"
 
 # The sidebar's width in columns, 12 to 120, and where its forms and the picker open: "overlay", over the
-# window they are for, or "panel", a centered OS window of a fixed size (macOS, Wayland with layer shell,
-# X11), which needs kspaces kitty install again. Dragging the sidebar's border overrides the width until
+# window they are for, "panel", a centered OS window of a fixed size (macOS, Wayland with layer shell,
+# X11), or "float", a modal window floating over the tab (kitty after 0.51), either of which needs kspaces
+# kitty install again. Dragging the sidebar's border overrides the width until
 # it is changed here.
 # See docs/kitty.md.
 [sidebar]
@@ -168,9 +169,9 @@ popup = "overlay"
 # when the sidebar starts. Unset by default.
 # trace = "/tmp/kspaces-tea.log"
 
-# A panel's size, COLUMNSxLINES, each in cells or a percentage of the screen, such as "60%x70%", by what
-# it shows: a form, a form that lists what it acts on, and the picker. An overlay is the size of the
-# window it is over.
+# A panel's or a float's size, COLUMNSxLINES, each in cells or a percentage of the screen, a float's of
+# its tab, such as "60%x70%", by what it shows: a form, a form that lists what it acts on, and the
+# picker. An overlay is the size of the window it is over.
 [sidebar.popup_size]
 form = "90x24"
 list = "100x32"

@@ -107,6 +107,7 @@ action_alias kspaces_add launch --type=background --allow-remote-control kspaces
 	}{
 		{config.PopupOverlay, "action_alias kspaces_pick launch --type=overlay --var=kspaces_picker=1 kspaces pick\n"},
 		{config.PopupPanel, "action_alias kspaces_pick launch --type=background --allow-remote-control kspaces pick --from @active-kitty-window-id\n"},
+		{config.PopupFloat, "action_alias kspaces_pick launch --type=background --allow-remote-control kspaces pick --from @active-kitty-window-id\n"},
 	} {
 		got := conf(config.Config{Sidebar: config.Sidebar{Popup: c.popup}}, "/cfg/kitty/kspaces")
 		if want := head + c.pick + tail; got != want {

@@ -433,7 +433,7 @@ func AskShowError(cfg config.Config, st kitty.State, text string) error {
 		err = launchForm(cfg, st, listPanel, "error", f.Name())
 	}
 	// A refused panel opened an overlay, whose form reads the file.
-	var refused *kitty.PanelRefused
+	var refused *kitty.PopupRefused
 	if err != nil && !errors.As(err, &refused) {
 		os.Remove(f.Name())
 	}

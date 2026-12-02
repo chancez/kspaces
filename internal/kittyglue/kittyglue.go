@@ -91,9 +91,10 @@ func conf(cfg config.Config, dir string) string {
 		fmt.Fprintf(&b, "# Save each session to its own file, at quit and as its windows change, and restore them at startup.\nwatcher %s\n", path(sessionsScript))
 		fmt.Fprintf(&b, "action_alias kspaces_save_sessions kitten %s\n\n", path(sessionsScript))
 	}
-	// A panel is opened by kspaces, told the window it is for, which only kspaces can fall back from.
+	// A panel or a float is opened by kspaces, told the window it is for, which only kspaces can fall back
+	// from.
 	pick := "launch --type=overlay --var=kspaces_picker=1 kspaces pick"
-	if cfg.Sidebar.Popup == config.PopupPanel {
+	if cfg.Sidebar.Popup == config.PopupPanel || cfg.Sidebar.Popup == config.PopupFloat {
 		pick = "launch --type=background --allow-remote-control kspaces pick --from @active-kitty-window-id"
 	}
 	fmt.Fprintf(&b, `# Dock a sidebar in every OS window with a tab that belongs to a session. Needs kitty 0.51.0 or later.

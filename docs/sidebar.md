@@ -435,8 +435,9 @@ group, and New space.
 | Space | New space | `a` | make an ad hoc space on the cursor's host, in a form; on every row |
 
 Each item that changes something opens a form in a popup, with buttons and keys to confirm or cancel: an
-overlay over the window beside the sidebar, or with `[sidebar] popup = "panel"` a centered panel of its own,
-which closes when it loses focus; [docs/kitty.md](kitty.md#popups-overlays-and-panels) has the details.
+overlay over the window beside the sidebar, with `[sidebar] popup = "panel"` a centered panel of its own,
+which closes when it loses focus, or with `popup = "float"` a modal window floating over that window's tab;
+[docs/kitty.md](kitty.md#popups-overlays-panels-and-floats) has the details.
 A click on a text field, its label or its box, gives it focus, as `tab` and `shift+tab` do, and a click in
 its text puts the cursor there; in a one-line field too long for its box, which may be scrolled, at its end.
 `?` lists the form's keys in a sheet up from the popup's bottom, over up to half of it, while no text field

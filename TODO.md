@@ -58,5 +58,5 @@ tabs with sessions and `tab_bar_filter`, not kspaces. Drafts are in `~/projects/
     (`spaces/gone.go`) and a session's space changing (`spaces/follow.go`) use it, and fall back where
     kitty refuses.
 13. Floating windows: kovidgoyal/kitty#10965, `launch --type=float-window|float-tab|float-os-window`
-    with `--float-spec`, on master for the next release. A candidate third `[sidebar] popup` kind.
+    with `--float-spec`, on master for the next release. `[sidebar] popup = "float"` uses it.
 

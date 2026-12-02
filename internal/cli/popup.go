@@ -46,7 +46,7 @@ func (a *app) popupFor(from int, open func(config.Config, kitty.State) error) er
 		}
 		return open(a.sized(cfg), st)
 	}()
-	if refused := (*kitty.PanelRefused)(nil); errors.As(err, &refused) {
+	if refused := (*kitty.PopupRefused)(nil); errors.As(err, &refused) {
 		fmt.Fprintln(a.stderr, "kspaces:", err)
 		return nil
 	}

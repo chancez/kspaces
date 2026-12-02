@@ -803,13 +803,13 @@ The files go next to kitty's `startup_session`, so point kspaces' `sessions` at 
 `kspaces_save_sessions` saves them on demand, the sessions named after it or all of them. The docks, the
 forms kspaces opens and the picker carry a `kspaces*` user variable, and are never saved.
 
-## Popups: overlays and panels
+## Popups: overlays, panels and floats
 
 The forms and the picker open in a popup, by `[sidebar] popup`:
 
 ```toml
 [sidebar]
-# "overlay", the default, or "panel".
+# "overlay", the default, "panel" or "float".
 popup = "panel"
 ```
 
@@ -852,6 +852,22 @@ popup = "panel"
   fails takes the keyboard back to say why. Closing one any other way, with `esc` or by finishing without
   switching anywhere, gives the keyboard back to the window it was opened from.
 
+- `float` opens each as a modal window floating over the tab of the window it is for, kitty's
+  `launch --type=float-tab`, in the kitty release after 0.51.1:
+
+  ```
+  launch --type=float-tab --match window_id:ID
+         --float-spec "size=COLUMNSxLINES modal=yes border-width=1pt border-radius=8pt shadow=24px ..."
+         --var=kspaces_form=1 ...
+  ```
+
+  It is the size `[sidebar.popup_size]` sets, as a panel is, but a percentage is of the tab, which kitty
+  works out, and kitty keeps it inside the tab. kitty draws its border and shadow; kspaces draws it as it
+  draws an overlay. Being modal, it keeps the keyboard and the mouse, the sidebar's too, until it closes,
+  which gives them back to the window below. It is a window of that tab, in its session, so it works as an
+  overlay does, with none of a panel's handing back of the keyboard, on every platform kitty runs on. A
+  kitty before floats refuses it, and it opens as an overlay instead, saying so as a refused panel does.
+
 A panel is in no session's tab, so it is told the window it was opened from in `KSPACES_FROM`, and works
 as an overlay over that window would: the current session is that window's, Save as layout's "this tab"
 is its tab, and kitty actions run on it. Some of kitty still goes by the focused OS window, the panel's:
@@ -861,7 +877,8 @@ its tabs and windows in kitty's active tab, whatever `--match` or `--next-to` sa
 action a panel hands the keyboard back to the window it was opened from, and waits up to a second for
 kitty to have moved its focus; if kitty does not, it refuses with an error rather than fill the panel.
 
-The picker's panel is opened by kspaces, not kitty: with `popup = "panel"` kspaces.conf's `kspaces_pick`
+The picker's panel or float is opened by kspaces, not kitty: with `popup = "panel"` or `"float"`
+kspaces.conf's `kspaces_pick`
 is `launch --type=background kspaces pick --from @active-kitty-window-id`, which opens the panel for that
 window. Run `kspaces kitty install`, and restart kitty, after changing `popup`; until then `kspaces kitty
 check` reports kspaces.conf out of date, and `kspaces_pick` keeps the old kind.

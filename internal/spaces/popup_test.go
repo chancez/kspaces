@@ -131,4 +131,16 @@ func TestPopupSizes(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)
 	}
+
+	// A float's size goes to kitty as it is written, a percentage of its tab, which kitty knows.
+	cfg.Sidebar.Popup = config.PopupFloat
+	got = []kitty.Popup{popup(cfg, formPanel, 11), popup(cfg, listPanel, 11), popup(cfg, pickerPanel, 12)}
+	want = []kitty.Popup{
+		{Float: true, Size: "80x20"},
+		{Float: true, Size: "100x32"},
+		{Float: true, Size: "60%x70%"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("float: got %+v\nwant %+v", got, want)
+	}
 }
