@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -317,7 +318,25 @@ func (m *menuHost) close(item int) tea.Cmd {
 			logs.Error("hiding the menu float", err)
 		}
 		return nil
-	}, m.reply(seq, item))
+	}, m.reply(seq, item), checkHidden(self))
+}
+
+// checkHidden hides the float self again, once, if kitty did not hide it.
+func checkHidden(self int) tea.Cmd {
+	return func() tea.Msg {
+		hidden, err := kitty.FloatHidden(self)
+		if err != nil {
+			logs.Error("checking the menu float hid", err)
+		}
+		if hidden || err != nil {
+			return nil
+		}
+		logs.Error("hiding the menu float", errors.New("kitty still shows it, hiding it again"))
+		if err := kitty.ShowFloat(self, "hidden=yes", false); err != nil {
+			logs.Error("hiding the menu float again", err)
+		}
+		return nil
+	}
 }
 
 // rehide hides the float shown with no menu in it, as kitty has been seen to leave it after hiding it. Showing

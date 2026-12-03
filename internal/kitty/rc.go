@@ -80,6 +80,16 @@ func ShowFloat(id int, spec string, focus bool) error {
 	return nil
 }
 
+// FloatHidden reports whether kitty has the floating window id hidden. It runs kitten: rcDirect cannot read
+// ls's answer.
+func FloatHidden(id int) (bool, error) {
+	_, err := kitten("ls", "--match", fmt.Sprintf("id:%d and state:hidden", id))
+	if err != nil && strings.Contains(err.Error(), "No matching windows") {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // SetFloatSpec changes the floating window id's settings, in --float-spec's syntax, as set-float-spec does.
 func SetFloatSpec(id int, spec string) error {
 	_, err := kitten("set-float-spec", "--match", fmt.Sprintf("id:%d", id), spec)

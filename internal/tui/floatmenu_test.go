@@ -3,6 +3,8 @@ package tui
 import (
 	"encoding/json"
 	"net"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -121,5 +123,33 @@ func TestMenuHostRehides(t *testing.T) {
 	}
 	if got, want := calls(), append(cycle, cycle...); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// After hiding the float, the host asks kitty whether it did, and hides it once more when not.
+func TestMenuHostChecksHidden(t *testing.T) {
+	for _, hidden := range []bool{true, false} {
+		dir := t.TempDir()
+		log := filepath.Join(dir, "calls")
+		ls := "exit 0"
+		if !hidden {
+			ls = "echo 'Error: No matching windows for expression: id:7 and state:hidden' >&2; exit 1"
+		}
+		script := "#!/bin/sh\necho \"$*\" >> " + log + "\n[ \"$2\" = ls ] && { " + ls + "; }\nexit 0\n"
+		if err := os.WriteFile(filepath.Join(dir, "kitten"), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("PATH", dir)
+		t.Setenv("KITTY_INSTALLATION_DIR", "")
+		t.Setenv("KITTY_LISTEN_ON", "")
+		checkHidden(7)()
+		data, _ := os.ReadFile(log)
+		want := "@ ls --match id:7 and state:hidden\n"
+		if !hidden {
+			want += "@ set-float-spec --match id:7 hidden=yes\n"
+		}
+		if got := string(data); got != want {
+			t.Errorf("hidden %v: kitten ran\n%s\nwant\n%s", hidden, got, want)
+		}
 	}
 }
