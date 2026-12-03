@@ -3,12 +3,23 @@ package cli
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
 
-// A command line after -- needs a word, and takes no form or inputs; --background needs --yes or one.
+// A command line after -- needs a word, and takes no form or inputs; --background needs --yes or one. The
+// config is an empty one of the test's own, as --background is checked once it has loaded.
 func TestRunArgsFlags(t *testing.T) {
+	cfgDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	if err := os.MkdirAll(filepath.Join(cfgDir, "kspaces"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "kspaces", "kspaces.toml"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	var got []string
 	for _, args := range [][]string{
 		{"run", ".", "--"},
