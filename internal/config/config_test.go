@@ -51,7 +51,7 @@ vim = true
 		Launch:      []string{"kitten", "my_launch.py"},
 		SessionsDir: filepath.Join(home, ".local/share/kitty/sessions"),
 		Worktrees:   Worktrees{Dir: ".worktrees", BranchPrefix: "pr/me", DeleteBranch: true},
-		Sidebar:     Sidebar{Width: 40, Popup: PopupPanel, PopupSize: PopupSizes{Picker: PopupSize{Columns: 150, Lines: 40}}, Trace: filepath.Join(home, "tea.log")},
+		Sidebar:     Sidebar{Width: 40, Popup: PopupPanel, Menu: MenuInline, PopupSize: PopupSizes{Picker: PopupSize{Columns: 150, Lines: 40}}, Trace: filepath.Join(home, "tea.log")},
 		Kitty:       Kitty{AutoInstall: true},
 		Git:         Git{Timeout: time.Minute},
 		Editor:      Editor{Vim: true},
@@ -67,7 +67,7 @@ vim = true
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (Config{Launch: defaultLaunch, Worktrees: Worktrees{Dir: ".worktrees"}, Sidebar: Sidebar{Width: 28, Popup: PopupOverlay}, Git: Git{Timeout: 30 * time.Second, FetchTimeout: 2 * time.Minute}}); !reflect.DeepEqual(got, want) {
+	if want := (Config{Launch: defaultLaunch, Worktrees: Worktrees{Dir: ".worktrees"}, Sidebar: Sidebar{Width: 28, Popup: PopupOverlay, Menu: MenuInline}, Git: Git{Timeout: 30 * time.Second, FetchTimeout: 2 * time.Minute}}); !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v\nwant %#v", got, want)
 	}
 

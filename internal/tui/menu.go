@@ -5,11 +5,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/tui/interact"
 	"github.com/chancez/kspaces/internal/tui/look"
@@ -146,6 +148,7 @@ func (m *sidebar) openMenu(y int, ts ...interact.Target[*sidebar]) {
 	if menu == nil {
 		return
 	}
+	m.menuY, m.menuAt = y, time.Now()
 	menu.top = y + 1
 	if menu.top+menu.height() > m.height-1 {
 		menu.top = max(y-menu.height(), 0)
@@ -169,6 +172,17 @@ func (m *sidebar) menuAtCursor() {
 			m.openMenu(zones[0].Y, t)
 		}
 	}
+}
+
+// floatMenu sends the menu just opened to the menu host, at the cell it opened at, and leaves the rows
+// alone; if the host is gone, the menu stays over the rows.
+func (m *sidebar) floatMenu() {
+	if err := m.floatMenus.show(m.th, m.menu, m.menuX+1, m.menuY+1, m.menuAt); err != nil {
+		logs.Error("showing a menu in its float, menus stay in the sidebar", err)
+		m.floatMenus = nil
+		return
+	}
+	m.floating, m.menu = m.menu, nil
 }
 
 func (m *sidebar) runMenuItem(i int) tea.Cmd {

@@ -451,6 +451,38 @@ func floatLaunch(p Popup, from int, v string) []string {
 	}
 }
 
+// MenuVar marks the window floating over an OS window that its sidebar shows its menus in.
+const MenuVar = "kspaces_menu"
+
+// menuFloatSpec is how a menu's float looks: rounded, casting a shadow, as kitty draws its own popups.
+const menuFloatSpec = "anchor=top-left border-width=1pt border-radius=6pt shadow=16px shadow-color=#000000@0.5 shadow-offset=0,4"
+
+// LaunchMenuFloat runs this kspaces with args in a hidden window floating over the OS window of the window
+// sidebar, and says which window it is. The window shows itself when it has a menu to show, see
+// SetFloatSpec. A kitty before floats refuses it.
+func LaunchMenuFloat(sidebar int, args ...string) (int, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return 0, err
+	}
+	launch := []string{
+		"launch", "--type=float-os-window", "--match", fmt.Sprintf("window_id:%d", sidebar), "--keep-focus",
+		"--float-spec", "hidden=yes size=20x4 " + menuFloatSpec, "--var=" + MenuVar + "=1",
+	}
+	// kitty starts it in its own environment, so it logs where the sidebar does.
+	for _, name := range []string{"KSPACES_LOG", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR"} {
+		if v, ok := os.LookupEnv(name); ok {
+			launch = append(launch, "--env", name+"="+v)
+		}
+	}
+	launch = append(launch, exe)
+	out, err := kitten(append(launch, args...)...)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(strings.TrimSpace(string(out)))
+}
+
 // LaunchForm runs this kspaces with args, such as `new ROOT`, in a popup for the window of the sidebar's
 // tab, for a form the sidebar is too narrow for, see LaunchPopup.
 func LaunchForm(p Popup, st State, args ...string) error {

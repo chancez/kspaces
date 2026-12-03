@@ -113,7 +113,7 @@ LAUNCH_VARS = ('kspaces_space', 'kspaces_worktree')
 # OWN_VARS are the variables of kspaces' own windows, and of windows being kept, as a kitty match leaves them
 # out by name: a match's var: is a regex searched for, so var:kspaces would leave out every window with a
 # launch variable too.
-OWN_VARS = ('kspaces', 'kspaces_form', 'kspaces_picker', 'kspaces_popup', 'kspaces_keep')
+OWN_VARS = ('kspaces', 'kspaces_form', 'kspaces_picker', 'kspaces_popup', 'kspaces_menu', 'kspaces_keep')
 NOT_OWN = ' and '.join(f'not var:^{v}$' for v in OWN_VARS)
 
 

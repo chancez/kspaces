@@ -165,6 +165,9 @@ pr_layout = "review"
 [sidebar]
 width = 28
 popup = "overlay"
+# Where the sidebar's menus open: "inline", over its rows, or "float", in a window floating over the OS
+# window at the click, which can be wider than the sidebar (kitty after 0.51). Read when the sidebar starts.
+menu = "inline"
 # A file to log everything the sidebar writes to its terminal, for debugging how it draws. Read
 # when the sidebar starts. Unset by default.
 # trace = "/tmp/kspaces-tea.log"

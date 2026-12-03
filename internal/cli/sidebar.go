@@ -14,3 +14,16 @@ func (a *app) sidebarCommand() *cobra.Command {
 		RunE:  func(cmd *cobra.Command, _ []string) error { return tui.RunSidebar(cmd.Context()) },
 	}
 }
+
+func (a *app) menuHostCommand() *cobra.Command {
+	var socket string
+	cmd := &cobra.Command{
+		Use:    "menu-host",
+		Short:  "Show a sidebar's menus in the kitty window floating over its OS window, see [sidebar] menu",
+		Args:   cobra.NoArgs,
+		Hidden: true,
+		RunE:   func(cmd *cobra.Command, _ []string) error { return tui.RunMenuHost(cmd.Context(), socket) },
+	}
+	cmd.Flags().StringVar(&socket, "socket", "", "the sidebar's `SOCKET`")
+	return cmd
+}

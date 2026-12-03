@@ -111,6 +111,8 @@ type Sidebar struct {
 	Width int `toml:"width"`
 	// Where the forms and the picker open: PopupOverlay, PopupPanel or PopupFloat.
 	Popup string `toml:"popup"`
+	// Where the sidebar's menus open: MenuInline or MenuFloat.
+	Menu string `toml:"menu"`
 	// The size of each kind of panel or float, DefaultPopupSizes' for one unset; an overlay is the size of
 	// the window it is over.
 	PopupSize PopupSizes `toml:"popup_size"`
@@ -236,6 +238,13 @@ const (
 	PopupOverlay = "overlay"
 	PopupPanel   = "panel"
 	PopupFloat   = "float"
+)
+
+// The places the sidebar's menus can open: drawn over its rows, or in a kitty window floating over the OS
+// window at the click, which can be wider than the sidebar.
+const (
+	MenuInline = "inline"
+	MenuFloat  = "float"
 )
 
 // Kitty is what `kspaces kitty install` puts in kitty's config directory.
@@ -418,7 +427,7 @@ func decode(data string) (decoded, error) {
 // exception: what it sets takes the place of what the files before it set, a command or layout the
 // place of the one called the same, and a group listed before stays where it was.
 func merge(names []string, overlays []bool, parts []decoded) (Config, error) {
-	cfg := Config{Launch: defaultLaunch, Worktrees: Worktrees{Dir: defaultWorktreeDir}, Sidebar: Sidebar{Width: DefaultSidebarWidth, Popup: PopupOverlay}, Git: Git{Timeout: git.DefaultTimeout, FetchTimeout: git.DefaultFetchTimeout}}
+	cfg := Config{Launch: defaultLaunch, Worktrees: Worktrees{Dir: defaultWorktreeDir}, Sidebar: Sidebar{Width: DefaultSidebarWidth, Popup: PopupOverlay, Menu: MenuInline}, Git: Git{Timeout: git.DefaultTimeout, FetchTimeout: git.DefaultFetchTimeout}}
 	// The file that set each setting, a space's by "space.NAME.KEY", and each command, layout and group.
 	setBy := map[string]int{}
 	// once records file i setting key, what is called name, or says it is done twice: done is how, as in
@@ -493,6 +502,9 @@ func merge(names []string, overlays []bool, parts []decoded) (Config, error) {
 	}
 	if p := cfg.Sidebar.Popup; p != PopupOverlay && p != PopupPanel && p != PopupFloat {
 		return Config{}, fmt.Errorf("sidebar.popup is %q, it must be %q, %q or %q", p, PopupOverlay, PopupPanel, PopupFloat)
+	}
+	if m := cfg.Sidebar.Menu; m != MenuInline && m != MenuFloat {
+		return Config{}, fmt.Errorf("sidebar.menu is %q, it must be %q or %q", m, MenuInline, MenuFloat)
 	}
 	if err := checkTimeout("git.timeout", cfg.Git.Timeout); err != nil {
 		return Config{}, err

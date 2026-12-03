@@ -438,6 +438,12 @@ Each item that changes something opens a form in a popup, with buttons and keys 
 overlay over the window beside the sidebar, with `[sidebar] popup = "panel"` a centered panel of its own,
 which closes when it loses focus, or with `popup = "float"` a modal window floating over that window's tab;
 [docs/kitty.md](kitty.md#popups-overlays-panels-and-floats) has the details.
+With `[sidebar] menu = "float"` the menus a right click or `m` opens are drawn in a window floating over
+the OS window, at the click, as wide as their longest item, rather than over the sidebar's rows. The
+sidebar starts that window hidden, running `kspaces menu-host`, and shows it at each menu, talking to
+kitty's socket itself rather than through kitten, as starting a process for each would show it later; a
+click outside it or `esc` closes it. A kitty before floating windows refuses the window, and the menus stay
+over the rows. kspaces' log has how long each took to show, after `showing a menu in its float`.
 A click on a text field, its label or its box, gives it focus, as `tab` and `shift+tab` do, and a click in
 its text puts the cursor there; in a one-line field too long for its box, which may be scrolled, at its end.
 `?` lists the form's keys in a sheet up from the popup's bottom, over up to half of it, while no text field

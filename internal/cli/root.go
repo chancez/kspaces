@@ -102,6 +102,7 @@ kspaces.ENV.toml beside it for each of $KSPACES_ENV, by default the host's name,
 	root.SetErr(a.stderr)
 	root.AddCommand(
 		a.sidebarCommand(),
+		a.menuHostCommand(),
 		a.pickCommand(),
 		a.listCommand(),
 		a.openCommand(),

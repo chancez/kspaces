@@ -95,6 +95,13 @@ type sidebar struct {
 	rows     []spaces.Row
 	// The context menu, nil when closed.
 	menu *contextMenu[*sidebar]
+	// floatMenus is the menu host the sidebar shows its menus in, see startFloatMenus, nil for over its
+	// rows; floating is the menu it shows, whose item it runs when the host says which was chosen.
+	floatMenus *floatMenus
+	floating   *contextMenu[*sidebar]
+	// menuX and menuY are the cell a menu opens at, the right click's, and menuAt when.
+	menuX, menuY int
+	menuAt       time.Time
 	// help is the list of keys over the sidebar, nil when closed, see keyhelp.go.
 	help   *keyHelp
 	cursor int
@@ -416,8 +423,20 @@ func (m *sidebar) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.failed = nil
 		}
 	}
+	switch msg := msg.(type) {
+	case tea.MouseClickMsg:
+		if msg.Button == tea.MouseRight {
+			m.menuX = msg.X
+		}
+	case tea.KeyPressMsg:
+		// A menu opened from the keyboard opens at the start of its row.
+		m.menuX = 1
+	}
 	before := m.failed
 	_, cmd := m.update(msg)
+	if m.menu != nil && m.floatMenus != nil {
+		m.floatMenu()
+	}
 	if m.failed != nil && (before == nil || before.Error() != m.failed.Error()) {
 		logs.Error("sidebar", m.failed)
 	}
@@ -450,6 +469,16 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.FocusMsg:
 		m.focused, m.remote = true, false
 		return m, m.focusCursor()
+	case floatMenusMsg:
+		m.floatMenus = msg.f
+	case floatMenusGoneMsg:
+		m.floatMenus, m.floating = nil, nil
+	case floatChoiceMsg:
+		if m.floatMenus == nil || msg.Seq != m.floatMenus.seq || m.floating == nil {
+			return m, nil
+		}
+		m.menu, m.floating = m.floating, nil
+		return m, m.runMenuItem(msg.Chosen)
 	case focusSettledMsg:
 		if msg.gen == m.focusGen && m.focusScroll {
 			m.focusScroll = false
@@ -809,6 +838,9 @@ func runSidebar(ctx context.Context) (bool, error) {
 	}
 	m := newSidebar(kitty.SelfWindowID())
 	prog := tea.NewProgram(m, tea.WithContext(ctx), tea.WithFilter(m.mouse.filter))
+	if cfg, err := config.Load(); err == nil && cfg.Sidebar.Menu == config.MenuFloat {
+		defer startFloatMenus(m.self, prog.Send)()
+	}
 	if path := os.Getenv(focusSocketEnv); path != "" {
 		defer listenFocus(path, func() { prog.Send(kittyFocusMsg{}) })()
 	}
