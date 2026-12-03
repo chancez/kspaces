@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/kittyglue"
 )
 
@@ -66,6 +67,10 @@ func (a *app) kittyCommand() *cobra.Command {
 			stale, err := kittyglue.Stale(cfg, d)
 			if err != nil {
 				return err
+			}
+			// What this kitty cannot do of what the config asks is a note: kspaces does without.
+			for _, note := range kittyglue.Unsupported(cfg, kitty.Knows) {
+				fmt.Fprintln(a.stderr, "note:", note)
 			}
 			if len(stale) > 0 {
 				return fmt.Errorf("%s is out of date (%s): run kspaces kitty install", d, strings.Join(stale, ", "))

@@ -163,3 +163,23 @@ func TestInstallAndStale(t *testing.T) {
 		t.Errorf("after the second install: %q, want %q", left, want)
 	}
 }
+
+// A float popup or menu on a kitty without floating windows is a note each, saying what kspaces does
+// instead; with floats, or asking for neither, nothing.
+func TestUnsupported(t *testing.T) {
+	both := config.Config{Sidebar: config.Sidebar{Popup: config.PopupFloat, Menu: config.MenuFloat}}
+	old := func(string) bool { return false }
+	want := []string{
+		`[sidebar] popup = "float" needs a kitty with floating windows, after 0.51.1: popups open as overlays`,
+		`[sidebar] menu = "float" needs a kitty with floating windows, after 0.51.1: menus open in the sidebar`,
+	}
+	if got := Unsupported(both, old); !reflect.DeepEqual(got, want) {
+		t.Errorf("Unsupported(old kitty) = %q, want %q", got, want)
+	}
+	if got := Unsupported(both, func(string) bool { return true }); got != nil {
+		t.Errorf("Unsupported(new kitty) = %q, want none", got)
+	}
+	if got := Unsupported(config.Config{Sidebar: config.Sidebar{Popup: config.PopupPanel, Menu: config.MenuInline}}, old); got != nil {
+		t.Errorf("Unsupported(no floats asked) = %q, want none", got)
+	}
+}

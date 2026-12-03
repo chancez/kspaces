@@ -682,7 +682,10 @@ include kspaces/kspaces.conf
 ```
 
 Installing another kspaces leaves the files as they were. A sidebar notices, and its last line says
-`kitty files out of date`; `kspaces kitty check` names them, and exits 1, for a script to act on. With
+`kitty files out of date`; `kspaces kitty check` names them, and exits 1, for a script to act on. It also
+notes, without failing, what the config asks that this kitty cannot do, as `popup = "float"` or
+`menu = "float"` on a kitty before floating windows, which kspaces does without: kitty's own kitten says
+which remote control commands it has. With
 `auto_install` the sidebar rewrites them itself, and says to restart kitty to load them:
 
 ```toml

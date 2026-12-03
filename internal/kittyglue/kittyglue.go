@@ -221,3 +221,18 @@ func writeFile(path string, data []byte) error {
 	}
 	return os.Rename(tmp.Name(), path)
 }
+
+// Unsupported says what cfg asks of kitty that this kitty cannot do, by what knows, kitty.Knows, says of
+// its remote control commands, and what kspaces does instead. Nothing breaks for it, but the setting does
+// nothing.
+func Unsupported(cfg config.Config, knows func(string) bool) []string {
+	floats := knows("set-float-spec")
+	var notes []string
+	if cfg.Sidebar.Popup == config.PopupFloat && !floats {
+		notes = append(notes, `[sidebar] popup = "float" needs a kitty with floating windows, after 0.51.1: popups open as overlays`)
+	}
+	if cfg.Sidebar.Menu == config.MenuFloat && !floats {
+		notes = append(notes, `[sidebar] menu = "float" needs a kitty with floating windows, after 0.51.1: menus open in the sidebar`)
+	}
+	return notes
+}

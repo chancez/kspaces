@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -83,4 +84,11 @@ func ShowFloat(id int, spec string, focus bool) error {
 func SetFloatSpec(id int, spec string) error {
 	_, err := kitten("set-float-spec", "--match", fmt.Sprintf("id:%d", id), spec)
 	return err
+}
+
+// Knows reports whether this kitty's remote control has the command name, as its kitten, kitty's own, says:
+// set-float-spec for floating windows, set-session for moving windows between sessions. kitten answers for
+// the command's help without asking kitty.
+func Knows(name string) bool {
+	return exec.Command(kittenPath(), "@", name, "--help").Run() == nil
 }
