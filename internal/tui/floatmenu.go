@@ -249,6 +249,9 @@ func (m *menuHost) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.KeyPressMsg:
 		if m.req == nil {
+			if msg.String() == "esc" {
+				return m, m.rehide()
+			}
 			return m, nil
 		}
 		switch msg.String() {
@@ -273,7 +276,7 @@ func (m *menuHost) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.MouseClickMsg:
 		if m.req == nil {
-			return m, nil
+			return m, m.rehide()
 		}
 		if msg.Button != tea.MouseLeft {
 			return m, m.close(-1)
@@ -315,6 +318,22 @@ func (m *menuHost) close(item int) tea.Cmd {
 		}
 		return nil
 	}, m.reply(seq, item))
+}
+
+// rehide hides the float shown with no menu in it, as kitty has been seen to leave it after hiding it. Showing
+// it first makes kitty act on the hide, as it ignores one for a float it already has hidden.
+func (m *menuHost) rehide() tea.Cmd {
+	self := m.self
+	return func() tea.Msg {
+		err := kitty.ShowFloat(self, "hidden=no", false)
+		if err == nil {
+			err = kitty.ShowFloat(self, "hidden=yes", false)
+		}
+		if err != nil {
+			logs.Error("hiding the empty menu float", err)
+		}
+		return nil
+	}
 }
 
 func (m *menuHost) reply(seq, item int) tea.Cmd {

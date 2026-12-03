@@ -99,3 +99,27 @@ func TestFloatRowsOneSection(t *testing.T) {
 		t.Errorf("floatRows() =\n%#v\nwant\n%#v", got, want)
 	}
 }
+
+// A click or esc in the float with no menu in it, as kitty has been seen to leave it shown, hides it,
+// showing it first so kitty does not ignore the hide; other keys do nothing.
+func TestMenuHostRehides(t *testing.T) {
+	calls := fakeKittenCalls(t)
+	t.Setenv("KITTY_LISTEN_ON", "")
+	m := &menuHost{self: 7}
+	for _, msg := range []tea.Msg{
+		tea.KeyPressMsg{Code: 'x', Text: "x"},
+		tea.MouseClickMsg{Button: tea.MouseLeft},
+		tea.KeyPressMsg{Code: tea.KeyEscape},
+	} {
+		if _, cmd := m.Update(msg); cmd != nil {
+			cmd()
+		}
+	}
+	cycle := [][]string{
+		{"@", "set-float-spec", "--match", "id:7", "hidden=no"},
+		{"@", "set-float-spec", "--match", "id:7", "hidden=yes"},
+	}
+	if got, want := calls(), append(cycle, cycle...); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
