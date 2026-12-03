@@ -199,7 +199,7 @@ func TestFoldGroupClick(t *testing.T) {
 	}
 
 	e.click(fmt.Sprintf(entryZone, work), tea.MouseRight)
-	want := []string{menuRule("Group"), menuItem("Fold group", "space"), " Rename group", menuRule("Space"), " Select", menuItem("New space", "a"),
+	want := []string{menuRule("Group work"), menuItem("Fold group", "space"), " Rename group", menuRule("Space"), " Select", menuItem("New space", "a"),
 		menuRule("Groups"), " New group", menuRule("")}
 	if got := e.screen()[y+1 : y+10]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, want)

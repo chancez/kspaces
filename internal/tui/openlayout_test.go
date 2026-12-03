@@ -162,9 +162,9 @@ func TestLayoutKey(t *testing.T) {
 	e.click(fmt.Sprintf(entryZone, dev), tea.MouseRight)
 	_, y := e.zone(fmt.Sprintf(entryZone, dev))
 	want := []string{
-		menuRule("Session"), " Open", menuItem("Run", "R"), menuItem("Open layout", "L"), " Save as layout", menuItem("Close session", "c"),
-		menuRule("Worktree"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
-		menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"),
+		menuRule("Session dev"), " Open", menuItem("Run", "R"), menuItem("Open layout", "L"), " Save as layout", menuItem("Close session", "c"),
+		menuRule("Worktree dev"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
+		menuRule("Space gr"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"),
 		menuRule(""),
 	}
 	if got := e.screen()[y+1 : y+18]; !reflect.DeepEqual(got, want) {
@@ -729,13 +729,13 @@ func TestOpenWithoutLayoutMenu(t *testing.T) {
 		return got
 	}
 	linked := func(session ...string) []string {
-		return slices.Concat([]string{menuRule("Session"), " Open"}, session, []string{menuItem("Open layout", "L"),
-			menuRule("Worktree"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
-			menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuRule("")})
+		return slices.Concat([]string{menuRule("Session fix"), " Open"}, session, []string{menuItem("Open layout", "L"),
+			menuRule("Worktree fix"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
+			menuRule("Space gr"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuRule("")})
 	}
 	main := func(session ...string) []string {
-		return slices.Concat([]string{menuRule("Session"), " Open"}, session, []string{menuItem("Open layout", "L"),
-			menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), " Edit space", menuItem("Hide space", "H"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"), menuRule("")})
+		return slices.Concat([]string{menuRule("Session kitty"), " Open"}, session, []string{menuItem("Open layout", "L"),
+			menuRule("Space kitty"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), " Edit space", menuItem("Hide space", "H"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"), menuRule("")})
 	}
 	type result struct {
 		Session string
@@ -757,10 +757,10 @@ func TestOpenWithoutLayoutMenu(t *testing.T) {
 		{"gr@fix", linked(menuItem("Open without layout", "o"))},
 		{"kitty", main(menuItem("Open without layout", "o"))},
 		// With windows open, there is no default layout to skip.
-		{"gr", []string{menuRule("Session"), " Open", menuItem("Open layout", "L"), " Save as layout", menuItem("Close session", "c"),
-			menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), menuItem("Clean up worktrees", "p"), " Edit space", menuItem("Hide space", "H"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"), menuRule("")}},
-		{"default", []string{menuRule("Session"), " Open", menuItem("Close session", "c"), menuRule("Space"), " Select", menuItem("New space", "a"), menuRule("")}},
-		{"gr@gone", []string{menuRule(""), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuRule("")}},
+		{"gr", []string{menuRule("Session gr"), " Open", menuItem("Open layout", "L"), " Save as layout", menuItem("Close session", "c"),
+			menuRule("Space gr"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), menuItem("Clean up worktrees", "p"), " Edit space", menuItem("Hide space", "H"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"), menuRule("")}},
+		{"default", []string{menuRule("Session default"), " Open", menuItem("Close session", "c"), menuRule("Space"), " Select", menuItem("New space", "a"), menuRule("")}},
+		{"gr@gone", []string{menuRule("Space gr"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuRule("")}},
 	})
 
 	// kitty's saved file restores it, and gr@fix's empty one would not.

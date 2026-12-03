@@ -193,7 +193,7 @@ func (m *sidebar) renderRow(i int) string {
 	// A highlighted row is drawn on a surface across its whole width, so it reads as one bar. So is the row
 	// whose popup shows, heading it.
 	surface := look.Plain
-	if m.dragging(r) || i == m.cursor && m.navigating() && !m.selecting || m.hoverShown && rowKey(r) == m.hoverRow {
+	if m.dragging(r) || i == m.cursor && m.cursorShown() && !m.selecting || m.hoverShown && rowKey(r) == m.hoverRow {
 		surface = look.Cursor
 	}
 	return th.DrawZone(fmt.Sprintf(entryZone, i), surface, width, spans...)
@@ -227,7 +227,7 @@ func (m *sidebar) renderTab(i int) string {
 	head := slices.Concat(hiddenIndent(r), edge, []look.Span{look.Default("  ")}, icon)
 	spans := append(head, th.Cut(max(width-th.Width(head...), 0), title...)...)
 	surface := look.Plain
-	if i == m.cursor && m.navigating() && !m.selecting {
+	if i == m.cursor && m.cursorShown() && !m.selecting {
 		surface = look.Cursor
 	}
 	return th.DrawZone(fmt.Sprintf(entryZone, i), surface, width, spans...)
@@ -261,7 +261,7 @@ func (m *sidebar) renderHiddenWorktrees(i int) string {
 	head := slices.Concat(hiddenIndent(r), []look.Span{look.NoCaret()}, m.box(i), caret)
 	text := look.Muted(fmt.Sprintf("%d hidden", len(r.Space.HiddenRows())))
 	surface := look.Plain
-	if i == m.cursor && m.navigating() && !m.selecting {
+	if i == m.cursor && m.cursorShown() && !m.selecting {
 		surface = look.Cursor
 	}
 	return th.DrawZone(fmt.Sprintf(entryZone, i), surface, width, append(head, th.Cut(max(width-th.Width(head...), 0), text)...)...)
@@ -303,7 +303,7 @@ func (m *sidebar) renderHeader(i int) string {
 		spans = append(spans, th.GroupRule(rest))
 	}
 	surface := look.Plain
-	if i == m.cursor && m.navigating() && !m.selecting {
+	if i == m.cursor && m.cursorShown() && !m.selecting {
 		surface = look.Cursor
 	}
 	return th.DrawZone(fmt.Sprintf(entryZone, i), surface, width, spans...)

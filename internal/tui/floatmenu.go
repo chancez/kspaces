@@ -156,7 +156,7 @@ func (c *contextMenu[M]) naturalWidth(th *look.Theme) int {
 	}
 	for _, head := range c.rules {
 		if head != "" {
-			w = max(w, th.Width(look.Muted(head))+4)
+			w = max(w, th.Width(menuHead(head, c.names[head])...)+4)
 		}
 	}
 	return min(w, 60)

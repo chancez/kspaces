@@ -393,31 +393,35 @@ func menuItem(title, key string) string {
 	return " " + title + strings.Repeat(" ", 30-2-len(title)-len(key)) + key
 }
 
-// A right click, or m, opens the row's menu below it, its items under their sections; the mouse
-// highlights an item, and a click runs it.
+// A right click, or m, opens the row's menu below it, its items under their sections, each named after
+// what of the row it acts on, and the row highlighted while it is open; the mouse highlights an item, and a
+// click runs it.
 func TestRightClickMenu(t *testing.T) {
 	e := newSidebarEnv(t)
 	dev := e.row("gr@dev")
 	e.click(fmt.Sprintf(entryZone, dev), tea.MouseRight)
 	_, y := e.zone(fmt.Sprintf(entryZone, dev))
 	want := []string{
-		menuRule("Session"), " Open", " Save as layout", menuItem("Close session", "c"),
-		menuRule("Worktree"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
-		menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"),
+		menuRule("Session dev"), " Open", " Save as layout", menuItem("Close session", "c"),
+		menuRule("Worktree dev"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
+		menuRule("Space gr"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"),
 		menuRule(""),
 	}
 	if got := e.screen()[y+1 : y+16]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, want)
 	}
-	if got := e.highlighted(); !reflect.DeepEqual(got, []string{" Open"}) {
+	if got := e.highlighted(); !reflect.DeepEqual(got, []string{here + blocked + "dev pr/me/dev", " Open"}) {
 		t.Errorf("highlighted %q, want the first item", got)
 	}
 	e.hover(fmt.Sprintf(menuZone, 8))
-	if got := e.highlighted(); !reflect.DeepEqual(got, []string{menuItem("Fold worktrees", "space")}) {
+	if got := e.highlighted(); !reflect.DeepEqual(got, []string{here + blocked + "dev pr/me/dev", menuItem("Fold worktrees", "space")}) {
 		t.Errorf("highlighted %q after moving onto Fold worktrees", got)
 	}
 	if cmd := e.click(fmt.Sprintf(menuZone, 8), tea.MouseLeft); cmd != nil || e.m.menu != nil {
 		t.Errorf("running Fold worktrees: cmd %v, menu still open %v", cmd != nil, e.m.menu != nil)
+	}
+	if got := e.highlighted(); got != nil {
+		t.Errorf("highlighted %q with the menu closed, want nothing", got)
 	}
 	if !e.has("\u25b6 "+blocked+"gr main") || e.m.cursor != e.row("gr") {
 		t.Errorf("Fold worktrees did not fold gr onto the cursor:\n%s", strings.Join(e.screen(), "\n"))
@@ -428,7 +432,7 @@ func TestRightClickMenu(t *testing.T) {
 	def := e.row("default")
 	e.click(fmt.Sprintf(entryZone, def), tea.MouseRight)
 	_, y = e.zone(fmt.Sprintf(entryZone, def))
-	want = []string{menuRule("Session"), " Open", menuItem("Close session", "c"), menuRule("Space"), " Select", menuItem("New space", "a"), menuRule("")}
+	want = []string{menuRule("Session default"), " Open", menuItem("Close session", "c"), menuRule("Space"), " Select", menuItem("New space", "a"), menuRule("")}
 	if got := e.screen()[y+1 : y+8]; !reflect.DeepEqual(got, want) {
 		t.Errorf("default's menu:\n%q\nwant\n%q", got, want)
 	}
@@ -450,7 +454,7 @@ func TestMenuOneSection(t *testing.T) {
 	broken := len(e.m.rows) - 1
 	e.click(fmt.Sprintf(entryZone, broken), tea.MouseRight)
 	_, y := e.zone(fmt.Sprintf(entryZone, broken))
-	if got, want := e.screen()[y+1:y+6], []string{menuRule(""), menuItem("Hide space", "H"), menuItem("Remove space", "D"), menuItem("New space", "a"), menuRule("")}; !reflect.DeepEqual(got, want) {
+	if got, want := e.screen()[y+1:y+6], []string{menuRule("Space broken"), menuItem("Hide space", "H"), menuItem("Remove space", "D"), menuItem("New space", "a"), menuRule("")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("the broken space's menu:\n%q\nwant\n%q", got, want)
 	}
 }
@@ -467,7 +471,7 @@ func TestMenuNarrow(t *testing.T) {
 	want := []string{
 		"\u2500 Session \u2500\u2500", " Open", " Save as la\u2026", " Close sess\u2026",
 		"\u2500 Worktree \u2500", " Remove wor\u2026", " Hide workt\u2026",
-		"\u2500 Space \u2500\u2500\u2500\u2500", " New worktr\u2026", " New worktr\u2026", " New worktr\u2026", " Fold workt\u2026", " Select", " New space",
+		"\u2500 Space gr \u2500", " New worktr\u2026", " New worktr\u2026", " New worktr\u2026", " Fold workt\u2026", " Select", " New space",
 		rule,
 	}
 	if got := e.screen()[y+1 : y+16]; !reflect.DeepEqual(got, want) {
@@ -509,7 +513,7 @@ func TestMenuSkipsSections(t *testing.T) {
 	}
 	_, y := e.zone(fmt.Sprintf(menuZone, 3))
 	head := y - 1
-	if got := e.screen()[head]; got != menuRule("Worktree") {
+	if got := e.screen()[head]; got != menuRule("Worktree dev") {
 		t.Fatalf("above Remove worktree is %q, want Worktree's rule", got)
 	}
 	e.m.Update(tea.MouseMotionMsg{X: 3, Y: head})
@@ -639,9 +643,9 @@ func TestMenuAbove(t *testing.T) {
 	_, y := e.zone(fmt.Sprintf(entryZone, fix))
 	e.click(fmt.Sprintf(entryZone, fix), tea.MouseRight)
 	want := []string{
-		menuRule("Session"), " Open",
-		menuRule("Worktree"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
-		menuRule("Space"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"),
+		menuRule("Session fix"), " Open",
+		menuRule("Worktree fix"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
+		menuRule("Space gr"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"),
 		menuRule(""),
 	}
 	if got := e.screen()[y-13 : y]; !reflect.DeepEqual(got, want) {

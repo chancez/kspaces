@@ -87,7 +87,7 @@ func (m *sidebar) renderHostHeader(i int) string {
 		spans = append(spans, look.Muted(" "), th.GroupRule(rest))
 	}
 	surface := look.Plain
-	if i == m.cursor && m.navigating() && !m.selecting {
+	if i == m.cursor && m.cursorShown() && !m.selecting {
 		surface = look.Cursor
 	}
 	return th.DrawZone(fmt.Sprintf(entryZone, i), surface, width, th.Cut(width, spans...)...)

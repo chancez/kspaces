@@ -41,6 +41,10 @@ type contextMenu[M any] struct {
 	chosen map[int]bool
 	// ofError is a menu of the last line's error, which acting in leaves the error there, see keepsError.
 	ofError bool
+	// ofCursor is a menu of the entry under the cursor, which is drawn as the cursor while it is open.
+	ofCursor bool
+	// names are what the sections act on, by section, drawn after their heads.
+	names map[string]string
 }
 
 // height is how many rows the menu takes: its items, the rules above them and the one below.
@@ -84,6 +88,17 @@ func newMenu[M any](m M, own interact.Target[M], ts ...interact.Target[M]) *cont
 	return menu
 }
 
+// name has each section of the menu that names has a name for name it after its head, a menu of one
+// section too.
+func (c *contextMenu[M]) name(names map[string]string) {
+	c.names = names
+	for i := range c.rules {
+		if s := c.items[i].Section; names[s] != "" {
+			c.rules[i] = s
+		}
+	}
+}
+
 // keyOf is the first of keys that runs b, empty for none.
 func keyOf[M any](keys []interact.Key[M], b interact.Bound[M]) string {
 	for _, k := range keys {
@@ -109,7 +124,7 @@ func (c *contextMenu[M]) lines(th *look.Theme, width int) []string {
 	var drawn []string
 	for i, it := range c.items {
 		if head, ok := c.rules[i]; ok {
-			drawn = append(drawn, drawMenuRule(th, head, width))
+			drawn = append(drawn, drawMenuRule(th, head, c.names[head], width))
 		}
 		surface := look.Plain
 		if i == c.sel {
@@ -131,15 +146,33 @@ func (c *contextMenu[M]) lines(th *look.Theme, width int) []string {
 		spans := append(append(append(lead, label...), pad), key...)
 		drawn = append(drawn, th.DrawZone(fmt.Sprintf(menuZone, i), surface, width, spans...))
 	}
-	return append(drawn, drawMenuRule(th, "", width))
+	return append(drawn, drawMenuRule(th, "", "", width))
 }
 
-// drawMenuRule is a rule width cells long with head, a section's name, muted on it, as ruleWith draws it.
-func drawMenuRule(th *look.Theme, head string, width int) string {
+// drawMenuRule is a rule width cells long with head, a section's name, muted on it, as ruleWith draws it,
+// and after it name, what the section acts on.
+func drawMenuRule(th *look.Theme, head, name string, width int) string {
 	if head == "" {
 		return th.Render(look.Plain, ruleWith(th, width)...)
 	}
-	return th.Render(look.Plain, ruleWith(th, width, look.Muted(head))...)
+	// The name gives way before the head, which the section's items read by.
+	room := width - 4 - th.Width(look.Muted(head+" "))
+	if room < 1 {
+		name = ""
+	}
+	spans := menuHead(head, name)
+	if name != "" {
+		spans = append(spans[:1], th.Cut(room, spans[1])...)
+	}
+	return th.Render(look.Plain, ruleWith(th, width, spans...)...)
+}
+
+// menuHead is a section's head, muted, and what it acts on after it, when there is that.
+func menuHead(head, name string) []look.Span {
+	if name == "" {
+		return []look.Span{look.Muted(head)}
+	}
+	return []look.Span{look.Muted(head + " "), look.Text(name)}
 }
 
 // openMenu opens the menu of ts, drawn from screen row y.
@@ -160,18 +193,66 @@ func (m *sidebar) openMenu(y int, ts ...interact.Target[*sidebar]) {
 // menuAtCursor opens the menu of the entry under the cursor, when it is on screen: a spaces row, or a
 // status entry under its first line as the last frame drew it.
 func (m *sidebar) menuAtCursor() {
-	t, ok := m.entryTarget(m.cursor)
 	switch {
-	case !ok:
 	case m.cursor < len(m.rows):
 		if m.cursor >= m.offset {
-			m.openMenu(headerRows+m.cursor-m.offset, t)
+			m.openCursorMenu(headerRows + m.cursor - m.offset)
 		}
 	default:
 		if zones := m.zones[fmt.Sprintf(entryZone, m.cursor)]; len(zones) > 0 {
-			m.openMenu(zones[0].Y, t)
+			m.openCursorMenu(zones[0].Y)
 		}
 	}
+}
+
+// openCursorMenu opens the menu of the entry under the cursor, drawn from screen row y, its sections named
+// after what of the entry they act on, see entryNames.
+func (m *sidebar) openCursorMenu(y int) {
+	t, ok := m.entryTarget(m.cursor)
+	if !ok {
+		return
+	}
+	m.openMenu(y, t)
+	if m.menu != nil {
+		m.menu.ofCursor = true
+		m.menu.name(m.entryNames(m.cursor))
+	}
+}
+
+// entryNames are what of entry i the menu's sections act on, by section: of a spaces row its space,
+// worktree and session, of a group's header the group, and of a host's its host.
+func (m *sidebar) entryNames(i int) map[string]string {
+	if i < 0 || i >= len(m.rows) {
+		return nil
+	}
+	r := m.rows[i]
+	switch {
+	case r.Group != nil && !r.Group.Hidden:
+		return map[string]string{"Group": r.Group.Name}
+	case r.HostHeader:
+		return map[string]string{"Host": r.Host}
+	case r.Group != nil || r.Space == nil:
+		return nil
+	case r.Other:
+		return map[string]string{sectionSession: r.Space.Name}
+	}
+	names := map[string]string{sectionSpace: r.Space.Name}
+	if r.Worktree != nil {
+		names[sectionWorktree] = r.Dir()
+		names[sectionSession] = r.Dir()
+	}
+	return names
+}
+
+// menuOnCursor is whether a menu of the entry under the cursor is open, over the rows or floating.
+func (m *sidebar) menuOnCursor() bool {
+	return m.menu != nil && m.menu.ofCursor || m.floating != nil && m.floating.ofCursor
+}
+
+// cursorShown is whether the entry under the cursor is drawn as the cursor: while keys move it, or while
+// its menu is open, so what the menu acts on shows.
+func (m *sidebar) cursorShown() bool {
+	return m.navigating() || m.menuOnCursor()
 }
 
 // floatMenu sends the menu just opened to the menu host, at the cell it opened at, and leaves the rows

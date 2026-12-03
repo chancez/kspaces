@@ -47,7 +47,7 @@ func helpBody(th *look.Theme, sections []interact.Section, width int) []string {
 	indent := look.Text(strings.Repeat(" ", 1+kw+1))
 	var out []string
 	for _, s := range sections {
-		out = append(out, drawMenuRule(th, s.Label, width))
+		out = append(out, drawMenuRule(th, s.Label, "", width))
 		for _, l := range s.Lines {
 			key := th.Cut(kw, look.Key(l.Key))
 			lead := append(append([]look.Span{look.Text(" ")}, key...), look.Text(strings.Repeat(" ", kw-th.Width(key...)+1)))
