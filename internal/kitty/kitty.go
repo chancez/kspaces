@@ -251,7 +251,9 @@ func stateFrom(data []OSWindow, self, from int) State {
 				if own {
 					st.Own[w.ID] = true
 				}
-				if _, isDock := w.UserVars[dockVar]; isDock {
+				// The menu float, as a dock, follows the active tab, keeping the session it started in.
+				_, isDock := w.UserVars[dockVar]
+				if _, isMenu := w.UserVars[MenuVar]; isDock || isMenu {
 					continue
 				}
 				if home == 0 || w.LastFocusedAt > homeAt {

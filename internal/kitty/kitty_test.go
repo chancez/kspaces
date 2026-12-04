@@ -16,6 +16,8 @@ func TestStateFrom(t *testing.T) {
 			{ID: 10, SessionName: "gr", LastFocusedAt: 5, Cwd: "/src/gr/docs"},
 			{ID: 11, SessionName: "gr", LastFocusedAt: 9, Cwd: "/src/gr"},
 			{ID: 12, UserVars: dock, Cwd: "/"},
+			// The menu float follows the active tab but keeps the session it started in.
+			{ID: 13, SessionName: "kitty@docks", LastFocusedAt: 99, UserVars: map[string]string{MenuVar: "1"}},
 		}},
 		{ID: 2, Windows: []Window{
 			{ID: 20, SessionName: "gr", LastFocusedAt: 7},
@@ -33,7 +35,7 @@ func TestStateFrom(t *testing.T) {
 		Sessions: map[string]int{"gr": 11, "kitty@docks": 21}, Windows: map[string]int{"gr": 3, "kitty@docks": 1},
 		Focused: map[string]float64{"gr": 9, "kitty@docks": 1},
 		Current: "gr", Home: 11, HomeDir: "/src/gr",
-		Screens: map[string]int{"gr": 11, "kitty@docks": 21}, Own: map[int]bool{12: true, 22: true},
+		Screens: map[string]int{"gr": 11, "kitty@docks": 21}, Own: map[int]bool{12: true, 13: true, 22: true},
 		// Each tab of a session, as the window kitty would focus in it shows it, else its first.
 		Tabs: map[string][]SessionTab{"gr": {{ID: 1, Window: 10, Cwd: "/src/gr/docs"}, {ID: 2, Window: 20}}},
 	}
