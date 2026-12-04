@@ -33,10 +33,11 @@ type groupSubject struct {
 // hiddenSubject is the header of host's hidden spaces, see spaces.BuildRows.
 type hiddenSubject struct{ host string }
 
-// tabSubject is a tab of a session, on its row under its worktree's: the session, the window that shows the
-// tab, and its host's for another host's copy.
+// tabSubject is a tab of a session, on its row under its worktree's: the session, the tab and the window
+// that shows it, and its host's for another host's copy.
 type tabSubject struct {
 	session string
+	tab     int
 	window  int
 	host    string
 	// kept is a tab the host keeps of a copy with no windows here, opened with the copy, wt, at its place
@@ -369,6 +370,22 @@ var (
 					return openedMsg{s.wt.Session, failedMsg{err}}
 				}
 				return openedMsg{s.wt.Session, p.Windows().View(self)}
+			}
+		},
+	}
+	// actCloseTab closes the tab and what runs in it, as kitty's own close does.
+	actCloseTab = &interact.Action[*sidebar, tabSubject]{
+		Title:   "Close tab",
+		Section: sectionSession,
+		// A kept tab has no windows here to close.
+		Applies: func(_ *sidebar, s tabSubject) bool { return !s.kept },
+		Run: func(m *sidebar, s tabSubject) tea.Cmd {
+			p, self := m.poller, m.self
+			return func() tea.Msg {
+				if err := kitty.CloseTab(s.tab); err != nil {
+					return failedMsg{err}
+				}
+				return relistedMsg{p.Windows().View(self)}
 			}
 		},
 	}
@@ -1467,7 +1484,8 @@ func init() {
 	interact.Via(hiddenWtKind, func(s hiddenWorktreesSubject) (spacesSubject, bool) { return spacesSubject{host: s.host}, true }, spacesKind)
 	hiddenWorktreeRows = interact.List(hiddenWtKind)
 
-	tabKind := interact.NewKind(func(s tabSubject) string { return s.session }, actOpenTab, actFoldTabOf)
+	tabKind := interact.NewKind(func(s tabSubject) string { return s.session }, actOpenTab, actCloseTab, actFoldTabOf)
+	tabKind.Bind(actCloseTab, "c", "close tab", "c")
 	tabKind.Bind(actFoldTabOf, "T", "fold the session's tabs", "T")
 	interact.Via(tabKind, func(s tabSubject) (spacesSubject, bool) { return spacesSubject{host: s.host}, true }, spacesKind)
 	tabRows = interact.List(tabKind)
@@ -1795,7 +1813,7 @@ func (m *sidebar) entryTarget(i int) (interact.Target[*sidebar], bool) {
 		return hostHeaders.Target(hostSubject{host: m.rows[i].Host}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].Tab != nil:
 		r := m.rows[i]
-		return tabRows.Target(tabSubject{session: r.Worktree.Session, window: r.Tab.Window, host: r.Host, kept: r.Kept, wt: *r.Worktree, index: r.Tab.ID}), true
+		return tabRows.Target(tabSubject{session: r.Worktree.Session, tab: r.Tab.ID, window: r.Tab.Window, host: r.Host, kept: r.Kept, wt: *r.Worktree, index: r.Tab.ID}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].HiddenWorktrees:
 		return hiddenWorktreeRows.Target(hiddenWorktreesSubject{host: m.rows[i].Host, root: m.rows[i].Space.Root}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].Group != nil && m.rows[i].Group.Hidden:

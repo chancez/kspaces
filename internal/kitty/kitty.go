@@ -797,6 +797,13 @@ func SetWindowVar(id int, key, value string) error {
 	return err
 }
 
+// CloseTab closes the tab id and its windows, as closing them by hand would, so a watcher on close runs
+// for each.
+func CloseTab(id int) error {
+	_, err := kitten("close-tab", "--ignore-no-match", "--match", fmt.Sprintf("id:%d", id))
+	return err
+}
+
 // CloseWindow closes the window id, as closing it by hand would, so a watcher on close runs for it.
 func CloseWindow(id int) error {
 	_, err := kitten("close-window", "--ignore-no-match", "--match", fmt.Sprintf("id:%d", id))

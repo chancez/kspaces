@@ -26,8 +26,8 @@ func tabsFixture() spaces.Snapshot {
 
 // A session of two tabs or more lists them under its worktree's row, each by its icon, for what runs in it,
 // and its title, the sidebar's own marked, one of one tab too. T folds them away, for good, and
-// lists them again; a tab's row has no box to tick and no popup, and offers opening it and folding them.
-// A click on one focuses its window.
+// lists them again; a tab's row has no box to tick and no popup, and offers opening it, closing it and
+// folding them. A click on one focuses its window, and c closes it.
 func TestSessionTabs(t *testing.T) {
 	e := newSidebarEnv(t)
 	calls := fakeKittenCalls(t)
@@ -70,7 +70,7 @@ func TestSessionTabs(t *testing.T) {
 	e.press("v")
 	_, ticks := e.m.tick(tab)
 	e.press("esc")
-	if got := []any{titles, popup == nil, ticks}; !reflect.DeepEqual(got, []any{[]string{"Open", "Fold tabs", "New space"}, true, false}) {
+	if got := []any{titles, popup == nil, ticks}; !reflect.DeepEqual(got, []any{[]string{"Open", "Close tab", "Fold tabs", "New space"}, true, false}) {
 		t.Errorf("a tab's row: menu, no popup, no box: %q", got)
 	}
 
@@ -79,6 +79,14 @@ func TestSessionTabs(t *testing.T) {
 	}
 	if got := calls(); !slices.ContainsFunc(got, func(c []string) bool { return slices.Contains(c, "focus-window") && slices.Contains(c, "id:25") }) {
 		t.Errorf("a click on the zsh tab ran %q", got)
+	}
+
+	e.m.cursor = tab
+	if cmd := e.press("c"); cmd != nil {
+		cmd()
+	}
+	if got := calls(); !slices.ContainsFunc(got, func(c []string) bool { return slices.Contains(c, "close-tab") && slices.Contains(c, "id:2") }) {
+		t.Errorf("c on the zsh tab ran %q", got)
 	}
 }
 
