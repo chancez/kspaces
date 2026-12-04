@@ -35,7 +35,7 @@ func TestListHosts(t *testing.T) {
 	}
 	var data spaces.HostData
 	if err := jsonUnmarshal(`{"config": {}, "spaces": [{"name": "homelab", "root": "/home/me/homelab", "worktrees": [
-		{"Path": "/home/me/homelab", "Branch": "main", "Session": "homelab"}]}], "ad_hoc": [{"name": "media", "dir": "/srv/media"}]}`, &data); err != nil {
+		{"Path": "/home/me/homelab", "Branch": "main", "Session": "homelab"}]}], "ad_hoc": [{"id": "h4m9", "dir": "/home/me/homelab", "repo": true}, {"id": "w7z2", "name": "media", "dir": "/srv/media"}]}`, &data); err != nil {
 		t.Fatal(err)
 	}
 	spaces.UseRemotes(func(name string, _ config.HostSettings) spaces.Host {
@@ -59,8 +59,8 @@ func TestListHosts(t *testing.T) {
 		}
 		got = append(got, out.String())
 	}
-	here := fmt.Sprintf("notes\t%s\t\n", notes)
-	white := "white:homelab\t/home/me/homelab\tmain\nwhite:media\t/srv/media\t\n"
+	here := fmt.Sprintf("notes\t%s\t\tid:notes\n", notes)
+	white := "white:homelab\t/home/me/homelab\tmain\th4m9\nwhite:media\t/srv/media\t\tw7z2\n"
 	want := []string{
 		here,
 		white,

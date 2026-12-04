@@ -235,7 +235,7 @@ the status list and the keys.
 ```
 kspaces [sidebar]        the sidebar, run in a kitty dock
 kspaces pick             a fuzzy picker over sessions, worktrees and status entries, with a preview
-kspaces list             every space's worktrees and their sessions, and a space's own config not in use;
+kspaces list             every space's worktrees, their sessions and the space's ID, and a space's own config not in use;
   --host HOST, --all     --host another host's, as HOST:SESSION; --all this machine's and every host's
 kspaces open [PATH]      switch to the session of the worktree at PATH or the current directory;
   --no-layout            --no-layout opens one tab where the default layout would open

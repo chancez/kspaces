@@ -50,8 +50,9 @@ func TestTrust(t *testing.T) {
 		return out.String()
 	}
 	name, otherName := filepath.Base(r.Dir), filepath.Base(other.Dir)
-	worktrees := fmt.Sprintf("%s\t%s\tmain\n%s@dev\t%s\tdev\n", name, r.Dir, name, linked.Dir)
-	others := fmt.Sprintf("%s\t%s\tmain\n", otherName, other.Dir)
+	// Kept by spacestest.Keep, which gives them no ID.
+	worktrees := fmt.Sprintf("%s\t%s\tmain\t\n%s@dev\t%s\tdev\t\n", name, r.Dir, name, linked.Dir)
+	others := fmt.Sprintf("%s\t%s\tmain\t\n", otherName, other.Dir)
 	untrusted := fmt.Sprintf("%s\t%s\tuntrusted config: kspaces trust %s\n", name, file, r.Dir)
 	got := []string{
 		run("list"),

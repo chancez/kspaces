@@ -18,8 +18,8 @@ func (a *app) listCommand() *cobra.Command {
 		Use:   "list",
 		Short: "Print every space, its worktrees and their session names, and a space's own config when it is untrusted or broken",
 		Long: `Print every space, its worktrees and their session names, and a space's own config when it is untrusted or
-broken: a line each, SESSION, path and branch, separated by tabs. An ad hoc space's line has its directory
-and no branch.
+broken: a line each, SESSION, path, branch and the space's ID, separated by tabs. An ad hoc space's line
+has its directory and no branch. A space its host keeps no entry of has no ID.
 
 --host HOST prints that host's instead, one of [hosts] in the config, its sessions as HOST:SESSION, and
 --all this machine's and then every host's. A host that does not answer has a line saying why.`,
@@ -60,8 +60,9 @@ func (a *app) listHere(cfg config.Config) {
 			fmt.Fprintf(a.stdout, "%s\t%s\terror: %v\n", s.Name, s.Root, s.Err)
 			continue
 		}
+		id := spaces.SpaceIDOf(s.Name)
 		for _, wt := range s.Worktrees {
-			fmt.Fprintf(a.stdout, "%s\t%s\t%s\n", wt.Session, wt.Path, wt.Branch)
+			fmt.Fprintf(a.stdout, "%s\t%s\t%s\t%s\n", wt.Session, wt.Path, wt.Branch, id)
 		}
 		switch {
 		case s.Untrusted:
@@ -77,7 +78,7 @@ func (a *app) listHere(cfg config.Config) {
 	for _, ad := range hd.AdHoc {
 		if ad.Root == "" {
 			wt := spaces.AdHocWorktree("", ad.Name, ad.Dir)
-			fmt.Fprintf(a.stdout, "%s\t%s\t\n", wt.Session, wt.Path)
+			fmt.Fprintf(a.stdout, "%s\t%s\t\t%s\n", wt.Session, wt.Path, ad.ID)
 		}
 	}
 }
@@ -103,7 +104,7 @@ func (a *app) listHosts(cfg config.Config, hosts []string) {
 				continue
 			}
 			for _, wt := range s.Worktrees {
-				fmt.Fprintf(a.stdout, "%s\t%s\t%s\n", wt.Session, wt.Path, wt.Branch)
+				fmt.Fprintf(a.stdout, "%s\t%s\t%s\t%s\n", wt.Session, wt.Path, wt.Branch, s.ID)
 			}
 		}
 	}
