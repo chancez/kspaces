@@ -274,7 +274,7 @@ host's row, and the list is this machine's.
 `space` or a click on its caret folds a host's row, kept across restarts. A host's row has the rule across
 the sidebar that a group's header has, and a group's header under a host has none, so a group reads as
 inside its host rather than as the next one. Folding a space under one host leaves one at the same root
-under another as it is. A host's row says `unreachable` while its server cannot be reached, and its copies
+under another as it is. A host's row says `connecting` until it first answers, `unreachable` while its server cannot be reached, and its copies
 stay as it last said, faint. Until it answers, its menus offer only what needs nothing of it: switching to
 a copy's windows here, closing, suspending or forgetting a copy, opening its PR, and folds. `enter` or a
 click on a copy with no windows here says the host is unreachable on the last line.

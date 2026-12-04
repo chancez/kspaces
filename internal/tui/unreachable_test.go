@@ -3,6 +3,7 @@ package tui
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -111,5 +112,21 @@ func TestUnreachableFaint(t *testing.T) {
 	got := []cells.Cell{branch(remoteFixture()), branch(unreachableFixture())}
 	if want := []cells.Cell{plain, faint}; !reflect.DeepEqual(got, want) {
 		t.Errorf("branch drawn %v, want %v", got, want)
+	}
+}
+
+// A host that has not answered yet says so on its row, and offers nothing that needs it until it does.
+func TestNotAnsweredYet(t *testing.T) {
+	e := newSidebarEnv(t)
+	snap := remoteFixture()
+	snap.Remotes["white"] = spaces.RemoteView{}
+	e.m.Update(snap)
+	e.m.cursor = e.hostHeaderRow("white")
+	menu := e.menuTitles()
+	header := "▼ white connecting " + strings.Repeat("─", 11)
+	got := []any{slices.Contains(e.spacesScreen(), header), menu}
+	want := []any{true, []string{"Fold host"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

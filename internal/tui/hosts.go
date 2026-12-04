@@ -69,7 +69,7 @@ func (m *sidebar) tabTitle() []look.Span {
 }
 
 // renderHostHeader draws row i, a host's row on the hosts tab, marked as its entry: its caret, its name,
-// local for this machine, unreachable when its server could not load, needs update when it runs another
+// local for this machine, connecting until it first answers, unreachable when its server could not load, needs update when it runs another
 // kspaces, config error when its config does not load there, and a rule across the rest, as it is
 // the outermost of what the tab lists.
 func (m *sidebar) renderHostHeader(i int) string {
@@ -82,6 +82,8 @@ func (m *sidebar) renderHostHeader(i int) string {
 		spans = append(spans, look.Muted(" "), look.Unreachable())
 	case rv.ConfigErr != "":
 		spans = append(spans, look.Muted(" "), look.ConfigError())
+	case r.Host != "" && !rv.Loaded:
+		spans = append(spans, look.Muted(" "), look.Connecting())
 	}
 	if rest := width - th.Width(spans...) - 1; rest > 0 {
 		spans = append(spans, look.Muted(" "), th.GroupRule(rest))
@@ -93,12 +95,17 @@ func (m *sidebar) renderHostHeader(i int) string {
 	return th.DrawZone(fmt.Sprintf(entryZone, i), surface, width, th.Cut(width, spans...)...)
 }
 
-// unreachable is why host, another host the config names, cannot be acted on now: its server did not load
-// or runs another kspaces, see spaces.RemoteView.Err. Nil for this machine and a host that answers.
+// unreachable is why host, another host the config names, cannot be acted on now: it has not answered yet,
+// its server did not load, or runs another kspaces, see spaces.RemoteView.Err. Nil for this machine and a
+// host that answers.
 func unreachable(remotes map[string]spaces.RemoteView, host string) error {
 	rv := remotes[host]
 	switch {
-	case host == "" || rv.Err == "":
+	case host == "":
+		return nil
+	case rv.Err == "" && !rv.Loaded:
+		return fmt.Errorf("%s has not answered yet", host)
+	case rv.Err == "":
 		return nil
 	case rv.Outdated:
 		return fmt.Errorf("%s needs update: %s", host, rv.Err)

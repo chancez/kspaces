@@ -250,6 +250,9 @@ func Gone() Span { return sp(elMuted, "gone") }
 // Unreachable marks another host whose server could not load, on its row of the hosts tab.
 func Unreachable() Span { return sp(elMuted, "unreachable") }
 
+// Connecting marks another host that has not answered yet, on its row of the hosts tab.
+func Connecting() Span { return sp(elMuted, "connecting") }
+
 // ConfigError follows the name of a host whose config does not load there.
 func ConfigError() Span { return sp(elError, "config error") }
 
