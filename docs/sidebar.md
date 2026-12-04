@@ -116,7 +116,7 @@ sessions` and `Hide suspended sessions`, each ticked while its filter is on, whi
 A worktree's session with windows lists its tabs under its row, one row each, set in, in kitty's
 order: an icon for what runs in the tab's focused window, a shell, an editor or another program, or its
 status when it reports one, then that window's title. The sidebar's own tab is marked at the edge and
-bold. A click or `enter` on one switches to it, and **Close tab**, or `c`, closes it with what runs in it. **Fold tabs**, or `T`, on the session's row or a tab's,
+bold. A click or `enter` on one switches to it, **New tab**, or `t`, there or on the session's row, opens a shell tab in the worktree, and **Close tab**, or `c`, closes one with what runs in it. **Fold tabs**, or `T`, on the session's row or a tab's,
 leaves them out, and **Unfold tabs** lists them again; a fold is kept with the folded spaces as
 `tabs:SESSION`. A session without windows, a folded space's row and the filter list none.
 Another host's copy lists its tabs too, as they are kitty's here. One with no windows here lists the tabs
@@ -413,6 +413,7 @@ group, and New space.
 | Session | Open layout | `L` | add a configured layout's tabs, or one shell tab, to the worktree's session, in a form; with `[[layouts]]` configured |
 | Session | Save as layout | | save the session's tabs as a layout in kspaces.toml, in a form; on a worktree's session with windows open |
 | Session | Fold / Unfold tabs | `T` | leave a session's [tabs](#tabs) out of the list, or list them again; on a session with windows |
+| Session | New tab | `t` | open a shell tab in the worktree's session; on a session with windows open, or one of its [tabs](#tabs), on this machine |
 | Session | Close tab | `c` | close a [tab](#tabs) and what runs in it; on a tab's row |
 | Session | Close session | `c` | close every window of the session, on a session with windows open, or end or suspend a running worktree's sessions; with the session saver, keeping it to open again |
 | Session | Suspend session | `z` | stop what runs in the session's windows and close them, keeping them to resume, on a session with windows open; with the session saver |
@@ -787,6 +788,7 @@ sidebar's own session and goes after `enter`, `esc` or ten seconds without a key
 | `o` | open without the default layout, where it would open |
 | `b` | open the worktree's PR in the browser, when its row shows one |
 | `a` | make an ad hoc space, on the cursor's host |
+| `t` | open a shell tab in the worktree's session, on a session with windows open or one of its tabs |
 | `!` | focus the window that needs you most, wherever the cursor is |
 | `t` | reply to the cursor's status entry: write to its window without switching to it |
 | `x` | clear the done and failed records of the cursor's status entry, without focusing its window; see [Status](#status) |

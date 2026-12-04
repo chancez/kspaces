@@ -413,11 +413,11 @@ func TestCleanupKey(t *testing.T) {
 	e.press("m")
 	_, y := e.zone(fmt.Sprintf(entryZone, e.row("gr")))
 	want := []string{
-		menuRule("Session gr"), " Open", " Save as layout", menuItem("Close session", "c"),
+		menuRule("Session gr"), " Open", menuItem("New tab", "t"), " Save as layout", menuItem("Close session", "c"),
 		menuRule("Space gr"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), menuItem("Clean up worktrees", "p"), " Edit space", menuItem("Hide space", "H"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"),
 		menuRule(""),
 	}
-	if got := e.screen()[y+1 : y+17]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[y+1 : y+18]; !reflect.DeepEqual(got, want) {
 		t.Errorf("gr's menu:\n%q\nwant\n%q", got, want)
 	}
 	// The item's key runs it from the menu, which closes.

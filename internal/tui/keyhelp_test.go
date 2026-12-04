@@ -35,8 +35,8 @@ func TestSidebarHelp(t *testing.T) {
 		" N        new worktree from PR",
 		" I        new worktree from",
 		"          issue",
-		" c        close session",
-		"\u25be 32 more",
+		" t        new tab",
+		"\u25be 33 more",
 		"",
 	})
 	e.press("j", "j")
@@ -47,15 +47,15 @@ func TestSidebarHelp(t *testing.T) {
 		" N        new worktree from PR",
 		" I        new worktree from",
 		"          issue",
+		" t        new tab",
 		" c        close session",
 		" x        remove worktree",
-		" H        hide or unhide the",
-		"\u25be 30 more",
+		"\u25be 31 more",
 		"",
 	})
 	e.press("G")
 	check("at the bottom", []string{
-		title, "\u25b4 32 more",
+		title, "\u25b4 33 more",
 		"          sessions",
 		" Z        hide suspended",
 		"          sessions",
@@ -83,7 +83,7 @@ func TestSidebarHelp(t *testing.T) {
 		menuRule("gr"),
 		" space   fold or unfold the",
 		"         space's worktrees",
-		"\u25be 10 more",
+		"\u25be 11 more",
 		"",
 	})
 	e.press("?")

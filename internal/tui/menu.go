@@ -590,6 +590,18 @@ func (m *sidebar) ask(open func(cfg config.Config, st kitty.State) error) tea.Cm
 	}
 }
 
+// newTab adds a shell tab in wt to its session and switches to it, see spaces.OpenShell.
+func (m *sidebar) newTab(wt spaces.Worktree) tea.Cmd {
+	m.remote = false
+	cfg, st, p, self := m.cfg, m.kitty, m.poller, m.self
+	return func() tea.Msg {
+		if err := spaces.OpenShell(cfg, st, wt); err != nil {
+			return failedMsg{err}
+		}
+		return relistedMsg{p.Windows().View(self)}
+	}
+}
+
 // editCmd has host's server do e, see spaces.EditOn, and polls, so the rows show it.
 func (m *sidebar) editCmd(host string, e spaces.SpaceEdit) tea.Cmd {
 	if host != "" {

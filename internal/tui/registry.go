@@ -275,6 +275,16 @@ var (
 		Applies: func(m *sidebar, s entrySubject) bool { return !s.row.Main && m.hideable(s.row) && s.row.Hidden },
 		Run:     func(m *sidebar, s entrySubject) tea.Cmd { return m.hideSpace(s.row, false) },
 	}
+	// actNewTab adds a shell tab in the worktree to its session's tabs, on this machine's.
+	actNewTab = &interact.Action[*sidebar, entrySubject]{
+		Title:   "New tab",
+		Section: sectionSession,
+		Applies: func(m *sidebar, s entrySubject) bool {
+			wt := s.row.Worktree
+			return wt != nil && !s.row.Remote() && !s.row.Absent() && wt.Path != "" && m.kitty.Windows[wt.Session] > 0
+		},
+		Run: func(m *sidebar, s entrySubject) tea.Cmd { return m.newTab(*s.row.Worktree) },
+	}
 	// actSelectRow turns the select mode on with the row ticked.
 	// actFoldTabs leaves the tabs of a row's session out of the list, and actUnfoldTabs lists them again.
 	actFoldTabs = &interact.Action[*sidebar, entrySubject]{
@@ -388,6 +398,13 @@ var (
 				return relistedMsg{p.Windows().View(self)}
 			}
 		},
+	}
+	// actNewTabBeside is actNewTab from one of the session's tabs.
+	actNewTabBeside = &interact.Action[*sidebar, tabSubject]{
+		Title:   "New tab",
+		Section: sectionSession,
+		Applies: func(_ *sidebar, s tabSubject) bool { return !s.kept && s.host == "" && s.wt.Path != "" },
+		Run:     func(m *sidebar, s tabSubject) tea.Cmd { return m.newTab(s.wt) },
 	}
 	actFoldTabOf = &interact.Action[*sidebar, tabSubject]{
 		Title:   "Fold tabs",
@@ -1431,7 +1448,7 @@ func init() {
 	spacesKind.Bind(actNewSpace, "a", "new space", "a")
 
 	entryKind = interact.NewKind(func(s entrySubject) string { return s.row.Space.Name },
-		actOpenWorktree, actOpenPlain, actRunCommand, actOpenLayout, actSaveAsLayout, actCloseSession, actSuspendSession, actOpenPR, actRemoveWorktree, actForgetSession, actNewWorktree, actNewWorktreeFromPR, actNewWorktreeFromIssue, actFold, actUnfold, actCleanup, actTrustConfig, actRenameSpaceRow, actHideWorktree, actShowWorktree, actHideSpace, actShowSpace, actRemoveSpaceRow, actFoldTabs, actUnfoldTabs, actSelectRow)
+		actOpenWorktree, actOpenPlain, actNewTab, actRunCommand, actOpenLayout, actSaveAsLayout, actCloseSession, actSuspendSession, actOpenPR, actRemoveWorktree, actForgetSession, actNewWorktree, actNewWorktreeFromPR, actNewWorktreeFromIssue, actFold, actUnfold, actCleanup, actTrustConfig, actRenameSpaceRow, actHideWorktree, actShowWorktree, actHideSpace, actShowSpace, actRemoveSpaceRow, actFoldTabs, actUnfoldTabs, actSelectRow)
 	entryKind.Bind(actFold, "space", "fold or unfold the space's worktrees", "space")
 	entryKind.Bind(actUnfold, "", "", "space")
 	bindRow(entryKind, actNewWorktree, rowNewWorktree)
@@ -1440,6 +1457,7 @@ func init() {
 	bindRow(entryKind, actRunCommand, rowRunCommand)
 	bindRow(entryKind, actOpenLayout, rowOpenLayout)
 	entryKind.Bind(actOpenPlain, "o", "open without the default layout", "o")
+	entryKind.Bind(actNewTab, "t", "new tab", "t")
 	bindRow(entryKind, actCloseSession, rowCloseSession)
 	bindRow(entryKind, actSuspendSession, rowSuspendSession)
 	bindRow(entryKind, actOpenPR, rowOpenPR)
@@ -1484,7 +1502,8 @@ func init() {
 	interact.Via(hiddenWtKind, func(s hiddenWorktreesSubject) (spacesSubject, bool) { return spacesSubject{host: s.host}, true }, spacesKind)
 	hiddenWorktreeRows = interact.List(hiddenWtKind)
 
-	tabKind := interact.NewKind(func(s tabSubject) string { return s.session }, actOpenTab, actCloseTab, actFoldTabOf)
+	tabKind := interact.NewKind(func(s tabSubject) string { return s.session }, actOpenTab, actNewTabBeside, actCloseTab, actFoldTabOf)
+	tabKind.Bind(actNewTabBeside, "t", "new tab", "t")
 	tabKind.Bind(actCloseTab, "c", "close tab", "c")
 	tabKind.Bind(actFoldTabOf, "T", "fold the session's tabs", "T")
 	interact.Via(tabKind, func(s tabSubject) (spacesSubject, bool) { return spacesSubject{host: s.host}, true }, spacesKind)

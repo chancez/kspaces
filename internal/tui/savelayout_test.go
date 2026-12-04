@@ -73,7 +73,7 @@ func TestSaveLayoutMenu(t *testing.T) {
 		t.Errorf("offered on %v, want %v", offered, want)
 	}
 	e.m.cursor = e.row("gr@dev")
-	cmd := e.press("m", "j", "enter")
+	cmd := e.press("m", "j", "j", "enter")
 	if cmd == nil {
 		t.Fatal("Save as layout ran nothing")
 	}

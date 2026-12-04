@@ -162,12 +162,12 @@ func TestLayoutKey(t *testing.T) {
 	e.click(fmt.Sprintf(entryZone, dev), tea.MouseRight)
 	_, y := e.zone(fmt.Sprintf(entryZone, dev))
 	want := []string{
-		menuRule("Session dev"), " Open", menuItem("Run", "R"), menuItem("Open layout", "L"), " Save as layout", menuItem("Close session", "c"),
+		menuRule("Session dev"), " Open", menuItem("New tab", "t"), menuItem("Run", "R"), menuItem("Open layout", "L"), " Save as layout", menuItem("Close session", "c"),
 		menuRule("Worktree dev"), menuItem("Remove worktree", "x"), menuItem("Hide worktree", "H"),
 		menuRule("Space gr"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"),
 		menuRule(""),
 	}
-	if got := e.screen()[y+1 : y+18]; !reflect.DeepEqual(got, want) {
+	if got := e.screen()[y+1 : y+19]; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu:\n%q\nwant\n%q", got, want)
 	}
 	e.press("esc")
@@ -757,7 +757,7 @@ func TestOpenWithoutLayoutMenu(t *testing.T) {
 		{"gr@fix", linked(menuItem("Open without layout", "o"))},
 		{"kitty", main(menuItem("Open without layout", "o"))},
 		// With windows open, there is no default layout to skip.
-		{"gr", []string{menuRule("Session gr"), " Open", menuItem("Open layout", "L"), " Save as layout", menuItem("Close session", "c"),
+		{"gr", []string{menuRule("Session gr"), " Open", menuItem("New tab", "t"), menuItem("Open layout", "L"), " Save as layout", menuItem("Close session", "c"),
 			menuRule("Space gr"), menuItem("New worktree", "n"), menuItem("New worktree from PR", "N"), menuItem("New worktree from issue", "I"), menuItem("Fold worktrees", "space"), menuItem("Clean up worktrees", "p"), " Edit space", menuItem("Hide space", "H"), menuItem("Remove space", "D"), " Select", menuItem("New space", "a"), menuRule("")}},
 		{"default", []string{menuRule("Session default"), " Open", menuItem("Close session", "c"), menuRule("Space"), " Select", menuItem("New space", "a"), menuRule("")}},
 		{"gr@gone", []string{menuRule("Space gr"), menuItem("Fold worktrees", "space"), " Select", menuItem("New space", "a"), menuRule("")}},
