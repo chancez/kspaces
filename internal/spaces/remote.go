@@ -331,6 +331,7 @@ func RemoteViewsOf(hosts map[string]RemoteHost) (map[string]RemoteView, map[stri
 		v := RemoteView{Err: rh.Err, Outdated: rh.Outdated}
 		if hd := rh.Data; hd != nil {
 			v.Loaded, v.AdHoc, v.Layouts, v.ConfigErr = true, hd.AdHoc, hd.Layouts, hd.Err
+			hostSpaceIDs(name, hd.AdHoc)
 			for _, s := range hd.Spaces {
 				v.Spaces = append(v.Spaces, remoteSpace(name, hd, s))
 			}

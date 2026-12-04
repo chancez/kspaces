@@ -3,6 +3,8 @@ package spaces
 import (
 	"crypto/rand"
 	"slices"
+	"strings"
+	"sync"
 )
 
 // A space's ID names it for as long as its host keeps it, through renames and a change of directory, which
@@ -54,4 +56,41 @@ func giveIDs(spaces []KeptSpace) {
 // TestIDs has NewSpaceID give a space "id:" and its key, so a test knows the ID a space gets.
 func TestIDs() {
 	NewSpaceID = func(a KeptSpace) string { return "id:" + a.Key() }
+}
+
+// copyIDs are the IDs of other hosts' spaces, by host, then name, as RemoteViewsOf last saw them, so a
+// window opened in a copy of one carries it, see SpaceIDOf.
+var copyIDs struct {
+	mu  sync.Mutex
+	ids map[string]map[string]string
+}
+
+// hostSpaceIDs notes the IDs of kept, the spaces host keeps.
+func hostSpaceIDs(host string, kept []KeptSpace) {
+	ids := map[string]string{}
+	for _, a := range kept {
+		if a.ID != "" {
+			ids[a.Name] = a.ID
+		}
+	}
+	copyIDs.mu.Lock()
+	defer copyIDs.mu.Unlock()
+	if copyIDs.ids == nil {
+		copyIDs.ids = map[string]map[string]string{}
+	}
+	copyIDs.ids[host] = ids
+}
+
+// SpaceIDOf is the ID of the space of kitty session session, a copy's that of its host's space, empty for
+// one with none: default, the provider's topic space, or another host's this process has not heard from.
+func SpaceIDOf(session string) string {
+	host, session := SplitCopy(session)
+	space, _, _ := strings.Cut(session, "@")
+	if host == "" {
+		_, _, ids := keptSpaces()
+		return ids[space]
+	}
+	copyIDs.mu.Lock()
+	defer copyIDs.mu.Unlock()
+	return copyIDs.ids[host][space]
 }

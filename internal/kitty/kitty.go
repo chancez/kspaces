@@ -25,8 +25,8 @@ const dockVar = "kspaces"
 // LaunchVars are the user variables every window kspaces opens in a session carries for a launch wrapper,
 // see spaces.inSession, which mark no window of kspaces' own, unlike every other kspaces* variable. A
 // window of another host's copy carries kspaces_host and kspaces_dir too: the host, and its directory
-// there.
-var LaunchVars = []string{"kspaces_space", "kspaces_worktree", "kspaces_host", "kspaces_dir"}
+// there; one of a space with an ID, kspaces_space_id.
+var LaunchVars = []string{"kspaces_space", "kspaces_worktree", "kspaces_host", "kspaces_dir", "kspaces_space_id"}
 
 // ownWindow reports whether w is one of kspaces' own, a dock, form or picker, which mark themselves with a
 // user variable starting kspaces, as the saved sessions leave them out; a launch variable is not one.

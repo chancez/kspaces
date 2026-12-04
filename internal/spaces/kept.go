@@ -23,38 +23,49 @@ var kept struct {
 	stamp stamp
 	roots []string
 	names map[string]string
+	// ids are every space's ID, by its name.
+	ids map[string]string
 }
 
 // keptRepos are the roots of the repositories this machine's spaces file holds, see NewLocalHost, and
 // their names, by root, read again when the file changed.
 func keptRepos() ([]string, map[string]string) {
+	roots, names, _ := keptSpaces()
+	return roots, names
+}
+
+// keptSpaces is keptRepos, and the IDs of every space the file holds, by name.
+func keptSpaces() ([]string, map[string]string, map[string]string) {
 	dir, err := state.Dir()
 	if err != nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	path := filepath.Join(dir, "spaces.json")
 	now := fileStamp(path)
 	kept.mu.Lock()
 	defer kept.mu.Unlock()
 	if kept.path == path && kept.stamp == now && now != (stamp{}) {
-		return kept.roots, kept.names
+		return kept.roots, kept.names, kept.ids
 	}
-	kept.path, kept.stamp, kept.roots, kept.names = path, now, nil, map[string]string{}
+	kept.path, kept.stamp, kept.roots, kept.names, kept.ids = path, now, nil, map[string]string{}, map[string]string{}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	var f spacesFile
 	if json.Unmarshal(b, &f) != nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	for _, a := range f.Spaces {
+		if a.ID != "" {
+			kept.ids[a.Name] = a.ID
+		}
 		if a.Root != "" {
 			kept.roots = append(kept.roots, a.Root)
 			kept.names[a.Root] = a.Name
 		}
 	}
-	return kept.roots, kept.names
+	return kept.roots, kept.names, kept.ids
 }
 
 // Repos are the roots of the repositories this machine keeps as spaces, in order.

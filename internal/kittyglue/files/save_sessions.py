@@ -108,7 +108,7 @@ def main_os_window(boss, sessions):
 
 # LAUNCH_VARS are the user variables every window kspaces opens in a session carries for a launch wrapper,
 # which, unlike every other kspaces* variable, mark no window of kspaces' own.
-LAUNCH_VARS = ('kspaces_space', 'kspaces_worktree')
+LAUNCH_VARS = ('kspaces_space', 'kspaces_worktree', 'kspaces_space_id')
 
 # OWN_VARS are the variables of kspaces' own windows, and of windows being kept, as a kitty match leaves them
 # out by name: a match's var: is a regex searched for, so var:kspaces would leave out every window with a

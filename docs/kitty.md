@@ -48,7 +48,15 @@ the wrapper runs before kitty adds the window to its session, so it cannot see t
 window's variables. A session in no space, `default` or a [topic space](#session-providers)'s, is a space of
 its own name. A wrapper that does not read them loses nothing.
 
-These two describe a window that runs the user's programs. Every other `kspaces_` variable marks one of
+A window of a space its host keeps also carries `--var=kspaces_space_id=ID` and
+`--env=KSPACES_SPACE_ID=ID`: the space's ID, eight random characters its host gives it when it is added.
+A rename or a new directory leaves the ID as it was, so a program in the window, or a wrapper filing its
+multiplexer session, finds its space by it when the name has changed. The environment is the window's
+from when it opened, while the variable follows a window moved to another space. `default` and topic
+spaces have no ID. A copy's window carries its host's ID for the space, the variable for a wrapper that
+runs it on the host, as the environment stays here.
+
+These describe a window that runs the user's programs. Every other `kspaces_` variable marks one of
 kspaces' own windows, its sidebar, forms, pickers and popups, which a wrapper should leave unwrapped.
 
 kspaces itself never writes session files. The session saver below, which it can install into kitty, does.
@@ -299,8 +307,8 @@ switches to the kitty session `white:gr@dev`, opening it if it has no windows: f
 session, else with the layout white keeps of it, see [Shared layouts](#shared-layouts), else with one tab
 on white, in the worktree's directory there. `kspaces open white:`, or `o` on
 white's row, opens `white:default`, a shell in white's home directory. The tab's window carries the launch
-variables, `kspaces_space` and `kspaces_worktree` as white names them, and `kspaces_host` and `kspaces_dir`,
-the host and the directory there. With a provider that has `hosts`, it is a shell, which its launch wrapper
+variables, `kspaces_space`, `kspaces_worktree` and `kspaces_space_id` as white names them, and
+`kspaces_host` and `kspaces_dir`, the host and the directory there. With a provider that has `hosts`, it is a shell, which its launch wrapper
 runs on the host; else it runs `kitten ssh --kitten cwd=DIR DEST`, and kitty opens the windows split from it
 on the host too, in their directory there. kitty starts it here in the home directory. The open copies'
 kitty sessions are not sessions in no space here: the sidebar lists them under their host.

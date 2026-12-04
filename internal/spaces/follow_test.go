@@ -92,13 +92,16 @@ func TestBehindLaunch(t *testing.T) {
 // A window moved to a session gets that session's launchVars, and loses the ones it had that the session
 // does not.
 func TestMovedVars(t *testing.T) {
+	keepIDs(t)
 	for _, tt := range []struct {
 		session string
 		want    []string
 	}{
-		{"cm@fix", []string{"kspaces_space=cm", "kspaces_worktree=fix", "kspaces_host"}},
-		{"scratch", []string{"kspaces_space=scratch", "kspaces_worktree", "kspaces_host"}},
-		{"white:cm", []string{"kspaces_space=cm", "kspaces_host=white", "kspaces_worktree"}},
+		{"cm@fix", []string{"kspaces_space=cm", "kspaces_worktree=fix", "kspaces_host", "kspaces_space_id"}},
+		{"scratch", []string{"kspaces_space=scratch", "kspaces_worktree", "kspaces_host", "kspaces_space_id"}},
+		{"white:cm", []string{"kspaces_space=cm", "kspaces_host=white", "kspaces_worktree", "kspaces_space_id"}},
+		{"gr@fix", []string{"kspaces_space=gr", "kspaces_worktree=fix", "kspaces_space_id=k3x9", "kspaces_host"}},
+		{"white:gr", []string{"kspaces_space=gr", "kspaces_host=white", "kspaces_space_id=w7z2", "kspaces_worktree"}},
 	} {
 		if got := movedVars(tt.session); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("movedVars(%q) = %q, want %q", tt.session, got, tt.want)
@@ -128,7 +131,7 @@ func TestMoveWindow(t *testing.T) {
 	st := kitty.State{Sessions: map[string]int{"homelab": 7}}
 	s := ProviderSession{ID: "@aaaa", Name: "notes"}
 	target := Worktree{Session: "homelab", Path: "/src/homelab"}
-	vars := "set-user-vars --match id:3 kspaces_space=homelab kspaces_worktree kspaces_host"
+	vars := "set-user-vars --match id:3 kspaces_space=homelab kspaces_worktree kspaces_host kspaces_space_id"
 
 	if err := moveWindow(cfg, st, spaceMove{Window: 3, Session: s, Target: target}); err != nil {
 		t.Fatal(err)
