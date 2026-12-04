@@ -54,7 +54,8 @@ A rename or a new directory leaves the ID as it was, so a program in the window,
 multiplexer session, finds its space by it when the name has changed. The environment is the window's
 from when it opened, while the variable follows a window moved to another space. `default` and topic
 spaces have no ID. A copy's window carries its host's ID for the space, the variable for a wrapper that
-runs it on the host, as the environment stays here.
+runs it on the host, as the environment stays here. `kspaces current --field id` prints the ID of the
+space of the window it runs in now, as kitty has it, and `kspaces list` every space's.
 
 These describe a window that runs the user's programs. Every other `kspaces_` variable marks one of
 kspaces' own windows, its sidebar, forms, pickers and popups, which a wrapper should leave unwrapped.

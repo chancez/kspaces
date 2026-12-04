@@ -237,6 +237,8 @@ kspaces [sidebar]        the sidebar, run in a kitty dock
 kspaces pick             a fuzzy picker over sessions, worktrees and status entries, with a preview
 kspaces list             every space's worktrees, their sessions and the space's ID, and a space's own config not in use;
   --host HOST, --all     --host another host's, as HOST:SESSION; --all this machine's and every host's
+kspaces current          the space of the window it runs in: its ID, name, kitty session and host;
+  --field FIELD          one of them alone, as kspaces current --field id
 kspaces open [PATH]      switch to the session of the worktree at PATH or the current directory;
   --no-layout            --no-layout opens one tab where the default layout would open
 kspaces open HOST:[SESSION|PATH]  open another host's worktree, by its session or a path there
