@@ -190,3 +190,36 @@ func formScreen(f interface{ render() string }) []string {
 	}
 	return out
 }
+
+// The close form draws before the provider answers, saying it is asking. Closing asked for before the
+// answer waits for it, then closes with the fate wanted.
+func TestCloseFormAsksProviderAfterDrawing(t *testing.T) {
+	closing := spaces.Closing{
+		Sessions: map[string][]spaces.ProviderSession{"gr@dev": {{ID: "a", Name: "build", State: "running"}}},
+		Fates:    []spaces.Fate{spaces.FateEnd, spaces.FateShelve, spaces.FateLeave},
+	}
+	var closed []spaces.Fate
+	f := &closeSessionForm{th: look.New(true), cfg: config.Config{Provider: []string{"prov"}}, mode: spaces.KeepClosed,
+		sessions: []string{"gr@dev"}, windows: []int{1}, want: spaces.FateShelve,
+		ask:  func() spaces.Closing { return closing },
+		ends: map[string]func(spaces.Fate) error{"gr@dev": func(fate spaces.Fate) error { closed = append(closed, fate); return nil }}}
+	f.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
+	answer := f.Init()()
+	got := []any{formScreen(f)}
+	_, cmd := f.Update(keyMsg("y"))
+	got = append(got, cmd == nil, formScreen(f))
+	_, cmd = f.Update(answer)
+	cmd()
+	got = append(got, closed)
+	head := []string{"", "  Close session gr@dev", "", "  sessions   asking the session provider...", "",
+		"  Closes its window, keeping what runs in it. Opening it again brings it back.", ""}
+	want := []any{
+		append(slices.Clone(head), "   Close y    Cancel n", ""),
+		true,
+		append(slices.Clone(head), "  Closing...", "", "", ""),
+		[]spaces.Fate{spaces.FateShelve},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%q\nwant\n%q", got, want)
+	}
+}

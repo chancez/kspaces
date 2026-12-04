@@ -30,9 +30,15 @@ type closeSessionForm struct {
 	// fateChoice; no choice for suspending, which is shelving them.
 	closing map[string][]spaces.ProviderSession
 	fate    fateChoice
-	busy    bool
-	err     error
-	width   int
+	// ask asks the provider for closing and fate once the form is up, as it can be slow, choosing
+	// want when it allows it; nil once it has answered, or when it was asked before the form. confirmed is closing
+	// asked for before it answered, which waits for it.
+	ask       func() spaces.Closing
+	want      spaces.Fate
+	confirmed bool
+	busy      bool
+	err       error
+	width     int
 	// zones and buttons are where the last frame drew its buttons, and what each runs, for a click.
 	zones   map[string][]look.Zone
 	buttons controls[*closeSessionForm]
@@ -43,13 +49,26 @@ type closeSessionForm struct {
 
 type closedMsg struct{ err error }
 
-func (f *closeSessionForm) Init() tea.Cmd { return nil }
+// closeClosingMsg is what the provider said of the sessions, see closeSessionForm.ask.
+type closeClosingMsg struct{ closing spaces.Closing }
+
+func (f *closeSessionForm) Init() tea.Cmd {
+	if f.ask == nil {
+		return nil
+	}
+	ask := f.ask
+	return func() tea.Msg { return closeClosingMsg{ask()} }
+}
 
 // closeSession closes the sessions' windows, keeping the sessions as the form's mode says, and leaves. This
 // form may be over one of them, so it does not wait for kitty to have closed them. One failing does not stop
 // the rest.
 func (f *closeSessionForm) closeSession() tea.Cmd {
 	f.busy, f.err = true, nil
+	if f.ask != nil {
+		f.confirmed = true
+		return nil
+	}
 	cfg, mode, sessions, fate, shown, ends := f.cfg, f.mode, f.sessions, f.fate.chosen(), f.fate.is(), f.ends
 	return func() tea.Msg {
 		var errs []error
@@ -72,6 +91,13 @@ func (f *closeSessionForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		f.width = msg.Width
+	case closeClosingMsg:
+		f.ask = nil
+		f.closing, f.fate = msg.closing.Sessions, chooseFate(msg.closing.Fates, f.want)
+		logs.Debug("closing sessions", "sessions", f.sessions, "caps", msg.closing.Caps, "fates", msg.closing.Fates)
+		if f.confirmed {
+			return f, f.closeSession()
+		}
 	case closedMsg:
 		f.busy, f.err = false, msg.err
 		if msg.err == nil {
@@ -124,6 +150,10 @@ func (f *closeSessionForm) render() string {
 	}
 	// The choice goes above what it changes, so its row stays put as the words below it change length.
 	choice := func() {
+		if f.ask != nil {
+			lines = append(lines, th.Draw(look.Plain, labelWidth, look.Label("sessions"))+line(look.Muted("asking the session provider...")), "")
+			return
+		}
 		if !f.fate.shown() {
 			return
 		}
@@ -244,6 +274,21 @@ func RunCloseSession(ctx context.Context, cfg config.Config, sessions []string, 
 		}
 		sessions = []string{st.Current}
 	}
+	windows := make([]int, len(sessions))
+	here := true
+	for i, s := range sessions {
+		windows[i] = st.Windows[s]
+		here = here && windows[i] > 0
+	}
+	// Sessions all with windows here need nothing of the provider to be offered: the form asks it once up.
+	if !suspend && !yes && here && len(cfg.Provider) > 0 {
+		ask := func() spaces.Closing { return spaces.ClosingNow(cfg, sessions, mode != "", false) }
+		f := &closeSessionForm{th: look.New(true), cfg: cfg, mode: mode, sessions: sessions, windows: windows, ask: ask, want: fate}
+		if err := runPopup(ctx, f); err != nil {
+			return fmt.Errorf("running the close session form: %w", err)
+		}
+		return nil
+	}
 	var closing spaces.Closing
 	hosts := copyHosts{cfg: cfg, open: map[string]spaces.Host{}}
 	defer hosts.hangUp()
@@ -258,10 +303,9 @@ func RunCloseSession(ctx context.Context, cfg config.Config, sessions []string, 
 	}
 	// A running session, with no windows, is closed by ending or shelving its sessions: leaving them
 	// running would leave it as it is.
-	windows := make([]int, len(sessions))
 	running := false
 	for i, s := range sessions {
-		if windows[i] = st.Windows[s]; windows[i] == 0 {
+		if windows[i] == 0 {
 			if len(closing.Sessions[s]) == 0 {
 				return fmt.Errorf("session %s has no windows open", s)
 			}
@@ -274,11 +318,8 @@ func RunCloseSession(ctx context.Context, cfg config.Config, sessions []string, 
 			return fmt.Errorf("the session provider can neither end nor shelve the sessions of %s", strings.Join(sessions, ", "))
 		}
 	}
-	choice := fateChoice{fates: closing.Fates}
+	choice := chooseFate(closing.Fates, fate)
 	logs.Debug("closing sessions", "sessions", sessions, "caps", closing.Caps, "fates", closing.Fates)
-	if i := slices.Index(choice.fates, fate); i >= 0 {
-		choice.at = i
-	}
 	if yes {
 		var errs []error
 		for _, s := range sessions {
@@ -342,4 +383,13 @@ func (h *copyHosts) closing(c *spaces.Closing, sessions []string, windows map[st
 	}
 	c.Fates = fates
 	return ends, nil
+}
+
+// chooseFate is the choice of fates, want chosen when it is one of them, else the first.
+func chooseFate(fates []spaces.Fate, want spaces.Fate) fateChoice {
+	choice := fateChoice{fates: fates}
+	if i := slices.Index(fates, want); i >= 0 {
+		choice.at = i
+	}
+	return choice
 }
