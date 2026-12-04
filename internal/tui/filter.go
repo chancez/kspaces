@@ -82,9 +82,17 @@ func (m *sidebar) typeFilter(msg tea.KeyPressMsg) tea.Cmd {
 // openFiltered opens the cursor's entry and ends filtering, as enter does.
 func (m *sidebar) openFiltered() tea.Cmd {
 	t, ok := m.entryTarget(m.cursor)
+	var cut error
+	if m.cursor >= 0 && m.cursor < len(m.rows) {
+		cut = m.cutOff(m.rows[m.cursor])
+	}
 	m.closeFilter()
 	m.remote = false
 	if !ok {
+		return nil
+	}
+	if cut != nil {
+		m.failed = cut
 		return nil
 	}
 	return runFirst(m, t, actOpenWorktree, actOpenWindow)

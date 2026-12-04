@@ -28,6 +28,15 @@ type rowAction struct {
 	// remote applies it to another host's copy too, see Row.Remote: it acts on kitty here, not in the
 	// worktree's directory.
 	remote bool
+	// offline applies it to another host's copy while that host does not answer, see unreachable: it
+	// needs nothing of the host.
+	offline bool
+}
+
+// reaches is whether a can act on r as its host is now: this machine's, one that answers, or a needs
+// nothing of it.
+func (a *rowAction) reaches(snap spaces.Snapshot, r spaces.Row) bool {
+	return a.offline || unreachable(snap.Remotes, rowHost(r)) == nil
 }
 
 // onEntry is a as the sidebar's spaces list offers it.
@@ -36,9 +45,10 @@ func onEntry(a *rowAction) *interact.Action[*sidebar, entrySubject] {
 		Title:   a.title,
 		Section: a.section,
 		// Nothing is done to a worktree being created or removed, see spaces.MarkPending, nor to another host's
-		// copy, which is in a directory there.
+		// copy, which is in a directory there, nor what needs a host that does not answer.
 		Applies: func(m *sidebar, s entrySubject) bool {
-			return !m.isBusy(s.row) && (a.remote || !s.row.Remote()) && a.applies(m.view(), s.row)
+			snap := m.view()
+			return !m.isBusy(s.row) && (a.remote || !s.row.Remote()) && a.reaches(snap, s.row) && a.applies(snap, s.row)
 		},
 		Run: func(m *sidebar, s entrySubject) tea.Cmd {
 			m.remote = false
@@ -159,7 +169,8 @@ var (
 		},
 		section: sectionWorktree,
 		// Another host's copy's too, by the PR's URL, as its directory is there.
-		remote: true,
+		remote:  true,
+		offline: true,
 		// Not on a missing worktree: its directory, where gh would run, is gone. Not on a copy whose host
 		// said no URL, as one from before PRs had them.
 		applies: func(snap spaces.Snapshot, r spaces.Row) bool {
@@ -227,6 +238,7 @@ var (
 		desc:    "close session",
 		section: sectionSession,
 		remote:  true,
+		offline: true,
 		// A worktree closed here whose sessions still run is closed by ending or shelving them, on this
 		// machine or, for another host's copy, by its host.
 		applies: func(snap spaces.Snapshot, r spaces.Row) bool {
@@ -246,7 +258,8 @@ var (
 		desc:    "suspend session",
 		section: sectionSession,
 		// Another host's copy's too: its windows and saved file are here, and resuming opens it from the file.
-		remote: true,
+		remote:  true,
+		offline: true,
 		// Suspending keeps the session's file, which only the session saver writes.
 		applies: func(snap spaces.Snapshot, r spaces.Row) bool {
 			return r.Worktree != nil && snap.Kitty.Windows[r.Worktree.Session] > 0 && spaces.CanKeep(*snap.Config)
@@ -262,7 +275,8 @@ var (
 		desc:    "forget the saved session",
 		section: sectionWorktree,
 		// Another host's copy's too, whose saved file is this machine's.
-		remote: true,
+		remote:  true,
+		offline: true,
 		// A session with only its saved file left, which kitty would restore it from: a missing worktree's,
 		// or a closed or suspended one's.
 		applies: func(snap spaces.Snapshot, r spaces.Row) bool {

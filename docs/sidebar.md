@@ -275,7 +275,9 @@ host's row, and the list is this machine's.
 the sidebar that a group's header has, and a group's header under a host has none, so a group reads as
 inside its host rather than as the next one. Folding a space under one host leaves one at the same root
 under another as it is. A host's row says `unreachable` while its server cannot be reached, and its copies
-stay as it last said.
+stay as it last said, faint. Until it answers, its menus offer only what needs nothing of it: switching to
+a copy's windows here, closing, suspending or forgetting a copy, opening its PR, and folds. `enter` or a
+click on a copy with no windows here says the host is unreachable on the last line.
 
 `enter` on another host's copy opens it, in a kitty session of its own on that host, and `o` on the host's
 row opens a shell there, see [Opening a copy](kitty.md#other-hosts). `n`, `N` and `I` on a copy open a form

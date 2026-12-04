@@ -189,12 +189,13 @@ var (
 		// afresh in a directory that is gone.
 		// One only another host has while one of its sessions there can be opened, or its kitty session has
 		// windows, as it has no directory to start one in.
+		// Another host's copy while its host answers, or its windows here are only switched to.
 		Applies: func(m *sidebar, s entrySubject) bool {
 			switch {
 			case s.row.Worktree == nil:
 				return false
 			case s.row.Remote():
-				return true
+				return m.cutOff(s.row) == nil
 			}
 			return !s.row.Missing || m.isOpen(s.row.Worktree)
 		},
@@ -282,7 +283,8 @@ var (
 		Section: sectionSession,
 		Applies: func(m *sidebar, s entrySubject) bool {
 			wt := s.row.Worktree
-			return wt != nil && !s.row.Absent() && (wt.Path != "" || s.row.Remote()) && m.kitty.Windows[wt.Session] > 0
+			return wt != nil && !s.row.Absent() && (wt.Path != "" || s.row.Remote()) && m.kitty.Windows[wt.Session] > 0 &&
+				m.reaches(rowHost(s.row))
 		},
 		Run: func(m *sidebar, s entrySubject) tea.Cmd { return m.newTab(*s.row.Worktree) },
 	}
@@ -303,6 +305,12 @@ var (
 			return m.hasTabs(s.row) && m.folded[spaces.TabsKey(s.row.Worktree.Session)]
 		},
 		Run: func(m *sidebar, s entrySubject) tea.Cmd { m.toggleTabs(s.row.Worktree.Session); return nil },
+	}
+	// actCutOff is enter on a row whose host does not answer, where it opens nothing: it says why.
+	actCutOff = &interact.Action[*sidebar, entrySubject]{
+		Title:   "unreachable",
+		Applies: func(m *sidebar, s entrySubject) bool { return m.cutOff(s.row) != nil },
+		Run:     func(m *sidebar, s entrySubject) tea.Cmd { m.failed = m.cutOff(s.row); return nil },
 	}
 	actSelectRow = &interact.Action[*sidebar, entrySubject]{
 		Title:   "Select",
@@ -342,6 +350,7 @@ var (
 	actRenameGroup = &interact.Action[*sidebar, groupSubject]{
 		Title:   "Rename group",
 		Section: "Group",
+		Applies: func(m *sidebar, s groupSubject) bool { return m.reaches(s.host) },
 		Run: func(m *sidebar, s groupSubject) tea.Cmd {
 			return m.ask(func(cfg config.Config, st kitty.State) error { return spaces.AskRenameGroup(cfg, st, s.host, s.name) })
 		},
@@ -349,7 +358,7 @@ var (
 	actRemoveGroup = &interact.Action[*sidebar, groupSubject]{
 		Title:   "Remove group",
 		Section: "Group",
-		Applies: func(_ *sidebar, s groupSubject) bool { return s.empty },
+		Applies: func(m *sidebar, s groupSubject) bool { return s.empty && m.reaches(s.host) },
 		Run: func(m *sidebar, s groupSubject) tea.Cmd {
 			return m.editCmd(s.host, spaces.SpaceEdit{Op: spaces.EditRemoveGroup, Group: s.name})
 		},
@@ -361,6 +370,8 @@ var (
 	actOpenTab = &interact.Action[*sidebar, tabSubject]{
 		Title:   "Open",
 		Section: sectionSession,
+		// A kept tab opens its copy, which its host must answer for.
+		Applies: func(m *sidebar, s tabSubject) bool { return !s.kept || m.reaches(s.host) },
 		Run: func(m *sidebar, s tabSubject) tea.Cmd {
 			cfg, st := m.cfg, m.kitty
 			if !s.kept {
@@ -404,8 +415,16 @@ var (
 	actNewTabBeside = &interact.Action[*sidebar, tabSubject]{
 		Title:   "New tab",
 		Section: sectionSession,
-		Applies: func(_ *sidebar, s tabSubject) bool { return !s.kept && (s.wt.Path != "" || s.host != "") },
-		Run:     func(m *sidebar, s tabSubject) tea.Cmd { return m.newTab(s.wt) },
+		Applies: func(m *sidebar, s tabSubject) bool {
+			return !s.kept && (s.wt.Path != "" || s.host != "") && m.reaches(s.host)
+		},
+		Run: func(m *sidebar, s tabSubject) tea.Cmd { return m.newTab(s.wt) },
+	}
+	// actTabCutOff is actCutOff on a kept tab's row.
+	actTabCutOff = &interact.Action[*sidebar, tabSubject]{
+		Title:   "unreachable",
+		Applies: func(m *sidebar, s tabSubject) bool { return s.kept && !m.reaches(s.host) },
+		Run:     func(m *sidebar, s tabSubject) tea.Cmd { m.failed = unreachable(m.remotes, s.host); return nil },
 	}
 	actFoldTabOf = &interact.Action[*sidebar, tabSubject]{
 		Title:   "Fold tabs",
@@ -478,7 +497,7 @@ var (
 	actOpenHostShell = &interact.Action[*sidebar, hostSubject]{
 		Title:   "Open shell",
 		Section: "Host",
-		Applies: func(m *sidebar, s hostSubject) bool { _, ok := m.remotes[s.host]; return ok },
+		Applies: func(m *sidebar, s hostSubject) bool { _, ok := m.remotes[s.host]; return ok && m.reaches(s.host) },
 		Run: func(m *sidebar, s hostSubject) tea.Cmd {
 			m.remote = false
 			wt := spaces.Worktree{Session: spaces.CopyName(s.host, "default"), Host: s.host}
@@ -542,6 +561,7 @@ var (
 		Title:   "New space",
 		Name:    func(m *sidebar, s spacesSubject) string { return m.onHost("New space", s.host) },
 		Section: sectionSpace,
+		Applies: func(m *sidebar, s spacesSubject) bool { return m.reaches(s.host) },
 		Run: func(m *sidebar, s spacesSubject) tea.Cmd {
 			m.remote = false
 			return m.newSpace(s.host, s.group)
@@ -722,6 +742,7 @@ var actNewGroup = &interact.Action[*sidebar, newGroupSubject]{
 	Title:   "New group",
 	Name:    func(m *sidebar, s newGroupSubject) string { return m.onHost("New group", s.host) },
 	Section: "Groups",
+	Applies: func(m *sidebar, s newGroupSubject) bool { return m.reaches(s.host) },
 	Run: func(m *sidebar, s newGroupSubject) tea.Cmd {
 		return m.ask(func(cfg config.Config, st kitty.State) error { return spaces.AskNewGroup(cfg, st, s.host) })
 	},
@@ -1483,6 +1504,7 @@ func init() {
 	}, spacesKind)
 	spacesList = interact.List(entryKind)
 	spacesList.Bind(actOpenWorktree, "enter/l", "open", "enter", "l")
+	entryKind.BindQuiet(actCutOff, "enter", "l")
 
 	groupKind = interact.NewKind(func(s groupSubject) string { return s.name }, actFoldGroup, actUnfoldGroup, actSelectGroup, actRenameGroup, actRemoveGroup)
 	groupKind.Bind(actFoldGroup, "space", "fold or unfold the group", "space")
@@ -1510,6 +1532,7 @@ func init() {
 	interact.Via(tabKind, func(s tabSubject) (spacesSubject, bool) { return spacesSubject{host: s.host}, true }, spacesKind)
 	tabRows = interact.List(tabKind)
 	tabRows.Bind(actOpenTab, "enter/l", "open", "enter", "l")
+	tabKind.BindQuiet(actTabCutOff, "enter", "l")
 
 	hostKind := interact.NewKind(func(s hostSubject) string { return hostName(s.host) }, actOpenHostShell, actFoldHost, actUnfoldHost)
 	hostKind.Bind(actFoldHost, "space", "fold or unfold the host", "space")

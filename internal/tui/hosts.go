@@ -92,3 +92,41 @@ func (m *sidebar) renderHostHeader(i int) string {
 	}
 	return th.DrawZone(fmt.Sprintf(entryZone, i), surface, width, th.Cut(width, spans...)...)
 }
+
+// unreachable is why host, another host the config names, cannot be acted on now: its server did not load
+// or runs another kspaces, see spaces.RemoteView.Err. Nil for this machine and a host that answers.
+func unreachable(remotes map[string]spaces.RemoteView, host string) error {
+	rv := remotes[host]
+	switch {
+	case host == "" || rv.Err == "":
+		return nil
+	case rv.Outdated:
+		return fmt.Errorf("%s needs update: %s", host, rv.Err)
+	}
+	return fmt.Errorf("%s is unreachable: %s", host, rv.Err)
+}
+
+// rowHost is the host r is of: its worktree's, else the host it is listed under, empty for this machine.
+func rowHost(r spaces.Row) string {
+	if r.Worktree != nil && r.Worktree.Host != "" {
+		return r.Worktree.Host
+	}
+	return r.Host
+}
+
+// reaches is whether host is this machine or another host that answers.
+func (m *sidebar) reaches(host string) bool {
+	return unreachable(m.remotes, host) == nil
+}
+
+// cutOff is why a click or enter on row r does nothing: it would open what only its host, which does not
+// answer, can, rather than switch to windows open here. Nil for a row that opens, and one that folds.
+func (m *sidebar) cutOff(r spaces.Row) error {
+	switch {
+	case r.Space == nil || r.Group != nil || r.HostHeader || r.HiddenWorktrees || r.Worktree == nil:
+		return nil
+	case r.Tab != nil && !r.Kept, r.Tab == nil && m.isOpen(r.Worktree):
+		return nil
+	}
+	return unreachable(m.remotes, rowHost(r))
+}

@@ -269,6 +269,10 @@ func (m *sidebar) release(x, y int) tea.Cmd {
 		return nil
 	}
 	m.cursor = i
+	if err := m.cutOff(m.rows[i]); err != nil {
+		m.failed = err
+		return nil
+	}
 	t, _ := m.entryTarget(i)
 	return runFirst(m, t, actOpenWorktree, actOpenTab, actFoldGroup, actUnfoldGroup, actFoldHidden, actUnfoldHidden, actFoldHiddenWorktrees, actUnfoldHiddenWorktrees, actFoldHost, actUnfoldHost)
 }

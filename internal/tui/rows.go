@@ -147,8 +147,13 @@ func (m *sidebar) renderRow(i int) string {
 		label = label.With(look.Strong)
 	}
 	// A hidden space's rows are faint too, so what is under the hidden spaces' header reads as put away; the
-	// icon still says what is open.
-	faint := !open && !background || r.Space.Hidden || r.Hidden
+	// icon still says what is open. So is a row a click on does nothing but say its host does not answer,
+	// its branch and icon included.
+	cut := m.cutOff(r) != nil
+	faint := !open && !background || r.Space.Hidden || r.Hidden || cut
+	if cut {
+		icon = look.DimIf(true, icon...)
+	}
 	head := slices.Concat(hiddenIndent(r), caret, m.box(i), icon)
 	room := max(width-th.Width(head...), 0)
 	// The git state takes the right end, after a space, and the branch what is left between. A space whose
@@ -184,7 +189,7 @@ func (m *sidebar) renderRow(i int) string {
 	case r.Missing && rest > 2:
 		spans = append(append(spans, look.Muted(" ")), look.DimIf(faint, th.Cut(rest-1, look.Gone())...)...)
 	case r.Worktree != nil && r.Worktree.Branch != "" && rest > 2:
-		spans = append(append(spans, look.Muted(" ")), th.Cut(rest-1, look.Branch(*r.Worktree))...)
+		spans = append(append(spans, look.Muted(" ")), look.DimIf(cut, th.Cut(rest-1, look.Branch(*r.Worktree))...)...)
 	}
 	if len(git) > 0 {
 		pad := look.Default(strings.Repeat(" ", max(width-th.Width(spans...)-th.Width(git...), 1)))
