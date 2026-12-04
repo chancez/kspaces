@@ -54,14 +54,14 @@ func TestAdHocSpaces(t *testing.T) {
 	again := NewLocalHost("", dir)
 	again.load = h.load
 	hd, _ := again.Load(true)
-	if want := []KeptSpace{{Name: "scratch"}, {Name: "incident", Dir: "/tmp/incident"}}; !reflect.DeepEqual(hd.AdHoc, want) {
+	if want := []KeptSpace{{ID: "id:scratch", Name: "scratch"}, {ID: "id:incident", Name: "incident", Dir: "/tmp/incident"}}; !reflect.DeepEqual(hd.AdHoc, want) {
 		t.Errorf("kept %+v, want %+v", hd.AdHoc, want)
 	}
 	if err := again.RemoveSpace("scratch"); err != nil {
 		t.Fatal(err)
 	}
 	hd, _ = again.Load(true)
-	if want := []KeptSpace{{Name: "incident", Dir: "/tmp/incident"}}; !reflect.DeepEqual(hd.AdHoc, want) {
+	if want := []KeptSpace{{ID: "id:incident", Name: "incident", Dir: "/tmp/incident"}}; !reflect.DeepEqual(hd.AdHoc, want) {
 		t.Errorf("after removing scratch %+v, want %+v", hd.AdHoc, want)
 	}
 }
@@ -233,7 +233,7 @@ func TestNewSpaceChecked(t *testing.T) {
 		"<nil>",
 		filepath.Base(r.Dir) + ": there is a space of that name",
 		"relative/thing is not a directory",
-		fmt.Sprint([]KeptSpace{{Name: "notes", Dir: filepath.Join(home, "notes")}, {Name: filepath.Base(r.Dir)}}),
+		fmt.Sprint([]KeptSpace{{ID: "id:notes", Name: "notes", Dir: filepath.Join(home, "notes")}, {ID: "id:" + filepath.Base(r.Dir), Name: filepath.Base(r.Dir)}}),
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
@@ -316,7 +316,7 @@ func TestSetDirChecked(t *testing.T) {
 	}
 	hd, _ := ThisHost().Load(false)
 	got := []any{fmt.Sprint(refused), hd.AdHoc}
-	if want := []any{"~/nope is not a directory", []KeptSpace{{Name: "scratch", Dir: filepath.Join(home, "notes")}}}; !reflect.DeepEqual(got, want) {
+	if want := []any{"~/nope is not a directory", []KeptSpace{{ID: "id:scratch", Name: "scratch", Dir: filepath.Join(home, "notes")}}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
@@ -325,11 +325,11 @@ func TestSetDirChecked(t *testing.T) {
 // the repository's main worktree's, which would be listed twice.
 func TestKeptAdHocOfRepositoryName(t *testing.T) {
 	loaded := []Space{{Name: "kspaces", Root: "/src/kspaces", Worktrees: []Worktree{{Session: "kspaces", Path: "/src/kspaces"}}}}
-	kept := []KeptSpace{{Name: "kspaces", Dir: "/src/kspaces"}, {Root: "/src/kspaces", Group: "tools"}, {Name: "notes"}}
+	kept := []KeptSpace{{ID: "a", Name: "kspaces", Dir: "/src/kspaces"}, {ID: "b", Root: "/src/kspaces", Group: "tools"}, {ID: "c", Name: "notes"}}
 	got := arrangeSpaces(loaded, kept, "")
 	want := []Space{
-		{Name: "kspaces", Root: "/src/kspaces", Group: "tools", Worktrees: []Worktree{{Session: "kspaces", Path: "/src/kspaces"}}},
-		{Name: "notes", Worktrees: []Worktree{{Session: "notes"}}},
+		{ID: "b", Name: "kspaces", Root: "/src/kspaces", Group: "tools", Worktrees: []Worktree{{Session: "kspaces", Path: "/src/kspaces"}}},
+		{ID: "c", Name: "notes", Worktrees: []Worktree{{Session: "notes"}}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
@@ -340,7 +340,7 @@ func TestKeptAdHocOfRepositoryName(t *testing.T) {
 // a repository named after its directory, and read back as it was; one written before, a repository by
 // its root, reads the same.
 func TestAdHocSpaceJSON(t *testing.T) {
-	spaces := []KeptSpace{{Name: "notes", Dir: "/tmp/notes", Group: "home"}, {Name: "gr", Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}}, {Name: "api", Root: "/src/server"}}
+	spaces := []KeptSpace{{ID: "x7k2", Name: "notes", Dir: "/tmp/notes", Group: "home"}, {Name: "gr", Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}}, {Name: "api", Root: "/src/server"}}
 	b, err := json.Marshal(spaces)
 	if err != nil {
 		t.Fatal(err)
@@ -349,25 +349,26 @@ func TestAdHocSpaceJSON(t *testing.T) {
 	if err := json.Unmarshal(b, &back); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal([]byte(`[{"name":"notes","dir":"/tmp/notes","group":"home"},{"root":"/src/gr","group":"work","hidden":true,"hidden_worktrees":["old"]},{"name":"api","dir":"/src/server","repo":true}]`), &old); err != nil {
+	if err := json.Unmarshal([]byte(`[{"id":"x7k2","name":"notes","dir":"/tmp/notes","group":"home"},{"root":"/src/gr","group":"work","hidden":true,"hidden_worktrees":["old"]},{"name":"api","dir":"/src/server","repo":true}]`), &old); err != nil {
 		t.Fatal(err)
 	}
 	got := []any{string(b), back, old}
-	want := []any{`[{"name":"notes","dir":"/tmp/notes","group":"home"},{"dir":"/src/gr","repo":true,"group":"work","hidden":true,"hidden_worktrees":["old"]},{"name":"api","dir":"/src/server","repo":true}]`, spaces, spaces}
+	want := []any{`[{"id":"x7k2","name":"notes","dir":"/tmp/notes","group":"home"},{"dir":"/src/gr","repo":true,"group":"work","hidden":true,"hidden_worktrees":["old"]},{"name":"api","dir":"/src/server","repo":true}]`, spaces, spaces}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
 	}
 }
 
 // A host starting rewrites its spaces file as it writes it now: a repository by its root, or marked as
-// the config's, as a repository's directory, and spaces alone, from before groups, with their groups. One
-// written so already, and one it cannot read, are left as they are.
+// the config's, as a repository's directory, spaces alone, from before groups, with their groups, and a
+// space with no ID given one. One written so already, and one it cannot read, are left as they are.
 func TestMigrateSpacesFile(t *testing.T) {
 	var got []string
 	for _, old := range []string{
 		`{"spaces":[{"root":"/src/gr","group":"work","config":true},{"name":"notes","dir":"/tmp/notes"},{"name":"api","root":"/src/server"}],"groups":["work"]}`,
 		`[{"root":"/src/gr"}]`,
 		`{"spaces":[{"dir":"/src/gr","repo":true}]}`,
+		`{"spaces":[{"id":"kept","dir":"/src/gr","repo":true}]}`,
 		`not json`,
 	} {
 		dir := t.TempDir()
@@ -383,9 +384,10 @@ func TestMigrateSpacesFile(t *testing.T) {
 		got = append(got, string(b))
 	}
 	want := []string{
-		`{"spaces":[{"dir":"/src/gr","repo":true,"group":"work"},{"name":"notes","dir":"/tmp/notes"},{"name":"api","dir":"/src/server","repo":true}],"groups":["work"]}`,
-		`{"spaces":[{"dir":"/src/gr","repo":true}]}`,
-		`{"spaces":[{"dir":"/src/gr","repo":true}]}`,
+		`{"spaces":[{"id":"id:/src/gr","dir":"/src/gr","repo":true,"group":"work"},{"id":"id:notes","name":"notes","dir":"/tmp/notes"},{"id":"id:/src/server","name":"api","dir":"/src/server","repo":true}],"groups":["work"]}`,
+		`{"spaces":[{"id":"id:/src/gr","dir":"/src/gr","repo":true}]}`,
+		`{"spaces":[{"id":"id:/src/gr","dir":"/src/gr","repo":true}]}`,
+		`{"spaces":[{"id":"kept","dir":"/src/gr","repo":true}]}`,
 		`not json`,
 	}
 	if !reflect.DeepEqual(got, want) {

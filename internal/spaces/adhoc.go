@@ -29,6 +29,8 @@ import (
 // hoc space's directory its windows start in, empty for the home directory, or a repository's root; and
 // the group it is in, empty for none. A repository's name is its directory's unless it was renamed.
 type KeptSpace struct {
+	// ID is the space's for as long as the host keeps it, see NewSpaceID.
+	ID    string `json:"id,omitempty"`
 	Name  string `json:"name,omitempty"`
 	Root  string `json:"root,omitempty"`
 	Dir   string `json:"dir,omitempty"`
@@ -49,6 +51,7 @@ func (a KeptSpace) Key() string { return cmp.Or(a.Root, a.Name) }
 // when the space was made, and else is where an ad hoc space starts. A repository's name missing, as before
 // it could be renamed, is its directory's. Root is how a repository was written before.
 type adHocJSON struct {
+	ID              string   `json:"id,omitempty"`
 	Name            string   `json:"name,omitempty"`
 	Dir             string   `json:"dir,omitempty"`
 	Repo            bool     `json:"repo,omitempty"`
@@ -60,7 +63,7 @@ type adHocJSON struct {
 
 // MarshalJSON writes a as one kind of entry, see adHocJSON.
 func (a KeptSpace) MarshalJSON() ([]byte, error) {
-	j := adHocJSON{Name: a.Name, Dir: a.Dir, Group: a.Group, Hidden: a.Hidden, HiddenWorktrees: a.HiddenWorktrees}
+	j := adHocJSON{ID: a.ID, Name: a.Name, Dir: a.Dir, Group: a.Group, Hidden: a.Hidden, HiddenWorktrees: a.HiddenWorktrees}
 	if a.Root != "" {
 		j.Dir, j.Repo = a.Root, true
 		// Its directory's, as it reads back.
@@ -77,7 +80,7 @@ func (a *KeptSpace) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &j); err != nil {
 		return err
 	}
-	*a = KeptSpace{Name: j.Name, Dir: j.Dir, Root: j.Root, Group: j.Group, Hidden: j.Hidden, HiddenWorktrees: j.HiddenWorktrees}
+	*a = KeptSpace{ID: j.ID, Name: j.Name, Dir: j.Dir, Root: j.Root, Group: j.Group, Hidden: j.Hidden, HiddenWorktrees: j.HiddenWorktrees}
 	if j.Repo && j.Root == "" {
 		a.Root, a.Dir = j.Dir, ""
 	}
@@ -180,7 +183,8 @@ func (s *adHocStore) load() {
 }
 
 // migrate rewrites the file as write writes it, when it was written another way: a repository by its
-// root, or the spaces alone, as before groups. A file it cannot read is left as it is.
+// root, the spaces alone, as before groups, or a space with no ID, as before IDs. A file it cannot read
+// is left as it is.
 func (s *adHocStore) migrate() error {
 	if s.path == "" {
 		return nil
@@ -205,6 +209,7 @@ func (s *adHocStore) migrate() error {
 			return fmt.Errorf("%s: %w", s.path, err)
 		}
 	}
+	giveIDs(k.Spaces)
 	if now, err := json.Marshal(k); err != nil || bytes.Equal(now, b) {
 		return err
 	}
@@ -275,7 +280,7 @@ func (s *adHocStore) remove(name string) (bool, error) {
 }
 
 // edit has f change what is kept, as the file has it now, and writes it, by a rename, unless f fails; under
-// the file's lock, so another process changing it waits.
+// the file's lock, so another process changing it waits. A space f adds is given an ID.
 func (s *adHocStore) edit(f func(k *spacesFile) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -291,6 +296,7 @@ func (s *adHocStore) edit(f func(k *spacesFile) error) error {
 	if err := f(&k); err != nil {
 		return err
 	}
+	giveIDs(k.Spaces)
 	if err := s.write(k); err != nil {
 		return err
 	}

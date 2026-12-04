@@ -78,7 +78,7 @@ func TestRenameSpace(t *testing.T) {
 	got := []any{hd.AdHoc, h.layouts.changed([]CopyLayout{{Key: "scratch"}, {Key: "notes"}}), string(renamed), os.IsNotExist(gone),
 		LoadKept(sessions), verbs, sent(t, dir, "move"), sent(t, dir, "remove-space")}
 	want := []any{
-		[]KeptSpace{{Name: "notes", Group: "home"}},
+		[]KeptSpace{{ID: "id:scratch", Name: "notes", Group: "home"}},
 		[]CopyLayout{{Key: "notes", Revision: 1, Layout: &SharedLayout{Writer: "me"}}},
 		strings.Replace(file, "kspaces_space=scratch ", "kspaces_space=notes ", 1), true,
 		map[string]Kept{"notes": {Mode: KeepSuspended, Handles: []string{"@a"}}},
@@ -267,7 +267,7 @@ func TestRenameRepositorySpace(t *testing.T) {
 	}
 	got := []any{hd.AdHoc, named, files, h.layouts.changed([]CopyLayout{{Key: old + "@dev"}, {Key: "proj@dev"}}), hd.Gone}
 	want := []any{
-		[]KeptSpace{{Name: "scratch", Group: "home"}, {Name: "proj", Root: made.Root}},
+		[]KeptSpace{{ID: "id:scratch", Name: "scratch", Group: "home"}, {ID: "id:" + made.Root, Name: "proj", Root: made.Root}},
 		[]string{"proj", "proj@dev"},
 		map[string]string{"proj.kitty-session": "launch --var=kspaces_space=proj sh\n", "proj@dev.kitty-session": "launch --var=kspaces_space=proj sh\n"},
 		[]CopyLayout{{Key: "proj@dev", Revision: 1, Layout: &SharedLayout{Writer: "me"}}},
@@ -298,8 +298,8 @@ func TestSetDirFindsRepository(t *testing.T) {
 	}
 	root, _ := repoRoot(r.Dir)
 	want := []any{
-		[]KeptSpace{{Name: "scratch", Root: root, Group: "home"}},
-		[]KeptSpace{{Name: "scratch", Dir: plain, Group: "home"}},
+		[]KeptSpace{{ID: "id:scratch", Name: "scratch", Root: root, Group: "home"}},
+		[]KeptSpace{{ID: "id:scratch", Name: "scratch", Dir: plain, Group: "home"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)

@@ -13,6 +13,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	os.Setenv("XDG_STATE_HOME", dir)
+	TestIDs()
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)

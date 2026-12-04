@@ -44,7 +44,10 @@ func TestAdd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []spaces.KeptSpace{{Name: "repo", Root: filepath.Join(home, "repo")}, {Name: "plain", Dir: filepath.Join(home, "plain")}}
+	want := []spaces.KeptSpace{
+		{ID: "id:" + filepath.Join(home, "repo"), Name: "repo", Root: filepath.Join(home, "repo")},
+		{ID: "id:plain", Name: "plain", Dir: filepath.Join(home, "plain")},
+	}
 	if !reflect.DeepEqual(hd.AdHoc, want) {
 		t.Errorf("kept %+v, want %+v", hd.AdHoc, want)
 	}

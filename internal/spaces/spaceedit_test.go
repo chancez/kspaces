@@ -152,7 +152,7 @@ func TestStoresShareTheirFiles(t *testing.T) {
 		keys = append(keys, l.Key)
 	}
 	got := []any{a.adHoc.list(), keys}
-	want := []any{[]KeptSpace{{Name: "scratch"}, {Name: "notes"}, {Name: "mail"}}, []string{"scratch", "notes", "mail"}}
+	want := []any{[]KeptSpace{{ID: "id:scratch", Name: "scratch"}, {ID: "id:notes", Name: "notes"}, {ID: "id:mail", Name: "mail"}}, []string{"scratch", "notes", "mail"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}

@@ -42,8 +42,8 @@ func TestHide(t *testing.T) {
 		return hd.AdHoc
 	}
 	got := []any{run("hide", "gr", "nope"), kept(), run("unhide", "gr"), run("hide", "gr@dev"), kept()}
-	want := []any{"error: nope: no such space", []spaces.KeptSpace{{Name: "gr", Root: "/src/gr", Hidden: true}},
-		"", "", []spaces.KeptSpace{{Name: "gr", Root: "/src/gr", HiddenWorktrees: []string{"dev"}}}}
+	want := []any{"error: nope: no such space", []spaces.KeptSpace{{ID: "id:/src/gr", Name: "gr", Root: "/src/gr", Hidden: true}},
+		"", "", []spaces.KeptSpace{{ID: "id:/src/gr", Name: "gr", Root: "/src/gr", HiddenWorktrees: []string{"dev"}}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}

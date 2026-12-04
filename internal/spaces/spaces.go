@@ -32,6 +32,9 @@ type Worktree struct {
 
 // Space is a repository and its worktrees. The first worktree is the main one.
 type Space struct {
+	// ID is the one its host keeps it by, see KeptSpace.ID, empty for a space it keeps no entry of: a
+	// repository listed a moment before it is kept, or the provider's topic space.
+	ID        string
 	Name      string
 	Root      string
 	Worktrees []Worktree
