@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os/exec"
 	"slices"
+	"time"
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
@@ -142,8 +143,20 @@ func askProvider(provider []string, verb string, req, resp any) error {
 }
 
 // ProviderCapabilities are what provider says it does. One that fails to say, or says nothing, is taken to
-// keep alone, as a program written for keeper does; without a provider there are none.
+// keep alone, as a program written for keeper does; without a provider there are none. What it answered
+// within the last capsTTL is used without asking, see cachedCapabilities.
 func ProviderCapabilities(provider []string) Capabilities {
+	if len(provider) == 0 {
+		return Capabilities{}
+	}
+	if caps, ok := cachedCapabilities(provider); ok {
+		return caps
+	}
+	return freshCapabilities(provider)
+}
+
+// freshCapabilities is ProviderCapabilities asked of provider now, its answer kept for the next.
+func freshCapabilities(provider []string) Capabilities {
 	if len(provider) == 0 {
 		return Capabilities{}
 	}
@@ -152,6 +165,9 @@ func ProviderCapabilities(provider []string) Capabilities {
 	}
 	if err := askProvider(provider, "capabilities", struct{}{}, &resp); err != nil || resp.Capabilities == nil {
 		return Capabilities{CapKeep: true}
+	}
+	if err := keepCapabilities(provider, resp.Capabilities, time.Now()); err != nil {
+		logs.Error("keeping the provider's capabilities", err)
 	}
 	caps := Capabilities{}
 	for _, c := range resp.Capabilities {

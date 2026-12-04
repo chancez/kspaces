@@ -162,7 +162,8 @@ prints nothing or `{}`.
 **Capabilities.** `capabilities` names what the provider does: `keep` (for `keep` and `forget`), `list`,
 `open`, `kill`, `shelve`, `remove`, `move`, `remove-space` and `hosts`, which says a launch wrapper runs a window
 with the `kspaces_host` user variable on that host, see [Other hosts](#other-hosts). kspaces offers only what is named: a provider without
-`shelve` never shows Shelve. It is asked once per sidebar, and again at `r`. A provider that fails
+`shelve` never shows Shelve. It is asked once per sidebar, and again at `r`;
+other kspaces commands use the last answer for an hour, or until the provider's program changes. A provider that fails
 `capabilities` is taken to have `keep` alone, which is what a program written as a keeper does.
 
 **Windows.** Each window W is `{"id", "pid", "cmdline", "foreground", "user_vars", "cwd"}`, as `kitten @

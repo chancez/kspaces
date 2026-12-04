@@ -249,8 +249,8 @@ func TestCloseSessionAsShelveSuspends(t *testing.T) {
 	if err := CloseSessionAs(cfg, "cm@test", KeepClosed, FateShelve); err != nil {
 		t.Fatal(err)
 	}
-	// Listed first for the orphans of its worktree, which are shelved too.
-	want := "prov capabilities\nkitten ls\nprov list\nkitten ls\nkitten action\nprov capabilities\nprov list\nkitten set-user-vars\nprov keep\nkitten close-window\n"
+	// Listed first for the orphans of its worktree, which are shelved too; the capabilities are asked once.
+	want := "prov capabilities\nkitten ls\nprov list\nkitten ls\nkitten action\nprov list\nkitten set-user-vars\nprov keep\nkitten close-window\n"
 	if got := ran(); got != want {
 		t.Errorf("ran\n%s\nwant\n%s", got, want)
 	}

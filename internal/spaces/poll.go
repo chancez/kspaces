@@ -223,7 +223,7 @@ func NewPoller() *Poller {
 	p := newPoller(func(pushed *HostData) Shared { return loadShared(h, pushed) })
 	p.refresh = h.Refresh
 	p.list = kitty.ListWindows
-	p.capabilities = ProviderCapabilities
+	p.capabilities = freshCapabilities
 	p.listSessions = listSessions
 	p.saveWidth = saveDockWidth
 	p.settle = func(cfg config.Config, st *ProviderState, data []kitty.OSWindow) {
