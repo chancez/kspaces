@@ -103,12 +103,23 @@ func OpenLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr 
 
 // OpenShell adds one tab to wt's session, a shell in the worktree, and switches to it, as a layout of one
 // plain tab would but in kitty's layout for a new tab: in a session with windows by the window switching
-// to it focuses; in one with none as OpenWorktree's first tab, see OpenOptions.NoLayout.
+// to it focuses; in one with none as OpenWorktree's first tab, see OpenOptions.NoLayout. Another host's
+// copy's shell is on that host, see remoteTab.
 func OpenShell(cfg config.Config, st kitty.State, wt Worktree) error {
+	tab := firstTab(cfg, wt.Path, wt.Session)
+	if wt.Host != "" {
+		var caps Capabilities
+		if len(cfg.Provider) > 0 {
+			caps = ProviderCapabilities(cfg.Provider)
+		}
+		var err error
+		if tab, err = remoteTab(cfg, caps, wt); err != nil {
+			return err
+		}
+	}
 	goTo := []string{"goto_session", SessionFile(cfg, wt.Session)}
-	actions := [][]string{firstTab(cfg, wt.Path, wt.Session), goTo}
+	actions := [][]string{tab, goTo}
 	if anchor, open := st.Sessions[wt.Session]; open {
-		tab := firstTab(cfg, wt.Path, wt.Session)
 		if anchor != 0 {
 			tab = append([]string{fmt.Sprintf("--match=id:%d", anchor)}, tab...)
 		}

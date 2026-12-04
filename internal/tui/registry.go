@@ -275,13 +275,14 @@ var (
 		Applies: func(m *sidebar, s entrySubject) bool { return !s.row.Main && m.hideable(s.row) && s.row.Hidden },
 		Run:     func(m *sidebar, s entrySubject) tea.Cmd { return m.hideSpace(s.row, false) },
 	}
-	// actNewTab adds a shell tab in the worktree to its session's tabs, on this machine's.
+	// actNewTab adds a shell tab in the worktree to its session's tabs, on its host for another host's
+	// copy, see spaces.OpenShell.
 	actNewTab = &interact.Action[*sidebar, entrySubject]{
 		Title:   "New tab",
 		Section: sectionSession,
 		Applies: func(m *sidebar, s entrySubject) bool {
 			wt := s.row.Worktree
-			return wt != nil && !s.row.Remote() && !s.row.Absent() && wt.Path != "" && m.kitty.Windows[wt.Session] > 0
+			return wt != nil && !s.row.Absent() && (wt.Path != "" || s.row.Remote()) && m.kitty.Windows[wt.Session] > 0
 		},
 		Run: func(m *sidebar, s entrySubject) tea.Cmd { return m.newTab(*s.row.Worktree) },
 	}
@@ -403,7 +404,7 @@ var (
 	actNewTabBeside = &interact.Action[*sidebar, tabSubject]{
 		Title:   "New tab",
 		Section: sectionSession,
-		Applies: func(_ *sidebar, s tabSubject) bool { return !s.kept && s.host == "" && s.wt.Path != "" },
+		Applies: func(_ *sidebar, s tabSubject) bool { return !s.kept && (s.wt.Path != "" || s.host != "") },
 		Run:     func(m *sidebar, s tabSubject) tea.Cmd { return m.newTab(s.wt) },
 	}
 	actFoldTabOf = &interact.Action[*sidebar, tabSubject]{

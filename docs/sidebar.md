@@ -413,7 +413,7 @@ group, and New space.
 | Session | Open layout | `L` | add a configured layout's tabs, or one shell tab, to the worktree's session, in a form; with `[[layouts]]` configured |
 | Session | Save as layout | | save the session's tabs as a layout in kspaces.toml, in a form; on a worktree's session with windows open |
 | Session | Fold / Unfold tabs | `T` | leave a session's [tabs](#tabs) out of the list, or list them again; on a session with windows |
-| Session | New tab | `t` | open a shell tab in the worktree's session; on a session with windows open, or one of its [tabs](#tabs), on this machine |
+| Session | New tab | `t` | open a shell tab in the worktree's session, on its host for another host's copy; on a session with windows open, or one of its [tabs](#tabs) |
 | Session | Close tab | `c` | close a [tab](#tabs) and what runs in it; on a tab's row |
 | Session | Close session | `c` | close every window of the session, on a session with windows open, or end or suspend a running worktree's sessions; with the session saver, keeping it to open again |
 | Session | Suspend session | `z` | stop what runs in the session's windows and close them, keeping them to resume, on a session with windows open; with the session saver |

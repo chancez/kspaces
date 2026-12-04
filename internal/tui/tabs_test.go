@@ -171,3 +171,33 @@ func TestKeptTabRows(t *testing.T) {
 		t.Errorf("a click on a kept tab ran %q", got)
 	}
 }
+
+// New tab on another host's copy, from its row or one of its tabs', opens a shell on that host, in the
+// worktree, as opening the copy afresh does.
+func TestRemoteNewTab(t *testing.T) {
+	e := newSidebarEnv(t)
+	calls := fakeKittenCalls(t)
+	snap := remoteFixture()
+	snap.Kitty.Windows["white:homelab@dns"] = 1
+	snap.Kitty.Sessions["white:homelab@dns"] = 40
+	snap.Kitty.Tabs = map[string][]kitty.SessionTab{"white:homelab@dns": {{ID: 7, Window: 40, Title: "zsh", Program: "zsh"}}}
+	e.m.Update(snap)
+	e.m.Update(tea.FocusMsg{})
+	e.m.render()
+	row := e.hostRow("white", "white:homelab@dns")
+	var ran []bool
+	for _, i := range []int{row, row + 1} {
+		e.m.cursor = i
+		if cmd := e.press("t"); cmd != nil {
+			cmd()
+		}
+		ran = append(ran, slices.ContainsFunc(calls(), func(c []string) bool {
+			return slices.Contains(c, "--add-to-session=white:homelab@dns") && slices.Contains(c, "ssh") &&
+				slices.Contains(c, "cwd=/home/me/homelab/.worktrees/dns") && slices.Contains(c, "white")
+		}))
+		e.press("esc")
+	}
+	if want := []bool{true, true}; !reflect.DeepEqual(ran, want) {
+		t.Errorf("t on white's dns and its tab opened a shell there: %v, ran %q", ran, calls())
+	}
+}
