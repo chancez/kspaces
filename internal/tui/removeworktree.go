@@ -36,7 +36,10 @@ type removeWorktreeForm struct {
 	// which removing it ends, as fate says, see endsOnly.
 	sessions []spaces.ProviderSession
 	fate     fateChoice
-	busy     bool
+	// closing asks the provider for sessions and fate once the form is up, as it can be slow; nil
+	// once it has answered, or with no provider.
+	closing func() spaces.Closing
+	busy    bool
 	// err is why starting the removal failed.
 	err   error
 	width int
@@ -50,7 +53,16 @@ const removeBranchZone = "remove:branch"
 
 type removedMsg struct{ err error }
 
-func (f *removeWorktreeForm) Init() tea.Cmd { return nil }
+// removeClosingMsg is what the provider said of the worktree's sessions, see removeWorktreeForm.closing.
+type removeClosingMsg struct{ closing spaces.Closing }
+
+func (f *removeWorktreeForm) Init() tea.Cmd {
+	if f.closing == nil {
+		return nil
+	}
+	closing := f.closing
+	return func() tea.Msg { return removeClosingMsg{closing()} }
+}
 
 // remove hands the removal to a background process and leaves: removing closes the worktree's windows
 // first, and this form may be over one of them. git is forced when the worktree has changes, as the form
@@ -67,6 +79,9 @@ func (f *removeWorktreeForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		f.width = msg.Width
+	case removeClosingMsg:
+		f.closing = nil
+		f.sessions, f.fate = msg.closing.Sessions[f.wt.Session], endsOnly(msg.closing.Fates)
 	case removedMsg:
 		f.busy, f.err = false, msg.err
 		if msg.err == nil {
@@ -137,7 +152,10 @@ func (f *removeWorktreeForm) render() string {
 		field("changes", changes),
 		"",
 	}
-	if f.fate.shown() {
+	switch {
+	case f.closing != nil:
+		lines = append(lines, field("sessions", look.Muted("asking the session provider...")), "")
+	case f.fate.shown():
 		lines = append(append(lines, f.fate.lines(th, width, f.sessions)...), "")
 	}
 	if f.branch.Offered() {
@@ -226,8 +244,9 @@ func RunRemoveWorktree(ctx context.Context, cfg config.Config, path string, dele
 	if err != nil {
 		return err
 	}
-	closing := spaces.ClosingNow(cfg, []string{wt.Session}, false, true)
-	f.sessions, f.fate = closing.Sessions[wt.Session], endsOnly(closing.Fates)
+	if len(cfg.Provider) > 0 {
+		f.closing = func() spaces.Closing { return spaces.ClosingNow(cfg, []string{wt.Session}, false, true) }
+	}
 	if err := runPopup(ctx, f); err != nil {
 		return fmt.Errorf("running the remove worktree form: %w", err)
 	}

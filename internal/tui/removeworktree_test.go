@@ -211,3 +211,27 @@ func TestRemoveFormSessions(t *testing.T) {
 		t.Errorf("background ran %q, want %q", args, want)
 	}
 }
+
+// The remove form draws before the provider answers, saying it is asking, and shows its sessions once it
+// has.
+func TestRemoveFormAsksProviderAfterDrawing(t *testing.T) {
+	space := spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr"}, {Path: "/src/gr/.worktrees/fix", Session: "gr@fix"}}}
+	closing := spaces.Closing{
+		Sessions: map[string][]spaces.ProviderSession{"gr@fix": {{ID: "a", Name: "build", State: "running"}}},
+		Fates:    []spaces.Fate{spaces.FateEnd},
+	}
+	f := &removeWorktreeForm{th: look.New(true), space: space, wt: space.Worktrees[1], closing: func() spaces.Closing { return closing }}
+	f.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
+	got := [][]string{formScreen(f)}
+	f.Update(f.Init()())
+	got = append(got, formScreen(f))
+	head := []string{"", "  Remove worktree fix from gr", "",
+		"  directory  .worktrees/fix", "  branch     none, HEAD is detached kept", "  session    no windows open", "  changes    none", ""}
+	want := [][]string{
+		append(slices.Clone(head), "  sessions   asking the session provider...", "", "   Remove y    Cancel n", ""),
+		append(slices.Clone(head), "  sessions   end", "             Ends 1 session", "", "   Remove y    Cancel n", ""),
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("form:\n%q\nwant\n%q", got, want)
+	}
+}
