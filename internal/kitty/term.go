@@ -62,7 +62,7 @@ func (Term) Snapshot() (term.Snapshot, error) {
 	if err != nil {
 		return term.Snapshot{}, err
 	}
-	return snapshotOf(data), nil
+	return SnapshotOf(data), nil
 }
 
 func (Term) Self() term.ID { return SelfWindowID() }

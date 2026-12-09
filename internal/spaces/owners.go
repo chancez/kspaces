@@ -85,14 +85,14 @@ func releaseClaimed(sh Shared, self int) {
 		logs.Error("reading which terminal has which session", err)
 		return
 	}
-	mine := kitty.OSWindowOf(sh.Windows, self)
+	mine := sh.Windows.DisplayOf(self)
 	for session, c := range o.Claims {
 		held := o.Rex[session]
 		if c.Terminal != owners.Rex || !held.CM && !held.Rex {
 			continue
 		}
-		ids := kitty.SessionWindows(sh.Windows, session)
-		if len(ids) == 0 || mine < 0 || kitty.OSWindowOf(sh.Windows, ids[0]) != mine {
+		ids := sh.Windows.SessionPanes(session)
+		if len(ids) == 0 || mine < 0 || sh.Windows.DisplayOf(ids[0]) != mine {
 			continue
 		}
 		if !CanKeep(*sh.Config) {

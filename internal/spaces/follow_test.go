@@ -53,7 +53,7 @@ func TestPlanMoves(t *testing.T) {
 	moved := ProviderSession{ID: "white:@aaaa", Space: "homelab", Windows: []int{2, 3, 4, 9}}
 	own := ProviderSession{ID: "@bbbb", Space: "notes", Windows: []int{1}}
 
-	got := planMoves([]ProviderSession{moved, own}, []Space{homelab}, kitty.State{}, data, 1)
+	got := planMoves([]ProviderSession{moved, own}, []Space{homelab}, kitty.State{}, kitty.SnapshotOf(data), 1)
 	want := []spaceMove{
 		{Window: 2, Session: moved, Target: Worktree{Session: "homelab"}, Focused: true},
 		{Window: 3, Session: moved, Target: Worktree{Session: "homelab"}, Shared: true},
@@ -65,7 +65,7 @@ func TestPlanMoves(t *testing.T) {
 
 	// A space no repository's space is, a topic space, is a session of its own name.
 	topic := ProviderSession{ID: "@cccc", Space: "scratch", Windows: []int{3}}
-	if got, want := planMoves([]ProviderSession{topic}, nil, kitty.State{}, data, 1),
+	if got, want := planMoves([]ProviderSession{topic}, nil, kitty.State{}, kitty.SnapshotOf(data), 1),
 		[]spaceMove{{Window: 3, Session: topic, Target: Worktree{Session: "scratch"}, Shared: true}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("planMoves(topic) = %#v\nwant %#v", got, want)
 	}

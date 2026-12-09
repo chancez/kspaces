@@ -49,10 +49,10 @@ func TestClosingSessions(t *testing.T) {
 	f := ProviderSession{ID: "f", Space: "gr", Windows: []int{4}}
 	st := &ProviderState{Sessions: []ProviderSession{a, b, c, d, e, f}}
 	got := [][]ProviderSession{
-		ClosingSessions(st, data, "gr@fix", true),
-		ClosingSessions(st, data, "gr@fix", false),
-		ClosingSessions(st, data, "gr", true),
-		ClosingSessions(nil, data, "gr@fix", true),
+		ClosingSessions(st, kitty.SnapshotOf(data), "gr@fix", true),
+		ClosingSessions(st, kitty.SnapshotOf(data), "gr@fix", false),
+		ClosingSessions(st, kitty.SnapshotOf(data), "gr", true),
+		ClosingSessions(nil, kitty.SnapshotOf(data), "gr@fix", true),
 	}
 	want := [][]ProviderSession{{a, b, d}, {a, b}, {b, c}, nil}
 	if !reflect.DeepEqual(got, want) {

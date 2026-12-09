@@ -9,7 +9,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -58,25 +57,25 @@ KSPACES_SPACE_ID is the ID of the space a window kspaces opened was in when it o
 func currentSpace() (map[string]string, error) {
 	id := term.This()
 	if id == 0 {
-		return nil, errors.New("not in a kitty window")
+		return nil, errors.New("not in a terminal window")
 	}
-	data, err := kitty.ListWindows()
+	data, err := term.Current().Snapshot()
 	if err != nil {
 		return nil, err
 	}
-	w, ok := kitty.FindWindow(data, id)
+	w, ok := data.Pane(id)
 	switch {
 	case !ok:
-		return nil, fmt.Errorf("kitty has no window %d", id)
-	case w.SessionName == "":
+		return nil, fmt.Errorf("the terminal has no window %d", id)
+	case w.Session == "":
 		return nil, fmt.Errorf("window %d is in no session", id)
 	}
-	host, session := spaces.SplitCopy(w.SessionName)
+	host, session := spaces.SplitCopy(w.Session)
 	space, _, _ := strings.Cut(session, "@")
 	return map[string]string{
-		"id":      cmp.Or(spaces.SpaceIDOf(w.SessionName), w.UserVars["kspaces_space_id"]),
+		"id":      cmp.Or(spaces.SpaceIDOf(w.Session), w.Vars["kspaces_space_id"]),
 		"space":   space,
-		"session": w.SessionName,
+		"session": w.Session,
 		"host":    host,
 	}, nil
 }

@@ -89,7 +89,7 @@ func TestPollerSavesDraggedWidth(t *testing.T) {
 	n := 0
 	load := func() Shared {
 		cfg := config.Config{Sidebar: config.Sidebar{Width: 28}}
-		sh := Shared{Config: &cfg, Windows: dock(sizes[n])}
+		sh := Shared{Config: &cfg, Windows: kitty.SnapshotOf(dock(sizes[n]))}
 		n++
 		return sh
 	}
@@ -101,7 +101,7 @@ func TestPollerSavesDraggedWidth(t *testing.T) {
 	}
 	var polled []int
 	for range sizes {
-		polled = append(polled, kitty.SidebarWidths(p.Poll().Windows)...)
+		polled = append(polled, p.Poll().Windows.SidebarWidths...)
 	}
 	if want := [][2]int{{40, 28}}; !reflect.DeepEqual(saved, want) {
 		t.Errorf("saved %v, want %v", saved, want)
@@ -137,11 +137,11 @@ func TestPollerKeepsDraggedWidth(t *testing.T) {
 	var widths []int
 	load := func() Shared {
 		cfg := config.Config{Sidebar: config.Sidebar{Width: polls[n].cfg}}
-		sh := Shared{Config: &cfg, Windows: []kitty.OSWindow{{Tabs: []kitty.Tab{{
+		sh := Shared{Config: &cfg, Windows: kitty.SnapshotOf([]kitty.OSWindow{{Tabs: []kitty.Tab{{
 			ID: 1, IsActive: true,
 			Windows: []kitty.Window{{ID: 2}, {ID: 3, UserVars: map[string]string{"kspaces": "1"}}},
 			Groups:  []kitty.Group{{ID: 2, Windows: []int{2}}, {ID: 3, Windows: []int{3}, Dock: &kitty.Dock{Edge: "left", Size: polls[n].dock}}},
-		}}}}}
+		}}}})}
 		n++
 		return sh
 	}

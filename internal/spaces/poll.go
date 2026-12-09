@@ -39,8 +39,8 @@ type Shared struct {
 	// The worktrees being created or removed, see MarkPending.
 	Pending []Pending `json:"pending,omitempty"`
 	// kitty's windows, as `kitten @ ls` lists them, and why they could not be listed.
-	Windows  []kitty.OSWindow `json:"windows,omitempty"`
-	KittyErr string           `json:"kitty_err,omitempty"`
+	Windows  term.Snapshot `json:"windows"`
+	KittyErr string        `json:"kitty_err,omitempty"`
 	// What git and gh say of each worktree, by path, from the host data.
 	Git map[string]gitstate.State `json:"git,omitempty"`
 	// What the session provider says, which only the sidebar asks; nil without one, see Poller.sessions.
@@ -69,7 +69,7 @@ type sharedSpace struct {
 func LoadShared() Shared {
 	sh := loadShared(ThisHost(), nil)
 	if sh.Config != nil {
-		sh = listWindows(sh, kitty.ListWindows)
+		sh = listWindows(sh, term.Current().Snapshot)
 	}
 	return sh
 }
@@ -116,7 +116,7 @@ func withSessionFiles(sh Shared) Shared {
 }
 
 // listWindows is sh with kitty's windows as list says now.
-func listWindows(sh Shared, list func() ([]kitty.OSWindow, error)) Shared {
+func listWindows(sh Shared, list func() (term.Snapshot, error)) Shared {
 	windows, err := list()
 	sh.Windows, sh.KittyErr = windows, ""
 	if err != nil {
@@ -149,7 +149,7 @@ func (sh Shared) View(self int) Snapshot {
 			spaces[i].ConfigErr = errors.New(s.ConfigErr)
 		}
 	}
-	st := kitty.StateOf(sh.Windows, self)
+	st := sh.Windows.StateFor(self)
 	spaces = arrangeSpaces(spaces, sh.AdHoc, "")
 	topics := topicSpaces(sh.Provider, spaces)
 	// kitty always has its default session, its startup session's; on Rex it is there to open, like it.
@@ -204,7 +204,7 @@ type Poller struct {
 	pushedLast *HostData
 	// refresh has git and gh asked again at the next load, nil for nothing to ask.
 	refresh func() error
-	list    func() ([]kitty.OSWindow, error)
+	list    func() (term.Snapshot, error)
 	// lastMu is held while kitty's windows are listed, for last, the latest poll with the latest windows,
 	// see Windows.
 	lastMu sync.Mutex
@@ -227,7 +227,7 @@ type Poller struct {
 	drag      dockDrag
 	// settle settles the sessions left listed as keeping, see settleKept, given the provider's sessions,
 	// nil when it has not listed, and kitty's windows; nil for never.
-	settle func(cfg config.Config, st *ProviderState, data []kitty.OSWindow)
+	settle func(cfg config.Config, st *ProviderState, data term.Snapshot)
 	// follow moves the windows of sessions whose space changed, see followSpaces, given the poll; nil for
 	// never.
 	follow func(sh Shared)
@@ -245,11 +245,11 @@ func NewPoller() *Poller {
 	p := newPoller(func(pushed *HostData) Shared { return loadShared(h, pushed) })
 	p.refresh = h.Refresh
 	p.latest = func() (HostData, error) { return h.Load(false) }
-	p.list = kitty.ListWindows
+	p.list = term.Current().Snapshot
 	p.capabilities = freshCapabilities
 	p.listSessions = listSessions
 	p.saveWidth = saveDockWidth
-	p.settle = func(cfg config.Config, st *ProviderState, data []kitty.OSWindow) {
+	p.settle = func(cfg config.Config, st *ProviderState, data term.Snapshot) {
 		if err := settleKept(cfg, st, data, time.Now()); err != nil {
 			logs.Error("settling the sessions left keeping", err)
 		}
@@ -447,7 +447,7 @@ const (
 // sessions is what provider says now of its sessions, for windows: its capabilities, and its sessions and
 // spaces when it lists them, or the last it listed when listing fails or waits, see listTries. Nil without
 // a provider.
-func (p *Poller) sessions(provider []string, data []kitty.OSWindow) *ProviderState {
+func (p *Poller) sessions(provider []string, data term.Snapshot) *ProviderState {
 	if len(provider) == 0 || p.capabilities == nil {
 		return nil
 	}
@@ -483,7 +483,7 @@ func (p *Poller) followDock(sh Shared) {
 	}
 	cfg := sh.Config.Sidebar.Width
 	width := SidebarWidth(cfg, state.Load().Sidebar)
-	if w := p.drag.observe(dockWidth(kitty.SidebarWidths(sh.Windows), width), width); w != 0 {
+	if w := p.drag.observe(dockWidth(sh.Windows.SidebarWidths, width), width); w != 0 {
 		if err := p.saveWidth(w, cfg); err != nil {
 			logs.Error("saving the dragged sidebar width", err)
 		}

@@ -4,6 +4,7 @@ package term
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/chancez/kspaces/internal/status"
@@ -16,6 +17,9 @@ type ID = int
 // window is a display.
 type Snapshot struct {
 	Displays []Display
+	// SidebarWidths are the widths, in columns, of the sidebar's docks, each once, for a terminal that docks
+	// it by columns, as kitty does.
+	SidebarWidths []int
 }
 
 // Display is a window of the terminal's on the screen, and its tabs.
@@ -40,11 +44,11 @@ type Pane struct {
 	Session string
 	Title   string
 	Cwd     string
-	// Program is what it was started with; Running what runs in its foreground, as a shell running a
-	// command reports it, nil when not known.
-	Program []string
-	Running []string
-	PID     int
+	// Program is what it was started with; Foreground what runs in its foreground, each a command line, the
+	// last the innermost, as a shell running a command reports it.
+	Program    []string
+	Foreground [][]string
+	PID        int
 	// Vars are its variables, kspaces' own among them: its space, the kept mark, the cm session it shows.
 	Vars map[string]string
 	// Own is one of kspaces' own panes, the sidebar, a form or the picker, which shows nothing of a session.
@@ -63,8 +67,8 @@ type Pane struct {
 // neither is known.
 func (p Pane) ProgramName() string {
 	cmdline := p.Program
-	if len(p.Running) > 0 {
-		cmdline = p.Running
+	if n := len(p.Foreground); n > 0 && len(p.Foreground[n-1]) > 0 {
+		cmdline = p.Foreground[n-1]
 	}
 	if len(cmdline) == 0 {
 		return ""
@@ -259,10 +263,71 @@ func LoadState(self ID) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
+	return snap.StateFor(self), nil
+}
+
+// StateFor is snap's State as LoadState sees it from self.
+func (snap Snapshot) StateFor(self ID) State {
 	if self == FocusedPane {
 		self = snap.KeyboardPane()
 	}
-	return StateOf(snap, self, current.From()), nil
+	return StateOf(snap, self, current.From())
+}
+
+// Pane is the pane id of snap, false when it has none.
+func (snap Snapshot) Pane(id ID) (Pane, bool) {
+	for _, d := range snap.Displays {
+		for _, t := range d.Tabs {
+			for _, p := range t.Panes {
+				if p.ID == id {
+					return p, true
+				}
+			}
+		}
+	}
+	return Pane{}, false
+}
+
+// DisplayOf is the index of the display that has the pane id, -1 when none does.
+func (snap Snapshot) DisplayOf(id ID) int {
+	for i, d := range snap.Displays {
+		for _, t := range d.Tabs {
+			for _, p := range t.Panes {
+				if p.ID == id {
+					return i
+				}
+			}
+		}
+	}
+	return -1
+}
+
+// SessionPanes are the panes of session, kspaces' own left out.
+func (snap Snapshot) SessionPanes(session string) []ID {
+	var out []ID
+	for _, d := range snap.Displays {
+		for _, t := range d.Tabs {
+			for _, p := range t.Panes {
+				if p.Session == session && !p.Own {
+					out = append(out, p.ID)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// SharesTab says whether the tab of the pane id has panes other than it and kspaces' own.
+func (snap Snapshot) SharesTab(id ID) bool {
+	for _, d := range snap.Displays {
+		for _, t := range d.Tabs {
+			if !slices.ContainsFunc(t.Panes, func(p Pane) bool { return p.ID == id }) {
+				continue
+			}
+			return slices.ContainsFunc(t.Panes, func(p Pane) bool { return p.ID != id && !p.Own })
+		}
+	}
+	return false
 }
 
 // KeyboardPane is the pane with the keyboard: the active pane of the active tab of the focused display,

@@ -220,12 +220,12 @@ func keyboardWindow(data []OSWindow) int {
 // stateFrom is StateOf for the window self, its tab the one of the window from, or self's when from is
 // zero.
 func stateFrom(data []OSWindow, self, from int) State {
-	return term.StateOf(snapshotOf(data), self, from)
+	return term.StateOf(SnapshotOf(data), self, from)
 }
 
-// snapshotOf is data in terms of no terminal's.
-func snapshotOf(data []OSWindow) term.Snapshot {
-	var snap term.Snapshot
+// SnapshotOf is data in terms of no terminal's.
+func SnapshotOf(data []OSWindow) term.Snapshot {
+	snap := term.Snapshot{SidebarWidths: SidebarWidths(data)}
 	for _, osw := range data {
 		d := term.Display{Focused: osw.IsFocused, LastFocused: osw.LastFocused}
 		for _, tab := range osw.Tabs {
@@ -250,8 +250,8 @@ func paneOf(w Window) term.Pane {
 		Vars: w.UserVars, Own: ownWindow(w), Aside: isDock || isMenu, Active: w.IsActive,
 		FocusedAt: w.LastFocusedAt, Statuses: w.ProgramStatus,
 	}
-	if n := len(w.ForegroundProcesses); n > 0 && len(w.ForegroundProcesses[n-1].Cmdline) > 0 {
-		p.Running = w.ForegroundProcesses[n-1].Cmdline
+	for _, fg := range w.ForegroundProcesses {
+		p.Foreground = append(p.Foreground, fg.Cmdline)
 	}
 	return p
 }

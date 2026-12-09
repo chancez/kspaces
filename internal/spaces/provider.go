@@ -12,6 +12,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // The session provider is the program config's provider names, which owns what runs in windows and the
@@ -51,11 +52,8 @@ type ProviderWindow struct {
 }
 
 // providerWindow is w as the provider is told of it.
-func providerWindow(id, pid int, cmdline []string, fg []kitty.Process, vars map[string]string, cwd string) ProviderWindow {
-	pw := ProviderWindow{ID: id, PID: pid, Cmdline: cmdline, Foreground: [][]string{}, UserVars: vars, Cwd: cwd}
-	for _, p := range fg {
-		pw.Foreground = append(pw.Foreground, p.Cmdline)
-	}
+func providerWindow(id, pid int, cmdline []string, fg [][]string, vars map[string]string, cwd string) ProviderWindow {
+	pw := ProviderWindow{ID: id, PID: pid, Cmdline: cmdline, Foreground: append([][]string{}, fg...), UserVars: vars, Cwd: cwd}
 	if pw.Cmdline == nil {
 		pw.Cmdline = []string{}
 	}
@@ -71,26 +69,35 @@ func sessionWindows(tabs []kitty.FullTab, session string) []ProviderWindow {
 	for _, tab := range tabs {
 		for _, w := range tab.Windows {
 			if w.SessionName == session && !w.Own() {
-				windows = append(windows, providerWindow(w.ID, w.PID, w.Cmdline, w.ForegroundProcesses, w.UserVars, w.Cwd))
+				windows = append(windows, providerWindow(w.ID, w.PID, w.Cmdline, foreground(w.ForegroundProcesses), w.UserVars, w.Cwd))
 			}
 		}
 	}
 	return windows
 }
 
-// allWindows are every window of data, kspaces' own left out, as the provider is told of them.
-func allWindows(data []kitty.OSWindow) []ProviderWindow {
+// allWindows are every pane of snap, kspaces' own left out, as the provider is told of them.
+func allWindows(snap term.Snapshot) []ProviderWindow {
 	windows := []ProviderWindow{}
-	for _, osw := range data {
-		for _, tab := range osw.Tabs {
-			for _, w := range tab.Windows {
-				if !kitty.Own(w) {
-					windows = append(windows, providerWindow(w.ID, w.PID, w.Cmdline, w.ForegroundProcesses, w.UserVars, w.Cwd))
+	for _, d := range snap.Displays {
+		for _, tab := range d.Tabs {
+			for _, p := range tab.Panes {
+				if !p.Own {
+					windows = append(windows, providerWindow(p.ID, p.PID, p.Program, p.Foreground, p.Vars, p.Cwd))
 				}
 			}
 		}
 	}
 	return windows
+}
+
+// foreground is what runs in the foreground of a terminal, each a command line.
+func foreground(ps []kitty.Process) [][]string {
+	var out [][]string
+	for _, p := range ps {
+		out = append(out, p.Cmdline)
+	}
+	return out
 }
 
 // fullWindows are every window of tabs, kspaces' own left out, as the provider is told of them.
@@ -99,7 +106,7 @@ func fullWindows(tabs []kitty.FullTab) []ProviderWindow {
 	for _, tab := range tabs {
 		for _, w := range tab.Windows {
 			if !w.Own() {
-				windows = append(windows, providerWindow(w.ID, w.PID, w.Cmdline, w.ForegroundProcesses, w.UserVars, w.Cwd))
+				windows = append(windows, providerWindow(w.ID, w.PID, w.Cmdline, foreground(w.ForegroundProcesses), w.UserVars, w.Cwd))
 			}
 		}
 	}
@@ -331,7 +338,7 @@ func ListNow(provider []string) (*ProviderState, error) {
 	if !caps[CapList] {
 		return nil, errors.New("the session provider lists no sessions")
 	}
-	data, err := kitty.ListWindows()
+	data, err := term.Current().Snapshot()
 	if err != nil {
 		return nil, err
 	}

@@ -27,7 +27,7 @@ func TestViewDetached(t *testing.T) {
 	sh := Shared{
 		Config:  &cfg,
 		Spaces:  []sharedSpace{{Name: "gr", Root: "/src/gr", Worktrees: []Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}},
-		Windows: []kitty.OSWindow{{Tabs: []kitty.Tab{{ID: 1, Windows: []kitty.Window{{ID: 10, SessionName: "gr"}}}}}},
+		Windows: kitty.SnapshotOf([]kitty.OSWindow{{Tabs: []kitty.Tab{{ID: 1, Windows: []kitty.Window{{ID: 10, SessionName: "gr"}}}}}}),
 		Provider: &ProviderState{
 			Sessions: []ProviderSession{
 				sess("a1", "s1", "gr", 10), sess("b2", "s2", "gr"),
@@ -102,7 +102,7 @@ func TestPollerSessions(t *testing.T) {
 			{ID: 2, UserVars: map[string]string{"kspaces": "1"}},
 		}}}}}
 		p := polling(func() Shared { return Shared{Config: &cfg} })
-		p.list = func() ([]kitty.OSWindow, error) { return windows, nil }
+		p.list = listOf(func() ([]kitty.OSWindow, error) { return windows, nil })
 		asked, lists, fail := 0, 0, true
 		caps := Capabilities{CapList: true}
 		p.capabilities = func([]string) Capabilities { asked++; return caps }

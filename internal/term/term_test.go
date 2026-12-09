@@ -12,7 +12,7 @@ import (
 func fixture() Snapshot {
 	return Snapshot{Displays: []Display{
 		{Focused: true, Tabs: []Tab{{ID: 1, Active: true, Panes: []Pane{
-			{ID: 10, Session: "gr", Title: "vim", Cwd: "/src/gr", Program: []string{"zsh"}, Running: []string{"/usr/bin/nvim", "x"}, Active: true, FocusedAt: 5},
+			{ID: 10, Session: "gr", Title: "vim", Cwd: "/src/gr", Program: []string{"zsh"}, Foreground: [][]string{{"zsh"}, {"/usr/bin/nvim", "x"}}, Active: true, FocusedAt: 5},
 			{ID: 11, Session: "gr", Title: "sh", Cwd: "/src/gr/docs", FocusedAt: 9, Statuses: []status.Record{{State: "working", App: "claude"}}},
 			{ID: 12, Own: true, Aside: true, FocusedAt: 20},
 			{ID: 13, Session: "gr", Own: true, FocusedAt: 1},

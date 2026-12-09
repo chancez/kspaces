@@ -89,10 +89,10 @@ func TestFindCopy(t *testing.T) {
 func TestCopiesNotOthers(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}}}
-	sh := Shared{Config: &cfg, Saved: []string{"white:gr", "notes"}, Windows: []kitty.OSWindow{{Tabs: []kitty.Tab{
+	sh := Shared{Config: &cfg, Saved: []string{"white:gr", "notes"}, Windows: kitty.SnapshotOf([]kitty.OSWindow{{Tabs: []kitty.Tab{
 		{ID: 1, Windows: []kitty.Window{{ID: 10, SessionName: "white:gr@dev"}}},
 		{ID: 2, Windows: []kitty.Window{{ID: 20, SessionName: "nas:scratch"}}},
-	}}}}
+	}}})}
 	var names []string
 	for _, o := range sh.View(10).Others {
 		names = append(names, o.Name)

@@ -184,7 +184,7 @@ const keepingFor = time.Minute
 // sessions are not shelved was never kept: it is no longer listed and its windows are no longer marked.
 // st is nil for a provider that has not listed. Without a list, or with no sessions noted to look for, a
 // session is kept when kitty, as data lists it, has none of its windows left, and otherwise no longer listed.
-func settleKept(cfg config.Config, st *ProviderState, data []kitty.OSWindow, now time.Time) error {
+func settleKept(cfg config.Config, st *ProviderState, data term.Snapshot, now time.Time) error {
 	if cfg.SessionsDir == "" {
 		return nil
 	}
@@ -220,11 +220,11 @@ func settleKept(cfg config.Config, st *ProviderState, data []kitty.OSWindow, now
 }
 
 // hasWindows says whether session has a window in data, marked kept or not.
-func hasWindows(data []kitty.OSWindow, session string) bool {
-	for _, osw := range data {
-		for _, tab := range osw.Tabs {
-			for _, w := range tab.Windows {
-				if w.SessionName == session {
+func hasWindows(data term.Snapshot, session string) bool {
+	for _, d := range data.Displays {
+		for _, tab := range d.Tabs {
+			for _, p := range tab.Panes {
+				if p.Session == session {
 					return true
 				}
 			}
@@ -405,9 +405,9 @@ func CloseSessionAs(cfg config.Config, session string, mode KeepMode, fate Fate)
 	var listed error
 	shown := true
 	if fate != FateLeave && caps[CapList] {
-		var data []kitty.OSWindow
+		var data term.Snapshot
 		var st *ProviderState
-		if data, listed = kitty.ListWindows(); listed == nil {
+		if data, listed = term.Current().Snapshot(); listed == nil {
 			st, listed = listSessions(cfg.Provider, allWindows(data))
 		}
 		if listed == nil {

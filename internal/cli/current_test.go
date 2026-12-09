@@ -60,7 +60,7 @@ func TestCurrent(t *testing.T) {
 		"w7z2\n",
 		"white\n",
 		"error: window 9 is in no session",
-		"error: not in a kitty window",
+		"error: not in a terminal window",
 		"error: --field is one of id, space, session, host",
 	}
 	if !reflect.DeepEqual(got, want) {

@@ -80,7 +80,7 @@ func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 	if len(cfg.Provider) > 0 {
 		r.Caps = ProviderCapabilities(cfg.Provider)
 	}
-	data, err := kitty.ListWindows()
+	data, err := term.Current().Snapshot()
 	if err != nil {
 		return r, err
 	}
@@ -95,7 +95,7 @@ func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 	if r.Root == "" && (name == defaultSpace || !r.AdHoc && !provided) {
 		return r, fmt.Errorf("%s is not a space kspaces can remove", ref)
 	}
-	state := kitty.StateOf(data, term.FocusedPane)
+	state := data.StateFor(term.FocusedPane)
 	saved := savedSessions(cfg.SessionsDir)
 	mine := func(s string) bool { return s == ref || strings.HasPrefix(s, ref+"@") }
 	if r.Root == "" {

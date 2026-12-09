@@ -10,6 +10,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Each sidebar sees the shared windows from its own: the session of its tab, the window to go back to,
@@ -29,10 +30,10 @@ func TestSharedView(t *testing.T) {
 		},
 		Saved:   []string{"gr", "notes", "gr@gone"},
 		Keeping: map[string]KeepMode{"gr@dev": KeepSuspending},
-		Windows: []kitty.OSWindow{{Tabs: []kitty.Tab{
+		Windows: kitty.SnapshotOf([]kitty.OSWindow{{Tabs: []kitty.Tab{
 			{ID: 1, Windows: []kitty.Window{{ID: 10, SessionName: "gr", LastFocusedAt: 2, Cwd: "/src/gr"}, {ID: 11, SessionName: "gr", UserVars: dock}}},
 			{ID: 2, Windows: []kitty.Window{{ID: 20, SessionName: "gr@dev", LastFocusedAt: 1, Cwd: "/src/gr/dev"}, {ID: 21, SessionName: "gr@dev", UserVars: dock}}},
-		}}},
+		}}}),
 		KittyErr: "",
 	}
 	view := func(self int) Snapshot {
@@ -186,21 +187,21 @@ func TestPollerWindows(t *testing.T) {
 		return Shared{Config: &config.Config{}, Groups: []string{string(rune('0' + loads))}}
 	}
 	p := polling(load)
-	p.list = func() ([]kitty.OSWindow, error) {
+	p.list = listOf(func() ([]kitty.OSWindow, error) {
 		lists++
 		if lists == 3 {
 			return nil, errors.New("kitty is gone")
 		}
 		return []kitty.OSWindow{{Tabs: []kitty.Tab{{ID: lists}}}}, nil
-	}
+	})
 	got := []Shared{p.Windows(), p.Windows(), p.Windows(), p.Poll(), p.Windows()}
 	windows := func(tab int) []kitty.OSWindow { return []kitty.OSWindow{{Tabs: []kitty.Tab{{ID: tab}}}} }
 	want := []Shared{
-		{Config: &config.Config{}, Groups: []string{"1"}, Windows: windows(1)},
-		{Config: &config.Config{}, Groups: []string{"1"}, Windows: windows(2)},
+		{Config: &config.Config{}, Groups: []string{"1"}, Windows: kitty.SnapshotOf(windows(1))},
+		{Config: &config.Config{}, Groups: []string{"1"}, Windows: kitty.SnapshotOf(windows(2))},
 		{Config: &config.Config{}, Groups: []string{"1"}, KittyErr: "kitty is gone"},
-		{Config: &config.Config{}, Groups: []string{"2"}, Windows: windows(4)},
-		{Config: &config.Config{}, Groups: []string{"2"}, Windows: windows(5)},
+		{Config: &config.Config{}, Groups: []string{"2"}, Windows: kitty.SnapshotOf(windows(4))},
+		{Config: &config.Config{}, Groups: []string{"2"}, Windows: kitty.SnapshotOf(windows(5))},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)
@@ -212,7 +213,7 @@ func TestPollerWindows(t *testing.T) {
 func TestPollerWindowsKeeping(t *testing.T) {
 	dir := t.TempDir()
 	p := polling(func() Shared { return withSessionFiles(Shared{Config: &config.Config{SessionsDir: dir}}) })
-	p.list = func() ([]kitty.OSWindow, error) { return nil, nil }
+	p.list = listOf(func() ([]kitty.OSWindow, error) { return nil, nil })
 	before := p.Poll().Keeping
 	if err := setKept(dir, "gr@dev", &Kept{Mode: KeepClosing, Since: time.Now()}); err != nil {
 		t.Fatal(err)
@@ -236,7 +237,7 @@ func TestPollerSettles(t *testing.T) {
 		return Shared{Config: &config.Config{Provider: []string{"prov"}}, Keeping: keeping}
 	})
 	windows := []kitty.OSWindow{{Tabs: []kitty.Tab{{ID: 1}}}}
-	p.list = func() ([]kitty.OSWindow, error) { return windows, nil }
+	p.list = listOf(func() ([]kitty.OSWindow, error) { return windows, nil })
 	p.capabilities = func([]string) Capabilities { return Capabilities{CapList: true} }
 	listed := &ProviderState{Sessions: []ProviderSession{{ID: "a", State: "shelved"}}}
 	lists := 0
@@ -247,11 +248,11 @@ func TestPollerSettles(t *testing.T) {
 		return listed, nil
 	}
 	var got []any
-	p.settle = func(cfg config.Config, st *ProviderState, data []kitty.OSWindow) { got = append(got, st, data) }
+	p.settle = func(cfg config.Config, st *ProviderState, data term.Snapshot) { got = append(got, st, data) }
 	p.Poll()
 	p.Poll()
 	p.Poll()
-	want := []any{(*ProviderState)(nil), windows, &ProviderState{Caps: Capabilities{CapList: true}, Sessions: listed.Sessions}, windows}
+	want := []any{(*ProviderState)(nil), kitty.SnapshotOf(windows), &ProviderState{Caps: Capabilities{CapList: true}, Sessions: listed.Sessions}, kitty.SnapshotOf(windows)}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("settled with\n%v\nwant\n%v", got, want)
 	}
@@ -263,7 +264,7 @@ func TestPollerWindowsDuringPoll(t *testing.T) {
 	p := polling(func() Shared {
 		return Shared{Config: &config.Config{Provider: []string{"prov"}}}
 	})
-	p.list = func() ([]kitty.OSWindow, error) { return nil, nil }
+	p.list = listOf(func() ([]kitty.OSWindow, error) { return nil, nil })
 	p.capabilities = func([]string) Capabilities { return Capabilities{CapList: true} }
 	lists := 0
 	var during []*ProviderState

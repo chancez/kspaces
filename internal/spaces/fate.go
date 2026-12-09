@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Closing a session's windows, or removing a worktree, ends the windows; what runs in them is the session
@@ -58,24 +58,12 @@ func Fates(caps Capabilities, keeps bool) []Fate {
 }
 
 // windowsOf are the ids of session's windows in data, kspaces' own left out.
-func windowsOf(data []kitty.OSWindow, session string) []int {
-	var ids []int
-	for _, osw := range data {
-		for _, tab := range osw.Tabs {
-			for _, w := range tab.Windows {
-				if w.SessionName == session && !kitty.Own(w) {
-					ids = append(ids, w.ID)
-				}
-			}
-		}
-	}
-	return ids
-}
+func windowsOf(data term.Snapshot, session string) []int { return data.SessionPanes(session) }
 
 // ClosingSessions are the provider's sessions in st that the kitty session's windows in data show, and,
 // for a linked worktree's session SPACE@DIR, those of SPACE whose worktree tag is DIR, whose directory is
 // about to go with it. In st's order, each once.
-func ClosingSessions(st *ProviderState, data []kitty.OSWindow, session string, worktree bool) []ProviderSession {
+func ClosingSessions(st *ProviderState, data term.Snapshot, session string, worktree bool) []ProviderSession {
 	if st == nil {
 		return nil
 	}
@@ -171,7 +159,7 @@ func closingSessionsNow(provider []string, caps Capabilities, session string, wo
 	if !caps[CapList] {
 		return nil, nil
 	}
-	data, err := kitty.ListWindows()
+	data, err := term.Current().Snapshot()
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +191,7 @@ func ClosingNow(cfg config.Config, sessions []string, keeps, worktree bool) Clos
 	caps := ProviderCapabilities(provider)
 	c := Closing{Caps: caps, Sessions: map[string][]ProviderSession{}}
 	if caps[CapList] {
-		data, err := kitty.ListWindows()
+		data, err := term.Current().Snapshot()
 		var st *ProviderState
 		if err == nil {
 			st, err = listSessions(provider, allWindows(data))

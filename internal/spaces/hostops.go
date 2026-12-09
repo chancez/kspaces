@@ -7,6 +7,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gh"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // What a host's server does for another machine's copy of one of its spaces, see docs/server.md: in its
@@ -93,7 +94,7 @@ func endTagged(cfg config.Config, session string) error {
 	if err != nil {
 		return err
 	}
-	return ApplyFate(cfg.Provider, caps, FateEnd, ClosingSessions(st, nil, session, true))
+	return ApplyFate(cfg.Provider, caps, FateEnd, ClosingSessions(st, term.Snapshot{}, session, true))
 }
 
 // ClosingOnHost is Closing for session, the kitty session of one of this host's worktrees or spaces, as

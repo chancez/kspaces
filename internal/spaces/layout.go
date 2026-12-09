@@ -52,11 +52,11 @@ type liveKitty struct {
 }
 
 func (k *liveKitty) windows() ([]int, error) {
-	data, err := kitty.ListWindows()
+	data, err := term.Current().Snapshot()
 	if err != nil {
 		return nil, err
 	}
-	return kitty.SessionWindows(data, k.session), nil
+	return data.SessionPanes(k.session), nil
 }
 
 func (k *liveKitty) Launch(l term.Launch) (int, error) {

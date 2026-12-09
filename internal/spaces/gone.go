@@ -112,7 +112,7 @@ func followOne(cfg config.Config, k goneKitty, session, host string, g SpaceGone
 }
 
 // liveGone is kitty itself, its windows as the poll listed them.
-type liveGone struct{ windows []kitty.OSWindow }
+type liveGone struct{ windows term.Snapshot }
 
 func (k liveGone) Windows(session string) int { return len(windowsOf(k.windows, session)) }
 

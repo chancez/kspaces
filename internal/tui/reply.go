@@ -9,7 +9,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
@@ -220,15 +219,15 @@ func RunReply(ctx context.Context, window int, text *string, noEnter bool) error
 	if text != nil {
 		return term.Current().SendText(window, *text, !noEnter)
 	}
-	data, err := kitty.ListWindows()
+	data, err := term.Current().Snapshot()
 	if err != nil {
 		return err
 	}
-	w, ok := kitty.FindWindow(data, window)
+	w, ok := data.Pane(window)
 	if !ok {
 		return fmt.Errorf("no window %d", window)
 	}
-	if err := runPopup(ctx, openReplyForm(window, w.SessionName, w.Title)); err != nil {
+	if err := runPopup(ctx, openReplyForm(window, w.Session, w.Title)); err != nil {
 		return fmt.Errorf("running the reply form: %w", err)
 	}
 	return nil

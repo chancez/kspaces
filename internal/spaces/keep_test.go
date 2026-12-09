@@ -389,7 +389,7 @@ func TestSettleKept(t *testing.T) {
 		}
 		t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 		calls := fakeKittenLs(t, dir, "[]")
-		if err := settleKept(config.Config{SessionsDir: dir}, c.st, c.data, now); err != nil {
+		if err := settleKept(config.Config{SessionsDir: dir}, c.st, kitty.SnapshotOf(c.data), now); err != nil {
 			t.Fatal(err)
 		}
 		got = append(got, LoadKept(dir), calls())

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
@@ -66,9 +65,9 @@ func sessionSpace(session string) string {
 // planMoves are the moves for the sessions whose space changed, of their windows in the OS window of self:
 // that sidebar's, so each window has one sidebar to move it when several run. A window already in its
 // session's space stays, as does one of kspaces' own.
-func planMoves(changed []ProviderSession, spaces []Space, st kitty.State, data []kitty.OSWindow, self int) []spaceMove {
-	mine := kitty.OSWindowOf(data, self)
-	keyboard := kitty.KeyboardWindow(data)
+func planMoves(changed []ProviderSession, spaces []Space, st kitty.State, data term.Snapshot, self int) []spaceMove {
+	mine := data.DisplayOf(self)
+	keyboard := data.KeyboardPane()
 	var out []spaceMove
 	for _, s := range changed {
 		space := Space{Name: s.SpaceName()}
@@ -78,11 +77,11 @@ func planMoves(changed []ProviderSession, spaces []Space, st kitty.State, data [
 			}
 		}
 		for _, id := range s.Windows {
-			w, ok := kitty.FindWindow(data, id)
-			if !ok || kitty.Own(w) || mine < 0 || kitty.OSWindowOf(data, id) != mine {
+			w, ok := data.Pane(id)
+			if !ok || w.Own || mine < 0 || data.DisplayOf(id) != mine {
 				continue
 			}
-			if sessionSpace(w.SessionName) == space.Name {
+			if sessionSpace(w.Session) == space.Name {
 				continue
 			}
 			out = append(out, spaceMove{
@@ -90,7 +89,7 @@ func planMoves(changed []ProviderSession, spaces []Space, st kitty.State, data [
 				Session: s,
 				Target:  OpenTarget(st, space, s),
 				Focused: id == keyboard,
-				Shared:  sharesTab(data, id),
+				Shared:  data.SharesTab(id),
 			})
 		}
 	}
@@ -100,19 +99,6 @@ func planMoves(changed []ProviderSession, spaces []Space, st kitty.State, data [
 // errLeftForRestore is a move not made because its space's session is not open and opens from its file: a
 // tab added now would be all the session had, and the file would not be restored when it is gone to.
 var errLeftForRestore = errors.New("its space's session is not open and is restored from its file, so it is left")
-
-// sharesTab is whether the window id's tab has windows other than it and kspaces' own.
-func sharesTab(data []kitty.OSWindow, id int) bool {
-	for _, osw := range data {
-		for _, tab := range osw.Tabs {
-			if !slices.ContainsFunc(tab.Windows, func(w kitty.Window) bool { return w.ID == id }) {
-				continue
-			}
-			return slices.ContainsFunc(tab.Windows, func(w kitty.Window) bool { return w.ID != id && !kitty.Own(w) })
-		}
-	}
-	return false
-}
 
 // moveWindow moves m's window to its target's session with kitty's set-session, then out of a shared tab into
 // one of its own, the keyboard going along only from the window that had it, and gives it the target's
