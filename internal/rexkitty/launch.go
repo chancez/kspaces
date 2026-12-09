@@ -515,15 +515,34 @@ func (t *Terminal) showError(ctx context.Context, words []string) error {
 	return err
 }
 
-// splitWords splits s as a shell would, then reads kitty's $$ as $: how kitty reads an action's arguments.
-// $VAR is left as it is: kspaces passes none.
+// splitWords splits s as kitty splits an action's arguments: as a shell would, see shellWords, then
+// reading kitty's $$ as $. $VAR is left as it is: kspaces passes none.
 func splitWords(s string) ([]string, error) {
+	words, err := shellWords(s)
+	for i, w := range words {
+		words[i] = strings.ReplaceAll(w, "$$", "$")
+	}
+	return words, err
+}
+
+// shellWords splits s into words as a shell would: single and double quotes, backslashes, and $'...',
+// which kitty's session files quote a word with a newline or a quote in.
+func shellWords(s string) ([]string, error) {
 	var words []string
 	var cur strings.Builder
 	in, quote := false, byte(0)
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		switch {
+		case quote == '$':
+			switch {
+			case c == '\'':
+				quote = 0
+			case c == '\\' && i+1 < len(s):
+				i += ansiEscape(s[i+1:], &cur)
+			default:
+				cur.WriteByte(c)
+			}
 		case quote == '\'':
 			if c == '\'' {
 				quote = 0
@@ -540,6 +559,9 @@ func splitWords(s string) ([]string, error) {
 			default:
 				cur.WriteByte(c)
 			}
+		case c == '$' && i+1 < len(s) && s[i+1] == '\'':
+			quote, in = '$', true
+			i++
 		case c == '\'' || c == '"':
 			quote, in = c, true
 		case c == '\\' && i+1 < len(s):
@@ -563,8 +585,41 @@ func splitWords(s string) ([]string, error) {
 	if in {
 		words = append(words, cur.String())
 	}
-	for i, w := range words {
-		words[i] = strings.ReplaceAll(w, "$$", "$")
-	}
 	return words, nil
+}
+
+// ansiEscape writes what the escape at the start of s, after its backslash, stands for in $'...', and is
+// how many bytes of s it took: \n and the other C escapes, \xHH, octal \NNN, and a quote or backslash.
+func ansiEscape(s string, b *strings.Builder) int {
+	simple := map[byte]byte{'n': '\n', 't': '\t', 'r': '\r', 'a': '\a', 'b': '\b', 'f': '\f', 'v': '\v', 'e': 0x1b, 'E': 0x1b, '\\': '\\', '\'': '\'', '"': '"', '?': '?'}
+	if r, ok := simple[s[0]]; ok {
+		b.WriteByte(r)
+		return 1
+	}
+	digits := func(from, most int, base int, ok func(byte) bool) (int, int) {
+		n, v := 0, 0
+		for n < most && from+n < len(s) && ok(s[from+n]) {
+			d, _ := strconv.ParseInt(s[from+n:from+n+1], base, 0)
+			v = v*base + int(d)
+			n++
+		}
+		return n, v
+	}
+	hex := func(c byte) bool { return strings.IndexByte("0123456789abcdefABCDEF", c) >= 0 }
+	oct := func(c byte) bool { return c >= '0' && c <= '7' }
+	switch {
+	case s[0] == 'x':
+		if n, v := digits(1, 2, 16, hex); n > 0 {
+			b.WriteByte(byte(v))
+			return 1 + n
+		}
+	case oct(s[0]):
+		n, v := digits(0, 3, 8, oct)
+		b.WriteByte(byte(v))
+		return n
+	}
+	// An escape that stands for nothing else is itself, backslash and all.
+	b.WriteByte('\\')
+	b.WriteByte(s[0])
+	return 1
 }

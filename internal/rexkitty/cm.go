@@ -101,7 +101,7 @@ func readKittySession(path string) ([]kittyTab, int, error) {
 				t.Groups[g.ID] = g.WindowIDs
 			}
 		case "launch":
-			words, err := splitWords(rest)
+			words, err := shellWords(rest)
 			if err != nil {
 				return nil, 0, fmt.Errorf("%s: %w", path, err)
 			}

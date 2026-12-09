@@ -112,3 +112,40 @@ func TestCMBlock(t *testing.T) {
 		t.Errorf("newCMName = %q", got)
 	}
 }
+
+// kitty quotes a word with a newline or a quote in it as $'...', as a layout pane's prompt input.
+func TestReadKittySessionANSIQuotes(t *testing.T) {
+	file := "new_tab\ncd /src/gr\n" +
+		`launch 'kitty-unserialize-data={"id": 242}' --env=KSPACES_PR= $'--env=KSPACES_INPUT_PROMPT=Goal: the ` + "`" + `oidc` + "`" + ` provider\'s\nsecond line\ttab \\ \x41 \101' --var=cm_session=kitty.2695 $$HOME` + "\n"
+	path := filepath.Join(t.TempDir(), "gr.kitty-session")
+	if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tabs, _, err := readKittySession(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []kittyTab{{
+		Cwd: "/src/gr",
+		Windows: []kittyWindow{{
+			ID:   242,
+			Vars: map[string]string{"cm_session": "kitty.2695"},
+			Env:  []string{"KSPACES_PR=", "KSPACES_INPUT_PROMPT=Goal: the `oidc` provider's\nsecond line\ttab \\ A A"},
+		}},
+		Groups: map[int][]int{},
+	}}
+	if !reflect.DeepEqual(tabs, want) {
+		t.Errorf("readKittySession = %#v\nwant %#v", tabs, want)
+	}
+}
+
+func TestShellWords(t *testing.T) {
+	got, err := shellWords(`a $'b\nc' $'it\'s' 'x$$y' "q\"r" s\ t $'\q'`)
+	want := []string{"a", "b\nc", "it's", "x$$y", `q"r`, "s t", `\q`}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("shellWords = %q, %v; want %q", got, err, want)
+	}
+	if _, err := shellWords(`$'open`); err == nil {
+		t.Error("an unterminated $' did not fail")
+	}
+}
