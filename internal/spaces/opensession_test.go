@@ -64,10 +64,10 @@ func TestOpenSessionActions(t *testing.T) {
 	fix := Worktree{Path: "/src/gr/.worktrees/fix", Session: "gr@fix"}
 	argv := []string{"mux", "attach", "a b"}
 	got := [][][]string{
-		openSessionActions(cfg, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, fix, argv, "/src/gr/web dir"),
-		openSessionActions(cfg, kitty.State{}, fix, argv, ""),
-		openSessionActions(cfg, kitty.State{}, Worktree{Path: "/src/gr", Session: "gr"}, argv, ""),
-		openSessionActions(cfg, kitty.State{}, Worktree{Session: "notes"}, argv, ""),
+		stepArgs(openSessionActions(cfg, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, fix, argv, "/src/gr/web dir")),
+		stepArgs(openSessionActions(cfg, kitty.State{}, fix, argv, "")),
+		stepArgs(openSessionActions(cfg, kitty.State{}, Worktree{Path: "/src/gr", Session: "gr"}, argv, "")),
+		stepArgs(openSessionActions(cfg, kitty.State{}, Worktree{Session: "notes"}, argv, "")),
 	}
 	want := [][][]string{
 		{{"goto_session", file("gr@fix")}, {"--match=id:7", "launch", "--type=tab", "'--cwd=/src/gr/web dir'", "--add-to-session=gr@fix",

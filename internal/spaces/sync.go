@@ -83,8 +83,8 @@ func (l SharedLayout) Members() string {
 
 // sharedKitty is what a pass does to kitty's windows.
 type sharedKitty interface {
-	// Launch runs launch args, opening one window in session, and is its id.
-	Launch(session string, args []string) (int, error)
+	// Launch opens one pane in session, and is its id.
+	Launch(session string, l term.Launch) (int, error)
 	GotoLayout(id int, layout string) error
 	// Close closes window id, marked kept so a watcher ending its session on close leaves it.
 	Close(id int) error
@@ -132,8 +132,8 @@ func kittyID() string {
 // liveShared is kitty itself.
 type liveShared struct{}
 
-func (liveShared) Launch(session string, args []string) (int, error) {
-	return (&liveKitty{session: session}).Launch(args)
+func (liveShared) Launch(session string, l term.Launch) (int, error) {
+	return (&liveKitty{session: session}).Launch(l)
 }
 
 func (liveShared) GotoLayout(id int, layout string) error { return kitty.GotoLayout(id, layout) }
@@ -436,32 +436,22 @@ func (ls *layoutSync) apply(cfg config.Config, session string, c sharedCopy, cha
 		if c.host != "" {
 			dir = home
 		}
-		at := slices.Concat([]string{kitty.Quote("--cwd=" + dir)}, inSession(session), []string{"--keep-focus"})
-		for _, a := range argv {
-			at = append(at, kitty.Quote(a))
-		}
-		tab := func() []string {
-			var args []string
-			if anchor != 0 {
-				args = append(args, fmt.Sprintf("--match=id:%d", anchor))
-			}
-			args = append(args, cfg.Launch...)
-			args = append(args, "--type=tab")
-			if add.Title != "" {
-				args = append(args, kitty.Quote("--tab-title="+add.Title))
-			}
-			return append(args, at...)
+		at := inSessionOf(term.Launch{Cwd: dir, KeepFocus: true, Argv: argv, Via: cfg.Launch}, session)
+		tab := func() term.Launch {
+			l := at
+			l.Place, l.Anchor, l.TabTitle = term.PlaceTab, anchor, add.Title
+			return l
 		}
 		var win int
 		of, split := windows[add.SplitOf]
 		if split = split && add.SplitOf != ""; split {
-			args := []string{fmt.Sprintf("--match=id:%d", of)}
-			args = append(args, cfg.Launch...)
-			args = append(args, "--type=window", "--location="+cmp.Or(locations[add.Split], "vsplit"), fmt.Sprintf("--next-to=id:%d", of))
-			if add.Size > 0 {
-				args = append(args, fmt.Sprintf("--bias=%d", add.Size))
+			l := at
+			l.Place, l.Anchor, l.Size = term.PlaceSplit, of, add.Size
+			l.Side = term.SideRight
+			if side, ok := sides[add.Split]; ok {
+				l.Side = side
 			}
-			win, err = ls.k.Launch(session, append(args, at...))
+			win, err = ls.k.Launch(session, l)
 			// The pane it splits closed since the windows were listed, as the copy changes under the pass:
 			// it opens in a tab of its own instead, rather than not at all.
 			if err != nil {

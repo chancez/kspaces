@@ -1,13 +1,13 @@
 package spaces
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Run is a configured command to run in a worktree.
@@ -106,12 +106,7 @@ func RunCommand(cfg config.Config, st kitty.State, space Space, wt Worktree, r R
 	if err != nil {
 		return err
 	}
-	for _, args := range actions {
-		if err := kitty.Action(args...); err != nil {
-			return err
-		}
-	}
-	return nil
+	return doSteps(actions)
 }
 
 // commandVars are the values of the placeholders of a command run in wt: the built-ins, then the inputs.
@@ -148,72 +143,56 @@ func BuiltinVars(space Space, wt Worktree, links Links) map[string]string {
 	return vars
 }
 
-// runActions are the kitty actions that run r in wt and switch to wt's session. The launch action opens
-// it, with options for where, --cwd and --add-to-session, the --env options, --hold, then the command,
-// each word quoted for kitty to pass on as it is. A session with no windows gets it as its first tab, as
-// OpenWorktree would open one. In a session with windows it opens where r.Open says, by the session's
-// window that goto_session focuses: kitty's action runs on that window, which launch acts next to, through
-// a kitten as well as plain launch, and --next-to names it for a split or an overlay. --hold has kitty
-// start the shell once the command exits, so the window stays usable; not for an overlay, which closes
-// back to the window it was over. With r.Stay there is no switch, and --keep-focus, after
-// --add-to-session, keeps kitty from focusing what launch opens. An error is a value of {NAME@file} that
-// could not be written.
-func runActions(cfg config.Config, st kitty.State, space Space, wt Worktree, r Run) ([][]string, error) {
+// runActions are the steps that run r in wt and switch to wt's session. The launch opens it in the
+// worktree and its session, with its environment, held, so the pane stays usable once the command exits;
+// not an overlay, which closes back to the pane it was over. A session with no windows gets it as its
+// first tab, as OpenWorktree would open one. In a session with windows it opens where r.Open says, by the
+// session's window that switching to it focuses. With r.Stay there is no switch, and the keyboard stays
+// where it is. An error is a value of {NAME@file} that could not be written.
+func runActions(cfg config.Config, st kitty.State, space Space, wt Worktree, r Run) ([]step, error) {
 	vars := commandVars(space, wt, r)
 	env, argv, err := commandWords(r.Command, vars)
 	if err != nil {
 		return nil, err
 	}
-	goTo := []string{"goto_session", SessionFile(cfg, wt.Session)}
-	var stay []string
-	if r.Stay {
-		stay = []string{"--keep-focus"}
-	}
+	goTo := goToStep(SessionFile(cfg, wt.Session))
 	id, open := st.Sessions[wt.Session]
 	if !open {
-		launch := append(append(firstTab(cfg, wt.Path, wt.Session), stay...), env...)
-		launch = append(append(launch, "--hold"), argv...)
+		l := firstTab(cfg, wt.Path, wt.Session)
+		l.KeepFocus, l.Env, l.Hold, l.Argv = r.Stay, append(l.Env, env...), true, argv
 		if r.Stay {
-			return [][]string{launch}, nil
+			return []step{launchStep(l)}, nil
 		}
-		return [][]string{launch, goTo}, nil
+		return []step{launchStep(l), goTo}, nil
 	}
-	next := fmt.Sprintf("--next-to=id:%d", id)
-	launch := append([]string{fmt.Sprintf("--match=id:%d", id)}, cfg.Launch...)
+	l := inSessionOf(term.Launch{Anchor: id, Cwd: wt.Path, KeepFocus: r.Stay, Argv: argv, Via: cfg.Launch}, wt.Session)
+	l.Env = append(l.Env, env...)
 	switch r.Open {
 	case "split", "hsplit", "vsplit":
-		launch = append(launch, "--type=window", "--location="+r.Open, next)
+		l.Place, l.Side = term.PlaceSplit, openSides[r.Open]
 	case "overlay":
-		launch = append(launch, "--type=overlay", next)
+		l.Place = term.PlaceOverlay
 	case "window":
-		launch = append(launch, "--type=os-window")
+		l.Place = term.PlaceWindow
 	default:
-		launch = append(launch, "--type=tab")
+		l.Place = term.PlaceTab
 	}
-	launch = append(append(append(launch, "--cwd="+wt.Path), inSession(wt.Session)...), stay...)
-	launch = append(launch, env...)
-	if r.Open != "overlay" {
-		launch = append(launch, "--hold")
-	}
+	l.Hold = r.Open != "overlay"
 	if r.Stay {
-		return [][]string{append(launch, argv...)}, nil
+		return []step{launchStep(l)}, nil
 	}
-	return [][]string{goTo, append(launch, argv...)}, nil
+	return []step{goTo, launchStep(l)}, nil
 }
 
-// commandWords are cmd's --env options and its command line with vars, each word quoted for a kitty
-// action to pass on as it is, the values it has as {NAME@file} written to files first, see withFiles.
+// openSides are the side of each of config.Opens that splits.
+var openSides = map[string]term.Side{"split": term.SideAuto, "vsplit": term.SideRight, "hsplit": term.SideBelow}
+
+// commandWords are cmd's environment, KEY=VALUE, and its command line, with vars, the values it has as
+// {NAME@file} written to files first, see withFiles.
 func commandWords(cmd config.Command, vars map[string]string) (env, argv []string, err error) {
 	vars, err = withFiles(cmd, vars)
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, e := range cmd.Environ(vars) {
-		// launch expands $VAR in --env values itself, after kitty has in the action's words.
-		env = append(env, kitty.Quote("--env="+strings.ReplaceAll(e, "$", "$$")))
-	}
-	for _, arg := range cmd.Argv(vars) {
-		argv = append(argv, kitty.Quote(arg))
-	}
-	return env, argv, nil
+	return cmd.Environ(vars), cmd.Argv(vars), nil
 }

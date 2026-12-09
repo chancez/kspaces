@@ -116,7 +116,7 @@ func sharesTab(data []kitty.OSWindow, id int) bool {
 
 // moveWindow moves m's window to its target's session with kitty's set-session, then out of a shared tab into
 // one of its own, the keyboard going along only from the window that had it, and gives it the target's
-// launchVars, which a split opened from it goes by. Where kitty has no set-session, or the session would be
+// placeVars, which a split opened from it goes by. Where kitty has no set-session, or the session would be
 // restored from its file, which a tab moved there now would keep from restoring, it reopens it there, see
 // reopenWindow.
 func moveWindow(cfg config.Config, st kitty.State, m spaceMove) error {
@@ -142,11 +142,11 @@ func reopenWindow(cfg config.Config, st kitty.State, m spaceMove) error {
 			return err
 		}
 	} else {
-		args, err := behindActions(cfg, st, m.Target, m.Session)
+		l, err := behindActions(cfg, st, m.Target, m.Session)
 		if err != nil {
 			return err
 		}
-		if err := kitty.Action(args...); err != nil {
+		if _, err := term.Current().Launch(l); err != nil {
 			return fmt.Errorf("opening %s: %w", m.Session.Name, err)
 		}
 	}
@@ -159,37 +159,25 @@ func reopenWindow(cfg config.Config, st kitty.State, m spaceMove) error {
 // behindActions is the launch that opens s in wt's session without switching to it: a tab with --keep-focus,
 // by the session's window when it has windows, else on its own. A session not open but restored from its
 // file is errLeftForRestore.
-func behindActions(cfg config.Config, st kitty.State, wt Worktree, s ProviderSession) ([]string, error) {
+func behindActions(cfg config.Config, st kitty.State, wt Worktree, s ProviderSession) (term.Launch, error) {
 	anchor, open := st.Sessions[wt.Session]
 	if !open && !opensAfresh(cfg, st, wt) {
-		return nil, errLeftForRestore
+		return term.Launch{}, errLeftForRestore
 	}
 	argv, cwd, err := openCommand(cfg.Provider, s)
 	if err != nil {
-		return nil, err
+		return term.Launch{}, err
 	}
 	return behindLaunch(cfg, wt, anchor, argv, cmp.Or(cwd, s.Cwd)), nil
 }
 
 // behindLaunch is behindActions' launch, given what the provider says opens the session.
-func behindLaunch(cfg config.Config, wt Worktree, anchor int, argv []string, cwd string) []string {
+func behindLaunch(cfg config.Config, wt Worktree, anchor int, argv []string, cwd string) term.Launch {
 	cwd = cmp.Or(cwd, wt.Path)
 	if cwd == "" {
 		cwd, _ = os.UserHomeDir()
 	}
-	var tab []string
-	if anchor != 0 {
-		tab = append(tab, fmt.Sprintf("--match=id:%d", anchor))
-	}
-	tab = append(append(tab, cfg.Launch...), "--type=tab", "--keep-focus")
-	if cwd != "" {
-		tab = append(tab, kitty.Quote("--cwd="+cwd))
-	}
-	tab = append(tab, inSession(wt.Session)...)
-	for _, a := range argv {
-		tab = append(tab, kitty.Quote(a))
-	}
-	return tab
+	return inSessionOf(term.Launch{Place: term.PlaceTab, Anchor: anchor, Cwd: cwd, KeepFocus: true, Argv: argv, Via: cfg.Launch}, wt.Session)
 }
 
 // followSpaces moves the windows of sessions whose space changed since the last poll, see spaceWatch. A move

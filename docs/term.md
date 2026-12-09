@@ -107,23 +107,19 @@ type Terminal interface {
 
 // Launch is a pane to open: in a new tab of Session, beside Anchor, over it, or on its own.
 type Launch struct {
-	Place     Place // Tab, Split, Overlay, Window, Background
+	Place     Place    // PlaceTab, PlaceSplit, PlaceOverlay, PlaceWindow
 	Session   string
 	Anchor    ID
-	Split     Side  // Right, Below
-	Size      int   // percent of Anchor's room, 0 for half
+	Side      Side     // SideAuto, SideRight, SideBelow, SideAfter
+	Size      int      // percent of Anchor's room, 0 for half
+	Cwd       string
+	Vars      []string // KEY=VALUE, in order: where it is filed
+	Env       []string // KEY=VALUE
+	Argv      []string // nil for a shell
+	Hold      bool
 	KeepFocus bool
 	TabTitle  string
-	Pane      PaneSpec
-}
-
-type PaneSpec struct {
-	Cwd   string
-	Argv  []string // nil for a shell
-	Env   []string
-	Vars  map[string]string
-	Hold  bool
-	Title string
+	Via       []string // kitty's launch action, the config's launch; others ignore it
 }
 
 // Sessions keeps sessions to open again: kitty's session files, Rex's own.
@@ -168,9 +164,11 @@ Each step builds, passes the tests and can merge on its own.
    until it builds its own Snapshot in step 5.
 2. Acting. Add the Terminal interface, without Launch and Popup. Move the close, focus, mark, move,
    text, status and error calls in spaces, tui and cli onto it. kitty is the terminal unless one is set.
-3. Launching, and a fake Terminal for tests. buildLayout, RunCommand, OpenShell, the first tab, another host's tab, follow, adopt and
-   layout sync build Launch values. kitty renders them, Rex calls its API. Tests that assert launch
-   strings assert Launch values, and kitty's rendering gets tests of its own.
+3. Launching. buildLayout, RunCommand, OpenShell, the first tab, another host's tab, follow, adopt and
+   layout sync build Launch values, which kitty renders as its launch action, in one order. The tests
+   that faked kitty go on asserting its words, through kitty's rendering, which has tests of its own;
+   a test of what kspaces asks asserts Launch values. Switching to a session stays kitty's goto_session
+   until step 4.
 4. Popups and saved sessions: Popup, Background, and the Sessions interface, Rex's session files
    behind it.
 5. Rex directly. Rex implements Terminal itself, and rexkitty's kitten emulation goes, with

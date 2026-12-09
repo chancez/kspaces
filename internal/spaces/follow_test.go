@@ -9,6 +9,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A session's space changing is what moves its windows, not its space differing from theirs: the first sight
@@ -74,22 +75,25 @@ func TestPlanMoves(t *testing.T) {
 // its window when it has one, and no goto_session, which would switch to it.
 func TestBehindLaunch(t *testing.T) {
 	cfg := config.Config{Launch: []string{"launch"}}
-	got := behindLaunch(cfg, Worktree{Session: "cm@fix", Path: "/src/cm/.worktrees/fix"}, 7, []string{"cm", "attach", "white:@aaaa"}, "")
-	want := []string{
-		"--match=id:7", "launch", "--type=tab", "--keep-focus", kitty.Quote("--cwd=/src/cm/.worktrees/fix"),
-		"--add-to-session=cm@fix", kitty.Quote("--var=kspaces_space=cm"), kitty.Quote("--var=kspaces_worktree=fix"),
-		kitty.Quote("cm"), kitty.Quote("attach"), kitty.Quote("white:@aaaa"),
+	got := []term.Launch{
+		behindLaunch(cfg, Worktree{Session: "cm@fix", Path: "/src/cm/.worktrees/fix"}, 7, []string{"cm", "attach", "white:@aaaa"}, ""),
+		// With no window of its session to go by, the tab is the session's first.
+		behindLaunch(cfg, Worktree{Session: "scratch"}, 0, []string{"x"}, "/tmp"),
+	}
+	want := []term.Launch{
+		{
+			Place: term.PlaceTab, Session: "cm@fix", Anchor: 7, Cwd: "/src/cm/.worktrees/fix",
+			Vars: []string{"kspaces_space=cm", "kspaces_worktree=fix"}, Argv: []string{"cm", "attach", "white:@aaaa"},
+			KeepFocus: true, Via: []string{"launch"},
+		},
+		{Place: term.PlaceTab, Session: "scratch", Cwd: "/tmp", Vars: []string{"kspaces_space=scratch"}, Argv: []string{"x"}, KeepFocus: true, Via: []string{"launch"}},
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("behindLaunch() = %q\nwant %q", got, want)
-	}
-	// With no window of its session to go by, the tab is the session's first.
-	if got := behindLaunch(cfg, Worktree{Session: "scratch"}, 0, []string{"x"}, "/tmp"); got[0] != "launch" {
-		t.Errorf("behindLaunch() with no anchor = %q, want it to start at launch", got)
+		t.Errorf("behindLaunch() =\n%+v\nwant\n%+v", got, want)
 	}
 }
 
-// A window moved to a session gets that session's launchVars, and loses the ones it had that the session
+// A window moved to a session gets that session's placeVars, and loses the ones it had that the session
 // does not.
 func TestMovedVars(t *testing.T) {
 	keepIDs(t)
@@ -156,7 +160,7 @@ func TestMoveWindow(t *testing.T) {
 	}
 	want = []string{
 		"@ set-session --match id:3 homelab",
-		"@ action --match=id:7 launch --type=tab --keep-focus --cwd=/src/homelab --add-to-session=homelab --var=kspaces_space=homelab cm attach @aaaa",
+		"@ action --match=id:7 launch --type=tab --cwd=/src/homelab --add-to-session=homelab --var=kspaces_space=homelab --keep-focus cm attach @aaaa",
 		"@ set-user-vars --match id:3 kspaces_keep=" + string(KeepClosed),
 		"@ close-window --ignore-no-match --match id:3",
 	}

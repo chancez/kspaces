@@ -89,21 +89,18 @@ func openWorktree(cfg config.Config, st kitty.State, wt Worktree, opts OpenOptio
 			skipped = fmt.Errorf("opened %s with a shell, as %w", wt.Session, err)
 		}
 	}
-	for _, args := range actions {
-		if err := kitty.Action(args...); err != nil {
-			return err
-		}
+	if err := doSteps(actions); err != nil {
+		return err
 	}
 	return skipped
 }
 
-// openActions are the kitty actions that switch to wt's session, see OpenWorktree. Another host's copy
-// opens afresh with a tab on that host, see remoteTab.
-func openActions(cfg config.Config, st kitty.State, wt Worktree) ([][]string, error) {
-	path := SessionFile(cfg, wt.Session)
-	goTo := []string{"goto_session", path}
+// openActions are the steps that switch to wt's session, see OpenWorktree. Another host's copy opens
+// afresh with a tab on that host, see remoteTab.
+func openActions(cfg config.Config, st kitty.State, wt Worktree) ([]step, error) {
+	goTo := goToStep(SessionFile(cfg, wt.Session))
 	if !opensAfresh(cfg, st, wt) {
-		return [][]string{goTo}, nil
+		return []step{goTo}, nil
 	}
 	if wt.Host != "" {
 		var caps Capabilities
@@ -114,7 +111,7 @@ func openActions(cfg config.Config, st kitty.State, wt Worktree) ([][]string, er
 		if err != nil {
 			return nil, err
 		}
-		return [][]string{tab, goTo}, nil
+		return []step{launchStep(tab), goTo}, nil
 	}
 	cwd := wt.Path
 	if cwd == "" {
@@ -125,7 +122,7 @@ func openActions(cfg config.Config, st kitty.State, wt Worktree) ([][]string, er
 		cwd = home
 	}
 	// The new tab is the session's only window, so going to it only records the switch, see gotoSession.
-	return [][]string{firstTab(cfg, cwd, wt.Session), goTo}, nil
+	return []step{launchStep(firstTab(cfg, cwd, wt.Session)), goTo}, nil
 }
 
 // opensAfresh says whether wt's session has neither windows nor a saved file that opens any, so opening it
@@ -154,10 +151,9 @@ func OpensDefaultLayout(cfg config.Config, st kitty.State, space Space, wt Workt
 	return err == nil
 }
 
-// firstTab is the launch action that opens a session's first tab, in cwd.
-func firstTab(cfg config.Config, cwd, session string) []string {
-	args := append([]string{}, cfg.Launch...)
-	return append(append(args, "--type=tab", "--cwd="+cwd), inSession(session)...)
+// firstTab is the launch of a session's first tab, in cwd.
+func firstTab(cfg config.Config, cwd, session string) term.Launch {
+	return inSessionOf(term.Launch{Place: term.PlaceTab, Cwd: cwd, Via: cfg.Launch}, session)
 }
 
 // opensWindows says whether goto_session opens any window from the session file at path. Windows come only

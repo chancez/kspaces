@@ -31,22 +31,21 @@ func NewLayoutRun(l config.Layout, inputs, vars map[string]string) (LayoutRun, e
 	return LayoutRun{Layout: l, Inputs: values}, nil
 }
 
-// locations are the launch --location for each of config.Splits: kitty's splits layout puts the new
-// window after the one split, to the right for vsplit and below for hsplit.
-var locations = map[string]string{"right": "vsplit", "below": "hsplit"}
+// sides are the side of each of config.Splits.
+var sides = map[string]term.Side{"right": term.SideRight, "below": term.SideBelow}
 
 // layoutKitty is what building a layout asks of kitty, a fake in tests.
 type layoutKitty interface {
-	// Launch runs a launch action and says the id of the window it opened.
-	Launch(args []string) (int, error)
+	// Launch opens a pane and says its id.
+	Launch(l term.Launch) (int, error)
 	GotoLayout(id int, layout string) error
 	FocusWindow(id int) error
 	Action(args ...string) error
 }
 
-// liveKitty is kitty itself, for the windows of session. An action says nothing back, and a kitten that
-// stands in for launch need not either, so the window a launch opened is the one of the session that was
-// not there before it.
+// liveKitty is the terminal itself, for the windows of session. A terminal that cannot say which pane a
+// launch opened, as kitty cannot of an action, nor a kitten that stands in for launch, has the one of the
+// session that was not there before it.
 type liveKitty struct {
 	session string
 	known   map[int]bool
@@ -60,7 +59,7 @@ func (k *liveKitty) windows() ([]int, error) {
 	return kitty.SessionWindows(data, k.session), nil
 }
 
-func (k *liveKitty) Launch(args []string) (int, error) {
+func (k *liveKitty) Launch(l term.Launch) (int, error) {
 	if k.known == nil {
 		ids, err := k.windows()
 		if err != nil {
@@ -71,8 +70,13 @@ func (k *liveKitty) Launch(args []string) (int, error) {
 			k.known[id] = true
 		}
 	}
-	if err := kitty.Action(args...); err != nil {
+	id, err := term.Current().Launch(l)
+	if err != nil {
 		return 0, err
+	}
+	if id != 0 {
+		k.known[id] = true
+		return id, nil
 	}
 	ids, err := k.windows()
 	if err != nil {
@@ -118,20 +122,13 @@ func OpenShell(cfg config.Config, st kitty.State, wt Worktree) error {
 			return err
 		}
 	}
-	goTo := []string{"goto_session", SessionFile(cfg, wt.Session)}
-	actions := [][]string{tab, goTo}
+	goTo := goToStep(SessionFile(cfg, wt.Session))
+	actions := []step{launchStep(tab), goTo}
 	if anchor, open := st.Sessions[wt.Session]; open {
-		if anchor != 0 {
-			tab = append([]string{fmt.Sprintf("--match=id:%d", anchor)}, tab...)
-		}
-		actions = [][]string{goTo, tab}
+		tab.Anchor = anchor
+		actions = []step{goTo, launchStep(tab)}
 	}
-	for _, args := range actions {
-		if err := kitty.Action(args...); err != nil {
-			return err
-		}
-	}
-	return nil
+	return doSteps(actions)
 }
 
 // buildLayout opens lr's tabs in wt's session with k. Each tab is a launch action of its first pane with
@@ -146,10 +143,6 @@ func OpenShell(cfg config.Config, st kitty.State, wt Worktree) error {
 func buildLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr LayoutRun, k layoutKitty) error {
 	vars := commandVars(space, wt, Run{Inputs: lr.Inputs, Links: lr.Links})
 	goTo := []string{"goto_session", SessionFile(cfg, wt.Session)}
-	var stay []string
-	if lr.Stay {
-		stay = []string{"--keep-focus"}
-	}
 	anchor, open := st.Sessions[wt.Session]
 	if open && !lr.Stay {
 		if err := k.Action(goTo...); err != nil {
@@ -161,40 +154,26 @@ func buildLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr
 		layout := tab.KittyLayout()
 		ids := make([]int, len(tab.Panes))
 		for i, p := range tab.Panes {
-			var args []string
-			at := slices.Concat([]string{kitty.Quote("--cwd=" + p.CwdWith(vars))}, inSession(wt.Session), stay)
+			l := inSessionOf(term.Launch{Cwd: p.CwdWith(vars), KeepFocus: lr.Stay, Via: cfg.Launch}, wt.Session)
 			switch {
 			case i == 0:
-				if anchor != 0 {
-					args = append(args, fmt.Sprintf("--match=id:%d", anchor))
-				}
-				args = append(args, cfg.Launch...)
-				args = append(append(args, "--type=tab"), at...)
+				l.Place, l.Anchor = term.PlaceTab, anchor
 				if tab.Title != "" {
-					args = append(args, kitty.Quote("--tab-title="+tab.TitleWith(vars)))
+					l.TabTitle = tab.TitleWith(vars)
 				}
 			case layout == config.SplitsLayout:
-				of := ids[p.Of-1]
-				args = append(args, fmt.Sprintf("--match=id:%d", of))
-				args = append(args, cfg.Launch...)
-				args = append(args, "--type=window", "--location="+locations[p.Split], fmt.Sprintf("--next-to=id:%d", of),
-					fmt.Sprintf("--bias=%d", p.Size))
-				args = append(args, at...)
+				l.Place, l.Anchor, l.Side, l.Size = term.PlaceSplit, ids[p.Of-1], sides[p.Split], p.Size
 			default:
-				prev := ids[i-1]
-				args = append(args, fmt.Sprintf("--match=id:%d", prev))
-				args = append(args, cfg.Launch...)
-				args = append(args, "--type=window", "--location=after", fmt.Sprintf("--next-to=id:%d", prev))
-				args = append(args, at...)
+				l.Place, l.Anchor, l.Side = term.PlaceSplit, ids[i-1], term.SideAfter
 			}
 			if cmd, ok := cfg.PaneCommand(lr.Layout, p); ok {
 				env, argv, err := commandWords(cmd, vars)
 				if err != nil {
 					return err
 				}
-				args = append(append(append(args, env...), "--hold"), argv...)
+				l.Env, l.Hold, l.Argv = append(l.Env, env...), true, argv
 			}
-			id, err := k.Launch(args)
+			id, err := k.Launch(l)
 			if err != nil {
 				return err
 			}
@@ -269,7 +248,10 @@ func OpenNew(cfg config.Config, space Space, wt Worktree, lr *LayoutRun, r *Run,
 		r.Stay = background
 		return RunCommand(cfg, kitty.State{}, space, wt, *r)
 	case background:
-		return kitty.Action(append(firstTab(cfg, wt.Path, wt.Session), "--keep-focus")...)
+		l := firstTab(cfg, wt.Path, wt.Session)
+		l.KeepFocus = true
+		_, err := term.Current().Launch(l)
+		return err
 	}
 	return OpenShell(cfg, kitty.State{}, wt)
 }

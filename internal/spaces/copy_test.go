@@ -25,13 +25,15 @@ func TestRemoteTab(t *testing.T) {
 	start := append([]string{"launch", "--type=tab", "--cwd=" + home}, vars...)
 	got := [][]string{}
 	for _, caps := range []Capabilities{{CapHosts: true}, nil} {
-		tab, err := remoteTab(cfg, caps, wt)
+		l, err := remoteTab(cfg, caps, wt)
+		tab := kitty.LaunchArgs(l)
 		if err != nil {
 			t.Fatal(err)
 		}
 		got = append(got, tab)
 	}
-	def, err := remoteTab(cfg, nil, Worktree{Session: "white:default", Host: "white"})
+	defL, err := remoteTab(cfg, nil, Worktree{Session: "white:default", Host: "white"})
+	def := kitty.LaunchArgs(defL)
 	if err != nil {
 		t.Fatal(err)
 	}

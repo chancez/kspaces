@@ -11,6 +11,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A worktree's provider sessions are its panes: opening it shows every one, the saved file's and the kept
@@ -106,7 +107,7 @@ type adopter struct {
 	// anchor is a window of the session, for a tab to go beside, 0 for none.
 	anchor func() int
 	open   func(cfg config.Config, s ProviderSession) ([]string, string, error)
-	launch func(session string, args []string) (int, error)
+	launch func(session string, l term.Launch) (int, error)
 }
 
 // run waits for the orphans to settle, then opens each in a tab of the session, by its anchor, with
@@ -156,18 +157,8 @@ func (a adopter) run() error {
 		if host == "" {
 			at = cmp.Or(cwd, s.Cwd, dir)
 		}
-		var args []string
-		if id := a.anchor(); id != 0 {
-			args = append(args, fmt.Sprintf("--match=id:%d", id))
-		}
-		args = append(args, a.cfg.Launch...)
-		args = append(args, "--type=tab", kitty.Quote("--cwd="+at))
-		args = append(args, inSession(a.session)...)
-		args = append(args, "--keep-focus")
-		for _, w := range argv {
-			args = append(args, kitty.Quote(w))
-		}
-		if _, err := a.launch(a.session, args); err != nil {
+		l := inSessionOf(term.Launch{Place: term.PlaceTab, Anchor: a.anchor(), Cwd: at, KeepFocus: true, Argv: argv, Via: a.cfg.Launch}, a.session)
+		if _, err := a.launch(a.session, l); err != nil {
 			logs.Error("adopting "+s.Name, err)
 		}
 	}

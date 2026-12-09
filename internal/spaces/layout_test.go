@@ -12,6 +12,7 @@ import (
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spacestest"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // fakeLayoutKitty records what building a layout asks of kitty, as the arguments of kitten @, and opens
@@ -22,8 +23,8 @@ type fakeLayoutKitty struct {
 	disabled []string
 }
 
-func (k *fakeLayoutKitty) Launch(args []string) (int, error) {
-	k.calls = append(k.calls, append([]string{"action"}, args...))
+func (k *fakeLayoutKitty) Launch(l term.Launch) (int, error) {
+	k.calls = append(k.calls, append([]string{"action"}, kitty.LaunchArgs(l)...))
 	k.next++
 	return 10 + k.next, nil
 }

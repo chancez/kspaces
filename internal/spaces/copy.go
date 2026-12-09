@@ -11,6 +11,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A copy is a space or a worktree as one host has it, see docs/stories.md. This machine's are the spaces
@@ -32,32 +33,29 @@ func SplitCopy(name string) (host, session string) {
 	return host, session
 }
 
-// remoteTab is the launch action that opens the first tab of wt, another host's copy, in its directory
-// there: a shell a launch wrapper puts on the host, when the provider says one does, see CapHosts, and
-// else kitten ssh to it, whose windows kitty opens on the host too. kitty starts the window here in the
-// home directory, as the copy's is the host's.
-func remoteTab(cfg config.Config, caps Capabilities, wt Worktree) ([]string, error) {
+// remoteTab is the launch that opens the first tab of wt, another host's copy, in its directory there: a
+// shell a launch wrapper puts on the host, when the provider says one does, see CapHosts, and else kitten
+// ssh to it, whose windows kitty opens on the host too. kitty starts the window here in the home
+// directory, as the copy's is the host's.
+func remoteTab(cfg config.Config, caps Capabilities, wt Worktree) (term.Launch, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return nil, err
+		return term.Launch{}, err
 	}
-	args := append(append([]string{}, cfg.Launch...), "--type=tab", kitty.Quote("--cwd="+home))
-	args = append(args, inSession(wt.Session)...)
+	l := term.Launch{Place: term.PlaceTab, Cwd: home, Via: cfg.Launch}
 	if wt.Path != "" {
-		args = append(args, kitty.Quote("--var=kspaces_dir="+wt.Path))
+		l.Vars = []string{"kspaces_dir=" + wt.Path}
 	}
+	l = inSessionOf(l, wt.Session)
 	if caps[CapHosts] {
-		return args, nil
+		return l, nil
 	}
-	ssh := []string{kitty.KittenPath(), "ssh"}
+	l.Argv = []string{kitty.KittenPath(), "ssh"}
 	if wt.Path != "" {
-		ssh = append(ssh, "--kitten", "cwd="+wt.Path)
+		l.Argv = append(l.Argv, "--kitten", "cwd="+wt.Path)
 	}
-	ssh = append(ssh, cfg.Hosts[wt.Host].Destination(wt.Host))
-	for _, a := range ssh {
-		args = append(args, kitty.Quote(a))
-	}
-	return args, nil
+	l.Argv = append(l.Argv, cfg.Hosts[wt.Host].Destination(wt.Host))
+	return l, nil
 }
 
 // ErrNoHost is a copy of a host the config does not name.

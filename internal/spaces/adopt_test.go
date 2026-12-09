@@ -13,6 +13,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A worktree's orphans are its space's sessions no window shows, running or shelved, kept for no kitty
@@ -85,8 +86,8 @@ func TestAdopt(t *testing.T) {
 			open: func(_ config.Config, s ProviderSession) ([]string, string, error) {
 				return []string{"cm", "attach", s.ID}, "", nil
 			},
-			launch: func(session string, args []string) (int, error) {
-				launched = append(launched, append([]string{session}, args...))
+			launch: func(session string, l term.Launch) (int, error) {
+				launched = append(launched, append([]string{session}, kitty.LaunchArgs(l)...))
 				return 9, nil
 			},
 		}

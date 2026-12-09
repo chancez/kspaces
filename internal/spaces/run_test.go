@@ -88,7 +88,7 @@ func TestRunActions(t *testing.T) {
 
 func mustRunActions(t *testing.T, cfg config.Config, st kitty.State, space Space, wt Worktree, r Run) [][]string {
 	t.Helper()
-	actions, err := runActions(cfg, st, space, wt, r)
+	actions, err := stepArgsOf(runActions(cfg, st, space, wt, r))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -214,6 +214,9 @@ type Terminal interface {
 	ClearStatus(panes []ID, states ...string) error
 	// ShowError shows an error, for a process with no pane of its own to show it in.
 	ShowError(title, msg string) error
+	// Launch opens a pane as l says, and is its ID, 0 when the terminal cannot say, as kitty cannot of a
+	// launch action.
+	Launch(l Launch) (ID, error)
 }
 
 // current is the terminal Use set.
@@ -224,3 +227,55 @@ func Use(t Terminal) { current = t }
 
 // Current is the terminal kspaces drives, see Use.
 func Current() Terminal { return current }
+
+// Place is where a Launch opens its pane.
+type Place int
+
+const (
+	// PlaceTab is a new tab of the session.
+	PlaceTab Place = iota
+	// PlaceSplit is beside Anchor, on Side.
+	PlaceSplit
+	// PlaceOverlay is over Anchor, until its program exits.
+	PlaceOverlay
+	// PlaceWindow is a window of its own, as kitty's OS windows are.
+	PlaceWindow
+)
+
+// Side is the side of Anchor a split goes on.
+type Side int
+
+const (
+	// SideAuto lets the terminal choose, as kitty's split does.
+	SideAuto Side = iota
+	SideRight
+	SideBelow
+	// SideAfter is after Anchor in a layout that is not a tree of splits, as kitty's other layouts are.
+	SideAfter
+)
+
+// Launch is a pane to open: where, in which session, and what it runs.
+type Launch struct {
+	Place Place
+	// Session is the kspaces session it goes in, "" for the one of Anchor.
+	Session string
+	// Anchor is the pane it goes beside or over, or a new tab goes by, 0 for none.
+	Anchor ID
+	Side   Side
+	// Size is the share of Anchor's room a split takes, in percent, 0 for half.
+	Size int
+	Cwd  string
+	// Vars are its variables, KEY=VALUE, in order: where it is filed, as kitty's launch wrapper reads them.
+	Vars []string
+	// Env is its environment, KEY=VALUE, beside the terminal's.
+	Env []string
+	// Argv is its program, nil for a shell. Hold keeps the pane, a shell in it, once the program exits.
+	Argv []string
+	Hold bool
+	// KeepFocus leaves the keyboard where it is. TabTitle names a new tab.
+	KeepFocus bool
+	TabTitle  string
+	// Via is kitty's launch action, the config's launch, which kitty runs it through; another terminal
+	// ignores it.
+	Via []string
+}

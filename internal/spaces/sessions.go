@@ -123,40 +123,32 @@ func OpenSession(cfg config.Config, st kitty.State, wt Worktree, s ProviderSessi
 			return err
 		}
 	}
-	for _, args := range openSessionActions(cfg, st, wt, argv, cmp.Or(cwd, s.Cwd)) {
-		if err := kitty.Action(args...); err != nil {
-			return fmt.Errorf("opening %s: %w", s.Name, err)
-		}
+	if err := doSteps(openSessionActions(cfg, st, wt, argv, cmp.Or(cwd, s.Cwd))); err != nil {
+		return fmt.Errorf("opening %s: %w", s.Name, err)
 	}
 	return nil
 }
 
-// openSessionActions are the kitty actions OpenSession runs for argv, starting in cwd, else the
-// worktree's or the home directory, so a split from it opens there.
-func openSessionActions(cfg config.Config, st kitty.State, wt Worktree, argv []string, cwd string) [][]string {
-	goTo := []string{"goto_session", SessionFile(cfg, wt.Session)}
+// openSessionActions are the steps OpenSession takes for argv, starting in cwd, else the worktree's or
+// the home directory, so a split from it opens there.
+func openSessionActions(cfg config.Config, st kitty.State, wt Worktree, argv []string, cwd string) []step {
+	goTo := goToStep(SessionFile(cfg, wt.Session))
 	cwd = cmp.Or(cwd, wt.Path)
 	if cwd == "" {
 		cwd, _ = os.UserHomeDir()
 	}
-	tab := append(append([]string{}, cfg.Launch...), "--type=tab")
-	if cwd != "" {
-		tab = append(tab, kitty.Quote("--cwd="+cwd))
-	}
-	tab = append(tab, inSession(wt.Session)...)
-	for _, a := range argv {
-		tab = append(tab, kitty.Quote(a))
-	}
+	tab := inSessionOf(term.Launch{Place: term.PlaceTab, Cwd: cwd, Argv: argv, Via: cfg.Launch}, wt.Session)
 	anchor, open := st.Sessions[wt.Session]
 	switch {
 	case open && anchor != 0:
-		return [][]string{goTo, append([]string{fmt.Sprintf("--match=id:%d", anchor)}, tab...)}
+		tab.Anchor = anchor
+		return []step{goTo, launchStep(tab)}
 	case open, !opensAfresh(cfg, st, wt):
 		// Restored from its file, the session's window has focus, which launch goes by.
-		return [][]string{goTo, tab}
+		return []step{goTo, launchStep(tab)}
 	}
 	// The new tab is the session's only window, so going to it only records the switch, see gotoSession.
-	return [][]string{tab, goTo}
+	return []step{launchStep(tab), goTo}
 }
 
 // StateWords says what a session is doing, in a word: busy while a command runs, else its state,

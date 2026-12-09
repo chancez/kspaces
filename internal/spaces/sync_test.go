@@ -12,6 +12,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // fakeShareKitty is a kitty of stack tabs of one worktree's session, whose windows each show a provider
@@ -65,7 +66,8 @@ func (k *fakeShareKitty) fullTabs() ([]kitty.FullTab, error) {
 	return out, nil
 }
 
-func (k *fakeShareKitty) Launch(_ string, args []string) (int, error) {
+func (k *fakeShareKitty) Launch(_ string, l term.Launch) (int, error) {
+	args := kitty.LaunchArgs(l)
 	s := args[len(args)-1]
 	if slices.Contains(args, "--type=tab") {
 		k.tabs = append(k.tabs, nil)

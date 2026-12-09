@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // keepIDs has this machine keep gr as a space of ID k3x9, and the host white keep its gr as w7z2, until
@@ -28,24 +30,27 @@ func keepIDs(t *testing.T) {
 // with an ID says it, as a variable and in its environment.
 func TestLaunchVars(t *testing.T) {
 	keepIDs(t)
-	got := map[string][]string{}
+	got := map[string]term.Launch{}
 	for _, session := range []string{"gr", "gr@fix", "default", "hubble-timescape@version-skew", "gr@a dir", "my space", ".hidden", "gr@", "white:gr@dev", "white:default"} {
-		got[session] = inSession(session)
+		got[session] = inSessionOf(term.Launch{Vars: []string{"own=1"}, Env: []string{"OWN=1"}}, session)
 	}
-	want := map[string][]string{
-		"gr":                            {"--add-to-session=gr", "--var=kspaces_space=gr", "--var=kspaces_space_id=k3x9", "--env=KSPACES_SPACE_ID=k3x9"},
-		"gr@fix":                        {"--add-to-session=gr@fix", "--var=kspaces_space=gr", "--var=kspaces_worktree=fix", "--var=kspaces_space_id=k3x9", "--env=KSPACES_SPACE_ID=k3x9"},
-		"default":                       {"--add-to-session=default", "--var=kspaces_space=default"},
-		"hubble-timescape@version-skew": {"--add-to-session=hubble-timescape@version-skew", "--var=kspaces_space=hubble-timescape", "--var=kspaces_worktree=version-skew"},
-		"gr@a dir":                      {"--add-to-session=gr@a dir", "--var=kspaces_space=gr", "'--var=kspaces_worktree=a dir'", "--var=kspaces_space_id=k3x9", "--env=KSPACES_SPACE_ID=k3x9"},
+	in := func(session string, vars []string, env ...string) term.Launch {
+		return term.Launch{Session: session, Vars: append(vars, "own=1"), Env: append(env, "OWN=1")}
+	}
+	want := map[string]term.Launch{
+		"gr":                            in("gr", []string{"kspaces_space=gr", "kspaces_space_id=k3x9"}, "KSPACES_SPACE_ID=k3x9"),
+		"gr@fix":                        in("gr@fix", []string{"kspaces_space=gr", "kspaces_worktree=fix", "kspaces_space_id=k3x9"}, "KSPACES_SPACE_ID=k3x9"),
+		"default":                       in("default", []string{"kspaces_space=default"}),
+		"hubble-timescape@version-skew": in("hubble-timescape@version-skew", []string{"kspaces_space=hubble-timescape", "kspaces_worktree=version-skew"}),
+		"gr@a dir":                      in("gr@a dir", []string{"kspaces_space=gr", "kspaces_worktree=a dir", "kspaces_space_id=k3x9"}, "KSPACES_SPACE_ID=k3x9"),
 		// Whatever the name, it is the provider's to take or refuse.
-		"my space":      {"--add-to-session=my space", "'--var=kspaces_space=my space'"},
-		".hidden":       {"--add-to-session=.hidden", "--var=kspaces_space=.hidden"},
-		"gr@":           {"--add-to-session=gr@", "--var=kspaces_space=gr", "--var=kspaces_space_id=k3x9", "--env=KSPACES_SPACE_ID=k3x9"},
-		"white:gr@dev":  {"--add-to-session=white:gr@dev", "--var=kspaces_space=gr", "--var=kspaces_worktree=dev", "--var=kspaces_host=white", "--var=kspaces_space_id=w7z2", "--env=KSPACES_SPACE_ID=w7z2"},
-		"white:default": {"--add-to-session=white:default", "--var=kspaces_space=default", "--var=kspaces_host=white"},
+		"my space":      in("my space", []string{"kspaces_space=my space"}),
+		".hidden":       in(".hidden", []string{"kspaces_space=.hidden"}),
+		"gr@":           in("gr@", []string{"kspaces_space=gr", "kspaces_space_id=k3x9"}, "KSPACES_SPACE_ID=k3x9"),
+		"white:gr@dev":  in("white:gr@dev", []string{"kspaces_space=gr", "kspaces_worktree=dev", "kspaces_host=white", "kspaces_space_id=w7z2"}, "KSPACES_SPACE_ID=w7z2"),
+		"white:default": in("white:default", []string{"kspaces_space=default", "kspaces_host=white"}),
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got  %q\nwant %q", got, want)
+		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }

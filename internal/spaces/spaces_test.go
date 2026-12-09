@@ -336,7 +336,7 @@ func TestOpenActions(t *testing.T) {
 		// Without a sessions directory nothing is restored, and the file only names the session.
 		{config.Config{Launch: cfg.Launch}, Worktree{Path: "/src/gr", Session: "gr"}, [][]string{newTab("/src/gr", "gr", "--var=kspaces_space=gr"), {"goto_session", "gr.kitty-session"}}},
 	} {
-		got, err := openActions(c.cfg, st, c.wt)
+		got, err := stepArgsOf(openActions(c.cfg, st, c.wt))
 		if err != nil {
 			t.Errorf("%s: %v", c.wt.Session, err)
 		} else if !reflect.DeepEqual(got, c.want) {
