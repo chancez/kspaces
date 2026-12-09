@@ -56,8 +56,7 @@ func (t *Terminal) action(ctx context.Context, args []string) ([]byte, error) {
 		}
 		return nil, t.saveSessions(ctx, dir, words)
 	case "kspaces_clear_status":
-		// Only the program in a terminal can clear what it reported, see the Program Status Protocol.
-		return nil, nil
+		return nil, t.clearStatus(ctx, words)
 	}
 	return nil, fmt.Errorf("rex: the %s action is not supported", args[0])
 }

@@ -364,3 +364,28 @@ func TestExeChanged(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// A record cleared is left out until the program reports it again.
+func TestClearedStatus(t *testing.T) {
+	snap, st, focus := fixture()
+	st.Cleared = map[string]map[string]time.Time{"block:sh": {"": time.Unix(100, 0)}}
+	got := []int{statuses(toKitty(snap, st, focus, ""))}
+	snap[0].Blocks["block:sh"].Status.Records[0].UpdatedAt = time.Unix(101, 0)
+	got = append(got, statuses(toKitty(snap, st, focus, "")))
+	if want := []int{0, 1}; !reflect.DeepEqual(got, want) {
+		t.Errorf("records shown %v, want %v", got, want)
+	}
+}
+
+// statuses is how many program status records l's windows have.
+func statuses(l listing) int {
+	n := 0
+	for _, osw := range l.data {
+		for _, tab := range osw.Tabs {
+			for _, w := range tab.Windows {
+				n += len(w.ProgramStatus)
+			}
+		}
+	}
+	return n
+}

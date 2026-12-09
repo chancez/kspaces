@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -480,4 +481,79 @@ func unescapeText(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// clearStatus clears the program status records of the blocks args name, in the states --state says, or
+// in any, as kitty.conf's kspaces_clear_status does. Only the program in a terminal can clear what it
+// reported in Rex, so kspaces keeps which it cleared, and leaves them out until they are reported again;
+// and marks each block read in the app, which takes it off Rex's own list of what wants attention.
+func (t *Terminal) clearStatus(ctx context.Context, args []string) error {
+	opts, ids := options(args, "state")
+	var states []string
+	if s := last(opts, "state"); s != "" {
+		states = strings.Split(s, ",")
+	}
+	var nums []int
+	for _, id := range ids {
+		n, err := strconv.Atoi(id)
+		if err != nil {
+			return fmt.Errorf("rex: kspaces_clear_status %s: %w", id, err)
+		}
+		nums = append(nums, n)
+	}
+	snap, err := readSnapshot(ctx, t.c)
+	if err != nil {
+		return err
+	}
+	l, err := t.current(ctx, nums...)
+	if err != nil {
+		return err
+	}
+	type cleared struct {
+		session, block string
+		records        map[string]time.Time
+	}
+	var all []cleared
+	for _, n := range nums {
+		r, ok := l.blocks[n]
+		if !ok {
+			continue
+		}
+		c := cleared{session: r.Session, block: r.Block, records: map[string]time.Time{}}
+		for _, s := range snap {
+			if b, ok := s.Blocks[r.Block]; ok && b.Status != nil {
+				for _, rec := range b.Status.Records {
+					if len(states) == 0 || slices.Contains(states, rec.State) {
+						c.records[rec.ID] = rec.UpdatedAt
+					}
+				}
+			}
+		}
+		all = append(all, c)
+	}
+	if err := update(func(s *store) {
+		for _, c := range all {
+			if s.Cleared[c.block] == nil {
+				s.Cleared[c.block] = map[string]time.Time{}
+			}
+			for id, at := range c.records {
+				s.Cleared[c.block][id] = at
+			}
+		}
+	}); err != nil {
+		return err
+	}
+	t.last = nil
+	if os.Getenv("KSPACES_REX_NOSHOW") != "" {
+		return nil
+	}
+	client, err := t.c.AppClient(ctx)
+	if err != nil || client == "" {
+		return nil
+	}
+	for _, c := range all {
+		// What Rex marks wanting attention; a Rex that does not mark a block so says no, which changes nothing.
+		_ = t.c.Do(ctx, client, "client.tab.unread", map[string]string{"block_id": c.block, "unread": "false"})
+	}
+	return nil
 }

@@ -203,6 +203,9 @@ func window(r snapBlock, st store, focus focusTimes, b rex.Block, session string
 	if r.Status != nil {
 		at := map[string][2]any{}
 		for _, rec := range r.Status.Records {
+			if cleared, ok := st.Cleared[b.ID][rec.ID]; ok && !rec.UpdatedAt.After(cleared) {
+				continue
+			}
 			w.ProgramStatus = append(w.ProgramStatus, status.Record{ID: rec.ID, State: rec.State, Kind: rec.Kind, Progress: rec.Progress, App: rec.App, Title: rec.Title, Msg: rec.Msg})
 			if !rec.UpdatedAt.IsZero() {
 				at[rec.ID] = [2]any{rec.State, float64(rec.UpdatedAt.UnixNano()) / 1e9}

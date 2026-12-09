@@ -28,6 +28,10 @@ type store struct {
 	Envs map[string][]string `json:"envs,omitempty"`
 	// CMTabs are the cm tabs, by window ID, see TakeOver, with when each was taken from kitty.
 	CMTabs map[string]time.Time `json:"cm_tabs,omitempty"`
+	// Cleared are the program status records kspaces was told to clear, by block ID, then record ID, with
+	// when each was reported: only the program can clear what it reported in Rex, so kspaces leaves out a
+	// record cleared until it is reported again, see Terminal.clearStatus.
+	Cleared map[string]map[string]time.Time `json:"cleared,omitempty"`
 	// Hidden is the sidebar hidden everywhere, so the daemon docks none, see Toggle.
 	Hidden bool `json:"hidden,omitempty"`
 }
@@ -137,6 +141,9 @@ func update(f func(*store)) error {
 	}
 	if s.CMTabs == nil {
 		s.CMTabs = map[string]time.Time{}
+	}
+	if s.Cleared == nil {
+		s.Cleared = map[string]map[string]time.Time{}
 	}
 	f(&s)
 	return writeJSON("store.json", s)

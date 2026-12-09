@@ -527,6 +527,11 @@ func (d Daemon) prune(ctx context.Context) error {
 				delete(s.Cwds, id)
 			}
 		}
+		for id := range s.Cleared {
+			if !blocks[id] {
+				delete(s.Cleared, id)
+			}
+		}
 		for id := range s.CMTabs {
 			if !windows[id] {
 				delete(s.CMTabs, id)
