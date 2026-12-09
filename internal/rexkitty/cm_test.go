@@ -1,0 +1,114 @@
+package rexkitty
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+// kittyFile is a kitty session file as kitty's session saver writes one: a tab of a split, the window on
+// the right focused, and a tab of one window kspaces' launch wrapper left out of cm.
+const kittyFile = `
+new_tab
+layout splits
+enabled_layouts splits,stack
+set_layout_state {"pairs": {"horizontal": false, "bias": 0.3, "one": 263, "two": {"one": 264, "two": 267}}, "opts": {}, "class": "Splits", "all_windows": {"active_group_idx": 1, "window_groups": [{"id": 263, "window_ids": [263]}, {"id": 264, "window_ids": [264]}, {"id": 267, "window_ids": [267]}]}}
+cd /src/gr
+
+launch 'kitty-unserialize-data={"id": 263, "cmd_at_shell_startup": "make test"}' --env=KSPACES_SPACE_ID=qz --var=kspaces_space=gr --var=cm_session=kitty.2670
+launch 'kitty-unserialize-data={"id": 264}' --var=cm_session=kitty.2671
+launch 'kitty-unserialize-data={"id": 267}' '--cwd=/src/gr/docs dir' --var=cm_session=kitty.2674
+focus
+
+new_tab logs
+cd /src/gr
+launch --var=no_cm=1
+
+focus_tab 1
+`
+
+func TestReadKittySession(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gr.kitty-session")
+	if err := os.WriteFile(path, []byte(kittyFile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tabs, focus, err := readKittySession(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []kittyTab{
+		{
+			Cwd: "/src/gr",
+			Windows: []kittyWindow{
+				{ID: 263, Vars: map[string]string{"kspaces_space": "gr", "cm_session": "kitty.2670"}, Env: []string{"KSPACES_SPACE_ID=qz"}},
+				{ID: 264, Vars: map[string]string{"cm_session": "kitty.2671"}},
+				{ID: 267, Vars: map[string]string{"cm_session": "kitty.2674"}, Cwd: "/src/gr/docs dir"},
+			},
+			Pairs:   map[string]any{"horizontal": false, "bias": 0.3, "one": 263.0, "two": map[string]any{"one": 264.0, "two": 267.0}},
+			Groups:  map[int][]int{263: {263}, 264: {264}, 267: {267}},
+			Focused: 2,
+		},
+		{Title: "logs", Cwd: "/src/gr", Windows: []kittyWindow{{ID: -1, Vars: map[string]string{"no_cm": "1"}}}, Groups: map[int][]int{}},
+	}
+	if !reflect.DeepEqual(tabs, want) || focus != 1 {
+		t.Errorf("readKittySession = %+v, %d\nwant %+v, 1", tabs, focus, want)
+	}
+	if tabs, _, err := readKittySession(filepath.Join(t.TempDir(), "none")); tabs != nil || err != nil {
+		t.Errorf("a missing file read as %v, %v", tabs, err)
+	}
+}
+
+func TestTabLayout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gr.kitty-session")
+	if err := os.WriteFile(path, []byte(kittyFile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tabs, _, err := readKittySession(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var order []int
+	block := func(i int) map[string]any {
+		order = append(order, i)
+		return map[string]any{"i": i}
+	}
+	got := tabLayout(tabs[0], block)
+	// kitty's horizontal false is one above the other; its nested pair leaves out horizontal, side by side.
+	want := map[string]any{"split": map[string]any{"direction": "vertical", "ratio": 0.3,
+		"before": map[string]any{"block": map[string]any{"i": 0}},
+		"after": map[string]any{"split": map[string]any{"direction": "horizontal", "ratio": 0.5,
+			"before": map[string]any{"block": map[string]any{"i": 1}},
+			"after":  map[string]any{"block": map[string]any{"i": 2}},
+		}},
+	}}
+	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(order, []int{0, 1, 2}) {
+		t.Errorf("tabLayout = %+v, order %v\nwant %+v", got, order, want)
+	}
+	// A tab not in splits has its windows side by side, in order.
+	order = nil
+	two := kittyTab{Windows: []kittyWindow{{ID: -1}, {ID: -1}}}
+	got = tabLayout(two, block)
+	want = map[string]any{"split": map[string]any{"direction": "horizontal", "ratio": 0.5,
+		"before": map[string]any{"block": map[string]any{"i": 0}}, "after": map[string]any{"block": map[string]any{"i": 1}}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("tabLayout of two = %+v, want %+v", got, want)
+	}
+}
+
+func TestCMBlock(t *testing.T) {
+	got := cmBlock("kitty.2670", "gr", "dev", "/src/gr/dev", "make test")
+	want := map[string]any{"flavor": shellFlavor, "label": "make test", "options": map[string]any{
+		"command": []string{"cm-attach", "--space", "gr", "--worktree", "dev", "--dir", "/src/gr/dev", "--shell", "kitty.2670"},
+		"cwd":     "/src/gr/dev",
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("cmBlock = %+v, want %+v", got, want)
+	}
+	if got := cmBlock("rex.1", "", "", "", ""); !reflect.DeepEqual(got, map[string]any{"flavor": shellFlavor, "label": "rex.1", "options": map[string]any{"command": []string{"cm-attach", "--shell", "rex.1"}}}) {
+		t.Errorf("cmBlock with nothing else = %+v", got)
+	}
+	if got := newCMName("block:01a25bd1-8233-754b-8d97-31a5a6bd9ec2"); got != "rex.31a5a6bd9ec2" {
+		t.Errorf("newCMName = %q", got)
+	}
+}

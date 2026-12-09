@@ -1,0 +1,550 @@
+package rexkitty
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/owners"
+	"github.com/chancez/kspaces/internal/rex"
+)
+
+// ErrRunning is that another daemon holds the lock.
+var ErrRunning = errors.New("a kspaces rex daemon is already running")
+
+// dockEvents are the session events after which the sidebar may not be in the session's active tab.
+var dockEvents = []string{"active_window_changed", "window_created", "window_closed", "block_closed"}
+
+// Daemon does for Rex what kitty and kspaces' kitty watcher do for kitty: it docks the sidebar on the left
+// of every session's active tab, as kitty docks it in each OS window, and records when each block has
+// focus, as kitty's last_focused_at.
+type Daemon struct {
+	Client rex.Client
+	// Dock is the sidebar's, nil to dock none.
+	Dock *rex.Dock
+	// All docks it in every session, not only those kspaces opened, which have a name in the store.
+	All bool
+}
+
+// Run runs the daemon until ctx is done. One runs at a time: another returns ErrRunning.
+func (d Daemon) Run(ctx context.Context) error {
+	unlock, err := lockDaemon()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	// The block each session last had focused, so only a change is recorded.
+	focused := map[string]string{}
+	pending := map[string]bool{}
+	// closed are the sessions a pane or tab closed in since the last settle, whose tabs may have nothing
+	// but the sidebar left.
+	closed := map[string]bool{}
+	settle := time.NewTimer(time.Hour)
+	settle.Stop()
+	prune := time.NewTicker(time.Minute)
+	defer prune.Stop()
+	// What Rex has of each session is checked against kitty's claims every little while: neither terminal
+	// hears of the other's.
+	share := time.NewTicker(2 * time.Second)
+	defer share.Stop()
+	var sh sharing
+	sessions, err := d.Client.Sessions(ctx)
+	if err != nil {
+		return err
+	}
+	for _, s := range sessions {
+		pending[s.ID] = true
+	}
+	settle.Reset(0)
+	for {
+		events, err := d.Client.Events(ctx)
+		if err != nil {
+			return err
+		}
+	stream:
+		for {
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-share.C:
+				if err := d.share(ctx, &sh); err != nil {
+					logs.Error("sharing sessions with kitty", err)
+				}
+			case <-prune.C:
+				if err := d.prune(ctx); err != nil {
+					logs.Error("pruning the rex store", err)
+				}
+			case <-settle.C:
+				var touched []string
+				st, err := loadStore()
+				if err != nil {
+					logs.Error("reading the rex store", err)
+				}
+				for id := range pending {
+					_, ours := st.Names[id]
+					if closed[id] && d.Dock != nil && (d.All || ours) {
+						if gone, err := d.closeLonely(ctx, id); err != nil {
+							logs.Error("closing the tabs of nothing but the sidebar in "+id, err)
+						} else if gone {
+							continue
+						}
+					}
+					if err := d.cmPanes(ctx, id, st); err != nil {
+						logs.Error("making new panes of cm tabs cm sessions in "+id, err)
+					}
+					if d.Dock != nil && !st.Hidden && (d.All || ours) {
+						if _, err := d.Dock.Place(ctx, d.Client, id); err != nil {
+							logs.Error("docking the sidebar in "+id, err)
+						}
+					}
+					if b := d.focusedBlock(ctx, id); b != "" && b != focused[id] {
+						focused[id] = b
+						touched = append(touched, b)
+					}
+				}
+				clear(pending)
+				clear(closed)
+				if len(touched) > 0 {
+					if err := updateFocus(func(t focusTimes) {
+						for _, b := range touched {
+							t[b] = now()
+						}
+					}); err != nil {
+						logs.Error("writing focus times", err)
+					}
+				}
+			case ev, ok := <-events:
+				if !ok {
+					break stream
+				}
+				id, name := ev.Payload.SessionID, ev.Name()
+				switch {
+				case name == "session_created":
+					var p struct {
+						Session struct {
+							ID string `json:"session_id"`
+						} `json:"session"`
+					}
+					if rawPayload(ev, &p) == nil && p.Session.ID != "" {
+						pending[p.Session.ID] = true
+						settle.Reset(150 * time.Millisecond)
+					}
+				case id != "" && (slices.Contains(dockEvents, name) || name == "session_view_changed"):
+					pending[id] = true
+					if name == "block_closed" || name == "window_closed" {
+						closed[id] = true
+					}
+					settle.Reset(150 * time.Millisecond)
+				}
+			}
+		}
+		// The stream ends when the server restarts; listen again after a moment.
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
+
+// Toggle hides the sidebar in every session, closing each, or shows it again, docking it in the sessions
+// the daemon would, as kitty's kspaces_toggle does.
+func (d Daemon) Toggle(ctx context.Context) error {
+	var hidden bool
+	if err := update(func(s *store) { s.Hidden = !s.Hidden; hidden = s.Hidden }); err != nil {
+		return err
+	}
+	snap, err := readSnapshot(ctx, d.Client)
+	if err != nil {
+		return err
+	}
+	st, err := loadStore()
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, s := range snap {
+		id := s.View.SessionID
+		if !hidden {
+			if _, ours := st.Names[id]; d.Dock != nil && (d.All || ours) {
+				_, err := d.Dock.Place(ctx, d.Client, id)
+				errs = append(errs, err)
+			}
+			continue
+		}
+		if _, block := s.View.Find(SidebarLabel); block != "" {
+			errs = append(errs, d.Client.Call(ctx, "block.close", map[string]any{"session_id": id, "block_id": block}, nil))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// FocusSidebar focuses the sidebar of the tab of block, or when block is the sidebar, the block of its
+// tab that had focus last, as kitty's kspaces_focus does.
+func FocusSidebar(ctx context.Context, c rex.Client, block string) error {
+	snap, err := readSnapshot(ctx, c)
+	if err != nil {
+		return err
+	}
+	focus, err := loadFocus()
+	if err != nil {
+		return err
+	}
+	for _, s := range snap {
+		for _, w := range s.View.Windows {
+			var ids []string
+			sidebar, has := "", false
+			for _, l := range w.Layers {
+				for _, b := range l.Blocks {
+					if b.ID == block {
+						has = true
+					}
+					if b.Label == SidebarLabel {
+						sidebar = b.ID
+					} else if l.Kind == "tiled" {
+						ids = append(ids, b.ID)
+					}
+				}
+			}
+			if !has {
+				continue
+			}
+			target := sidebar
+			if block == sidebar {
+				target = ""
+				for _, id := range ids {
+					if target == "" || focus[id] > focus[target] {
+						target = id
+					}
+				}
+			}
+			if target == "" {
+				return nil
+			}
+			return c.Call(ctx, "session.focus_block", map[string]any{"session_id": s.View.SessionID, "block_id": target}, nil)
+		}
+	}
+	return nil
+}
+
+// sharing is what share last did: what it said Rex has, and when it last labeled the cm panes.
+type sharing struct {
+	held    map[string]owners.Held
+	labeled time.Time
+}
+
+// share does Rex's part of kitty and Rex sharing the host's sessions, see package owners: it says what Rex
+// has of each session, gives kitty back the cm tabs of a session kitty claimed after they were taken, and
+// labels each cm pane with its cm session's title, which cm keeps and Rex does not see.
+func (d Daemon) share(ctx context.Context, sh *sharing) error {
+	snap, err := readSnapshot(ctx, d.Client)
+	if err != nil {
+		return err
+	}
+	st, err := loadStore()
+	if err != nil {
+		return err
+	}
+	o, err := owners.Load()
+	if err != nil {
+		return err
+	}
+	var live map[string]cmSession
+	if time.Since(sh.labeled) > 5*time.Second {
+		if live, err = listCM(ctx); err != nil {
+			logs.Error("listing cm's sessions", err)
+		}
+		sh.labeled = time.Now()
+	}
+	held := map[string]owners.Held{}
+	var errs []error
+	for _, s := range snap {
+		v := s.View
+		name := sessionName(st, v)
+		h, left := owners.Held{}, 0
+		for _, w := range v.Windows {
+			tiled := w.Tiled()
+			if tiled == nil || !hasPanes(tiled.Blocks) {
+				continue
+			}
+			taken, cm := st.CMTabs[w.ID]
+			switch {
+			case cm && o.ClaimedBy(name, owners.Kitty) && o.Claims[name].At.After(taken):
+				// kitty opened it again: its windows show the cm sessions now.
+				errs = append(errs, d.Client.Call(ctx, "session.close_window", map[string]any{"session_id": v.SessionID, "window_id": w.ID}, nil))
+				continue
+			case cm:
+				h.CM = true
+			default:
+				h.Rex = true
+			}
+			left++
+			for _, b := range tiled.Blocks {
+				title := live[st.Vars[b.ID][sessionVar]].Title
+				if live == nil || !cm || title == "" || title == b.Label {
+					continue
+				}
+				errs = append(errs, d.Client.Call(ctx, "session.set_block_label", map[string]any{"session_id": v.SessionID, "block_id": b.ID, "label": title}, nil))
+			}
+		}
+		if h.CM || h.Rex {
+			held[name] = h
+		}
+		// A session whose every tab went back to kitty goes too.
+		if left == 0 && len(v.Windows) > 0 && o.ClaimedBy(name, owners.Kitty) && st.Names[v.SessionID] != "" && heldCM(sh.held, name) {
+			errs = append(errs, d.Client.Call(ctx, "session.destroy", map[string]any{"session_id": v.SessionID}, nil))
+		}
+	}
+	if !maps.Equal(held, sh.held) {
+		if err := owners.PublishRex(held); err != nil {
+			return err
+		}
+		sh.held = held
+	}
+	return errors.Join(errs...)
+}
+
+func heldCM(held map[string]owners.Held, name string) bool { return held[name].CM }
+
+// closeLonely closes the session's tabs that have nothing but the sidebar left once their last pane
+// closed, and the session itself when none of its tabs has more, as kitty ends a session whose last window
+// closed. The daemon asks only after a pane or tab closed in the session, so a session it finds with only a
+// sidebar, as when it starts, is left alone. It reports whether the session went.
+func (d Daemon) closeLonely(ctx context.Context, session string) (bool, error) {
+	v, err := d.Client.View(ctx, session)
+	if err != nil {
+		return false, err
+	}
+	var lonely []string
+	for _, w := range v.Windows {
+		alone := true
+		for _, l := range w.Layers {
+			if hasPanes(l.Blocks) {
+				alone = false
+			}
+		}
+		if alone {
+			lonely = append(lonely, w.ID)
+		}
+	}
+	switch {
+	case len(lonely) == 0:
+		return false, nil
+	case len(lonely) == len(v.Windows):
+		return true, d.Client.Call(ctx, "session.destroy", map[string]any{"session_id": session}, nil)
+	}
+	var errs []error
+	for _, w := range lonely {
+		errs = append(errs, d.Client.Call(ctx, "session.close_window", map[string]any{"session_id": session, "window_id": w}, nil))
+	}
+	return false, errors.Join(errs...)
+}
+
+// hasPanes reports whether blocks has any but the sidebar.
+func hasPanes(blocks []rex.Block) bool {
+	for _, b := range blocks {
+		if b.Label != SidebarLabel {
+			return true
+		}
+	}
+	return false
+}
+
+// cmPanes makes each pane added to a cm tab of the session, which runs a shell as any new pane does, a cm
+// session: a pane attached to a new cm session takes its place. One kspaces started is left as it is.
+func (d Daemon) cmPanes(ctx context.Context, session string, st store) error {
+	v, err := d.Client.View(ctx, session)
+	if err != nil {
+		return err
+	}
+	name := sessionName(st, v)
+	space, worktree := spaceOf(name)
+	var errs []error
+	for _, w := range v.Windows {
+		tiled := w.Tiled()
+		if _, cm := st.CMTabs[w.ID]; !cm || tiled == nil {
+			continue
+		}
+		dir := ""
+		for _, b := range tiled.Blocks {
+			if c := st.Cwds[b.ID]; c != "" && dir == "" {
+				dir = c
+			}
+		}
+		for _, b := range tiled.Blocks {
+			if _, known := st.Cmdlines[b.ID]; known || b.Label == SidebarLabel || b.Creator != "com.superlogical.terminal" {
+				continue
+			}
+			errs = append(errs, d.replaceWithCM(ctx, session, b.ID, newCMName(b.ID), space, worktree, dir))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// replaceWithCM puts a pane attached to the new cm session name where the block is.
+func (d Daemon) replaceWithCM(ctx context.Context, session, block, name, space, worktree, dir string) error {
+	in := map[string]any{"session_id": session, "anchor_id": block, "direction": "horizontal", "side": "after", "focus": true,
+		"layout": map[string]any{"block": cmBlock(name, space, worktree, dir, "")}}
+	var res struct {
+		BlockIDs []string `json:"block_ids"`
+	}
+	if err := d.Client.Call(ctx, "session.new_split", in, &res); err != nil {
+		return err
+	}
+	if len(res.BlockIDs) == 0 {
+		return errors.New("rex: made no cm pane")
+	}
+	id := res.BlockIDs[0]
+	if err := update(func(st *store) {
+		st.Vars[id] = map[string]string{sessionVar: name}
+		st.Cmdlines[id] = []string{"cm", "attach", name}
+		if dir != "" {
+			st.Cwds[id] = dir
+		}
+	}); err != nil {
+		return err
+	}
+	return d.Client.Call(ctx, "block.close", map[string]any{"session_id": session, "block_id": block}, nil)
+}
+
+// focusedBlock is the block focused in the session's active tab, "" when it cannot say.
+func (d Daemon) focusedBlock(ctx context.Context, session string) string {
+	v, err := d.Client.View(ctx, session)
+	if err != nil {
+		return ""
+	}
+	if w := v.Window(v.ActiveWindowID); w != nil {
+		return w.FocusedID
+	}
+	return ""
+}
+
+// prune drops what the store and the focus times keep of sessions and blocks that are gone.
+func (d Daemon) prune(ctx context.Context) error {
+	snap, err := readSnapshot(ctx, d.Client)
+	if err != nil {
+		return err
+	}
+	sessions, windows, blocks := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, s := range snap {
+		sessions[s.View.SessionID] = true
+		for _, w := range s.View.Windows {
+			windows[w.ID] = true
+			for _, l := range w.Layers {
+				for _, b := range l.Blocks {
+					blocks[b.ID] = true
+				}
+			}
+		}
+	}
+	if err := updateFocus(func(t focusTimes) {
+		for id := range t {
+			if !blocks[id] {
+				delete(t, id)
+			}
+		}
+	}); err != nil {
+		return err
+	}
+	return update(func(s *store) {
+		for id := range s.Names {
+			if !sessions[id] {
+				delete(s.Names, id)
+			}
+		}
+		for id := range s.Vars {
+			if !blocks[id] {
+				delete(s.Vars, id)
+			}
+		}
+		for _, m := range []map[string][]string{s.Cmdlines, s.Envs} {
+			for id := range m {
+				if !blocks[id] {
+					delete(m, id)
+				}
+			}
+		}
+		for id := range s.Cwds {
+			if !blocks[id] {
+				delete(s.Cwds, id)
+			}
+		}
+		for id := range s.CMTabs {
+			if !windows[id] {
+				delete(s.CMTabs, id)
+			}
+		}
+	})
+}
+
+// Watch calls changed after Rex's sessions change in a way the sidebar shows, until the returned stop: as
+// kitty's watcher tells the sidebar its focus moved.
+func Watch(c rex.Client, changed func()) (stop func()) {
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		for ctx.Err() == nil {
+			if events, err := c.Events(ctx); err == nil {
+				var settle <-chan time.Time
+			stream:
+				for {
+					select {
+					case <-ctx.Done():
+						return
+					case <-settle:
+						settle = nil
+						changed()
+					case ev, ok := <-events:
+						if !ok {
+							break stream
+						}
+						switch ev.Name() {
+						case "client_joined", "client_left", "client_connected", "client_disconnected", "client_connection_changed", "client_changed":
+							continue
+						}
+						if settle == nil {
+							settle = time.After(50 * time.Millisecond)
+						}
+					}
+				}
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}()
+	return cancel
+}
+
+func rawPayload(ev rex.Event, v any) error {
+	return json.Unmarshal(ev.Raw, v)
+}
+
+// lockDaemon takes the daemon's lock file, and is what lets go of it.
+func lockDaemon() (func(), error) {
+	dir, err := storeDir()
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "daemon.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		f.Close()
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return nil, ErrRunning
+		}
+		return nil, err
+	}
+	return func() { f.Close() }, nil
+}
