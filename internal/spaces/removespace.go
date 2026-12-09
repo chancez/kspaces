@@ -215,7 +215,7 @@ func RemoveSpaceInBackground(name string, fate Fate) error {
 	if fate != "" {
 		args = append(args, "--sessions", string(fate))
 	}
-	return kitty.LaunchBackground(append(args, "--", name)...)
+	return term.Current().Background(append(args, "--", name)...)
 }
 
 // planRemoteSpace fills in r, another host's space, as its server has it: a repository it keeps, which it

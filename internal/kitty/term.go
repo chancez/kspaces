@@ -1,8 +1,10 @@
 package kitty
 
 import (
+	"path/filepath"
 	"regexp"
 
+	"github.com/chancez/kspaces/internal/kittyglue"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -33,3 +35,24 @@ func (Term) ClearStatus(panes []term.ID, states ...string) error {
 	return ClearStatus(panes, states...)
 }
 func (Term) ShowError(title, msg string) error { return ShowError(title, msg) }
+
+func (Term) Popup(p term.Popup, from term.ID, mark string, args ...string) error {
+	return LaunchPopup(p, from, mark, args...)
+}
+
+// ScreenSize asks the kspaces_screen.py kitten installed with kspaces' kitty files.
+func (Term) ScreenSize(pane term.ID) (int, int, error) {
+	dir, err := kittyglue.DefaultDir()
+	if err != nil {
+		return 0, 0, err
+	}
+	return ScreenCells(filepath.Join(dir, kittyglue.ScreenScript), pane)
+}
+
+func (Term) Background(args ...string) error { return LaunchBackground(args...) }
+
+// Switch is goto_session, which kitty counts as switching sessions, so the tab bar's session:~ keeps
+// showing this session's tabs while a window in no session, such as another OS window, has focus.
+func (Term) Switch(_, file string) error { return Action("goto_session", file) }
+
+func (Term) Save(sessions ...string) error { return SaveSessions(sessions...) }

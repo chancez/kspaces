@@ -10,6 +10,7 @@ import (
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Cleanup is a worktree to offer removing: a linked one that looks done with, a missing one, or, in a
@@ -268,7 +269,7 @@ func RemoveAllInBackground(paths []string, opts map[string]RemoveOptions, sessio
 			args = append(args, "--force-branch-path", p)
 		}
 	}
-	if err := kitty.LaunchBackground(append(append(args, "--"), paths...)...); err != nil {
+	if err := term.Current().Background(append(append(args, "--"), paths...)...); err != nil {
 		unmark()
 		return err
 	}

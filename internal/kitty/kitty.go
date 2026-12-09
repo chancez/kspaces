@@ -294,17 +294,8 @@ func ThisWindowID() int {
 	return SelfWindowID()
 }
 
-// Popup is where a form or the picker opens.
-type Popup struct {
-	// Panel opens it as a kitty panel, an OS window of its own centered on the screen, Columns by Lines
-	// cells, rather than as an overlay over a window.
-	Panel          bool
-	Columns, Lines int
-	// Float opens it as a modal window floating over the tab of the window it is for, Size big, as
-	// --float-spec has it: COLUMNSxLINES, each in cells or a percentage of the tab.
-	Float bool
-	Size  string
-}
+// Popup is where a form or the picker opens, see term.Popup.
+type Popup = term.Popup
 
 // LaunchPopup runs this kspaces with args, such as `new ROOT`, in a popup for the window from, marked
 // with the user variable v, kspaces_form or kspaces_picker, which keeps it out of saved sessions, whose
@@ -340,18 +331,8 @@ func LaunchPopup(p Popup, from int, v string, args ...string) error {
 	return nil
 }
 
-// PopupRefused is LaunchPopup's error when kitty could not open a panel or a float, the Kind, and the
-// popup opened as an overlay instead.
-type PopupRefused struct {
-	Kind string
-	Err  error
-}
-
-func (e *PopupRefused) Error() string {
-	return "opened an overlay, as kitty could not open a " + e.Kind + ": " + e.Err.Error()
-}
-
-func (e *PopupRefused) Unwrap() error { return e.Err }
+// PopupRefused is LaunchPopup's error when kitty could not open a panel or a float, see term.PopupRefused.
+type PopupRefused = term.PopupRefused
 
 // overlayLaunch is the launch command of an overlay over from, see LaunchPopup.
 func overlayLaunch(from int, v string) []string {

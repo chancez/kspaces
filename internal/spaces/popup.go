@@ -1,12 +1,10 @@
 package spaces
 
 import (
-	"path/filepath"
-
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
-	"github.com/chancez/kspaces/internal/kittyglue"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // panelSize is which of the config's panel sizes a popup has, by what it shows.
@@ -35,16 +33,16 @@ func (size panelSize) of(sizes config.PopupSizes) config.PopupSize {
 // popup is where cfg opens a popup of size for the window from, the default for a size it has none of. A
 // panel's size by the screen's is of from's screen, and the default where that is not known; a float's is
 // of from's tab, which kitty works out.
-func popup(cfg config.Config, size panelSize, from int) kitty.Popup {
+func popup(cfg config.Config, size panelSize, from int) term.Popup {
 	if cfg.Sidebar.Popup != config.PopupPanel && cfg.Sidebar.Popup != config.PopupFloat {
-		return kitty.Popup{}
+		return term.Popup{}
 	}
 	s := size.of(cfg.Sidebar.PopupSize)
 	if s == (config.PopupSize{}) {
 		s = size.of(config.DefaultPopupSizes)
 	}
 	if cfg.Sidebar.Popup == config.PopupFloat {
-		return kitty.Popup{Float: true, Size: s.String()}
+		return term.Popup{Float: true, Size: s.String()}
 	}
 	columns, lines := s.Columns, s.Lines
 	if s.Relative() {
@@ -57,26 +55,19 @@ func popup(cfg config.Config, size panelSize, from int) kitty.Popup {
 			columns, lines = d.Columns, d.Lines
 		}
 	}
-	return kitty.Popup{Panel: true, Columns: columns, Lines: lines}
+	return term.Popup{Panel: true, Columns: columns, Lines: lines}
 }
 
-// screenCells is how many of window's cells fit its screen, as the installed kspaces_screen.py says; a
-// variable for tests.
-var screenCells = func(window int) (int, int, error) {
-	dir, err := kittyglue.DefaultDir()
-	if err != nil {
-		return 0, 0, err
-	}
-	return kitty.ScreenCells(filepath.Join(dir, kittyglue.ScreenScript), window)
-}
+// screenCells is how many of window's cells fit its screen; a variable for tests.
+var screenCells = func(window int) (int, int, error) { return term.Current().ScreenSize(window) }
 
 // launchForm opens the form args run, such as `new ROOT`, in a popup of size for the window of st's tab.
 func launchForm(cfg config.Config, st kitty.State, size panelSize, args ...string) error {
-	return kitty.LaunchForm(popup(cfg, size, st.Home), st, args...)
+	return term.Current().Popup(popup(cfg, size, st.Home), st.Home, "kspaces_form", args...)
 }
 
 // LaunchPicker opens the picker in a popup for the window from, as the kitty mapping that runs
 // `kspaces pick --from` asks for, with pick's args, such as --scope.
 func LaunchPicker(cfg config.Config, from int, args ...string) error {
-	return kitty.LaunchPopup(popup(cfg, pickerPanel, from), from, "kspaces_picker", append([]string{"pick"}, args...)...)
+	return term.Current().Popup(popup(cfg, pickerPanel, from), from, "kspaces_picker", append([]string{"pick"}, args...)...)
 }

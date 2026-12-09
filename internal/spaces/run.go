@@ -155,7 +155,7 @@ func runActions(cfg config.Config, st kitty.State, space Space, wt Worktree, r R
 	if err != nil {
 		return nil, err
 	}
-	goTo := goToStep(SessionFile(cfg, wt.Session))
+	goTo := goToStep(cfg, wt.Session)
 	id, open := st.Sessions[wt.Session]
 	if !open {
 		l := firstTab(cfg, wt.Path, wt.Session)

@@ -40,7 +40,7 @@ type layoutKitty interface {
 	Launch(l term.Launch) (int, error)
 	GotoLayout(id int, layout string) error
 	FocusWindow(id int) error
-	Action(args ...string) error
+	Switch(session, file string) error
 }
 
 // liveKitty is the terminal itself, for the windows of session. A terminal that cannot say which pane a
@@ -97,7 +97,9 @@ func (k *liveKitty) Launch(l term.Launch) (int, error) {
 
 func (*liveKitty) GotoLayout(id int, layout string) error { return kitty.GotoLayout(id, layout) }
 func (*liveKitty) FocusWindow(id int) error               { return term.Current().Focus(id) }
-func (*liveKitty) Action(args ...string) error            { return kitty.Action(args...) }
+func (*liveKitty) Switch(session, file string) error {
+	return term.Current().Switch(session, file)
+}
 
 // OpenLayout adds lr's tabs to wt's session, a worktree of space, and switches to it, see buildLayout; st
 // says which sessions have windows. lr's links are looked up when not given.
@@ -122,7 +124,7 @@ func OpenShell(cfg config.Config, st kitty.State, wt Worktree) error {
 			return err
 		}
 	}
-	goTo := goToStep(SessionFile(cfg, wt.Session))
+	goTo := goToStep(cfg, wt.Session)
 	actions := []step{launchStep(tab), goTo}
 	if anchor, open := st.Sessions[wt.Session]; open {
 		tab.Anchor = anchor
@@ -142,10 +144,9 @@ func OpenShell(cfg config.Config, st kitty.State, wt Worktree) error {
 // is left on it, unless lr.Stay.
 func buildLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr LayoutRun, k layoutKitty) error {
 	vars := commandVars(space, wt, Run{Inputs: lr.Inputs, Links: lr.Links})
-	goTo := []string{"goto_session", SessionFile(cfg, wt.Session)}
 	anchor, open := st.Sessions[wt.Session]
 	if open && !lr.Stay {
-		if err := k.Action(goTo...); err != nil {
+		if err := k.Switch(wt.Session, SessionFile(cfg, wt.Session)); err != nil {
 			return err
 		}
 	}
@@ -200,7 +201,7 @@ func buildLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr
 	}
 	if !open {
 		// The tabs are the session's only windows, so going to it only records the switch, see gotoSession.
-		if err := k.Action(goTo...); err != nil {
+		if err := k.Switch(wt.Session, SessionFile(cfg, wt.Session)); err != nil {
 			return err
 		}
 	}

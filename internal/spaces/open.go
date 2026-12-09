@@ -77,7 +77,7 @@ func openWorktree(cfg config.Config, st kitty.State, wt Worktree, opts OpenOptio
 	// More than the switch is a fresh session's first tab, which the layout its host keeps stands in for,
 	// see openKept, else the default layout.
 	if len(actions) > 1 && !opts.NoLayout && openKept(cfg, wt) {
-		return gotoSession(SessionFile(cfg, wt.Session))
+		return gotoSession(cfg, wt.Session)
 	}
 	var skipped error
 	if len(actions) > 1 && !opts.NoLayout && wt.Host == "" {
@@ -98,7 +98,7 @@ func openWorktree(cfg config.Config, st kitty.State, wt Worktree, opts OpenOptio
 // openActions are the steps that switch to wt's session, see OpenWorktree. Another host's copy opens
 // afresh with a tab on that host, see remoteTab.
 func openActions(cfg config.Config, st kitty.State, wt Worktree) ([]step, error) {
-	goTo := goToStep(SessionFile(cfg, wt.Session))
+	goTo := goToStep(cfg, wt.Session)
 	if !opensAfresh(cfg, st, wt) {
 		return []step{goTo}, nil
 	}
@@ -182,12 +182,12 @@ func SessionFile(cfg config.Config, session string) string {
 	return filepath.Join(cfg.SessionsDir, session+".kitty-session")
 }
 
-// gotoSession switches to a session with goto_session, which focuses its most recently used window. Not
-// with focus-window: goto_session is what kitty counts as switching sessions, so the tab bar's
-// `session:~` keeps showing this session's tabs while a window in no session, such as another OS window,
-// has focus.
-func gotoSession(path string) error {
-	return kitty.Action("goto_session", path)
+// gotoSession switches to a session, restored from its file when it has no windows, which focuses its
+// most recently used window. Not by focusing a window: switching is what kitty counts as switching
+// sessions, so its tab bar's `session:~` keeps showing this session's tabs while a window in no session,
+// such as another OS window, has focus.
+func gotoSession(cfg config.Config, session string) error {
+	return term.Current().Switch(session, SessionFile(cfg, session))
 }
 
 // OpenWindow focuses one window, handing this tab's focus back to its own window first, as OpenWorktree
@@ -200,7 +200,7 @@ func OpenWindow(cfg config.Config, st kitty.State, id int, session string) error
 		}
 	}
 	if _, open := st.Sessions[session]; open && session != st.Current {
-		if err := gotoSession(SessionFile(cfg, session)); err != nil {
+		if err := gotoSession(cfg, session); err != nil {
 			return err
 		}
 	}
@@ -446,7 +446,7 @@ func AskShowError(cfg config.Config, st kitty.State, text string) error {
 		err = launchForm(cfg, st, listPanel, "error", f.Name())
 	}
 	// A refused panel opened an overlay, whose form reads the file.
-	var refused *kitty.PopupRefused
+	var refused *term.PopupRefused
 	if err != nil && !errors.As(err, &refused) {
 		os.Remove(f.Name())
 	}
@@ -609,7 +609,7 @@ func RemoveInBackground(path string, opts RemoveOptions) error {
 	if opts.DeleteBranch && opts.ForceBranch {
 		args = append(args, "--force-branch")
 	}
-	if err := kitty.LaunchBackground(append(args, path)...); err != nil {
+	if err := term.Current().Background(append(args, path)...); err != nil {
 		unmark()
 		return err
 	}

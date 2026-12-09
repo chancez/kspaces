@@ -7,8 +7,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui"
 )
 
@@ -41,7 +41,7 @@ in cells or percentages of the screen, rather than [sidebar.popup_size]'s picker
 			cfg, _ := config.Load()
 			err = spaces.LaunchPicker(a.sized(cfg), from, "--scope", scope)
 			// Run by kitty with no window, the note goes to kitty's log.
-			if refused := (*kitty.PopupRefused)(nil); errors.As(err, &refused) {
+			if refused := (*term.PopupRefused)(nil); errors.As(err, &refused) {
 				fmt.Fprintln(a.stderr, "kspaces:", err)
 				return nil
 			}

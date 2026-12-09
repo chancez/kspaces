@@ -1,18 +1,23 @@
 package spaces
 
 import (
+	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
-// step is a step of opening a session: switching to it, by the file it would be saved in, or launching a
-// pane.
+// step is a step of opening a session: switching to it, session and the file it would be saved in, or
+// launching a pane.
 type step struct {
-	goTo   string
-	launch *term.Launch
+	session, goTo string
+	launch        *term.Launch
 }
 
-func goToStep(path string) step     { return step{goTo: path} }
+// goToStep switches to session, see gotoSession.
+func goToStep(cfg config.Config, session string) step {
+	return step{session: session, goTo: SessionFile(cfg, session)}
+}
+
 func launchStep(l term.Launch) step { return step{launch: &l} }
 func (s step) isLaunch() bool       { return s.launch != nil }
 
@@ -30,7 +35,7 @@ func (s step) do() error {
 		_, err := term.Current().Launch(*s.launch)
 		return err
 	}
-	return gotoSession(s.goTo)
+	return term.Current().Switch(s.session, s.goTo)
 }
 
 // doSteps does each of steps in turn, stopping at one that fails.

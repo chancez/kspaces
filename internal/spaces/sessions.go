@@ -132,7 +132,7 @@ func OpenSession(cfg config.Config, st kitty.State, wt Worktree, s ProviderSessi
 // openSessionActions are the steps OpenSession takes for argv, starting in cwd, else the worktree's or
 // the home directory, so a split from it opens there.
 func openSessionActions(cfg config.Config, st kitty.State, wt Worktree, argv []string, cwd string) []step {
-	goTo := goToStep(SessionFile(cfg, wt.Session))
+	goTo := goToStep(cfg, wt.Session)
 	cwd = cmp.Or(cwd, wt.Path)
 	if cwd == "" {
 		cwd, _ = os.UserHomeDir()

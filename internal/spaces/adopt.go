@@ -200,7 +200,7 @@ func adoptAfter(cfg config.Config, st kitty.State, wt Worktree) {
 	if st.Windows[wt.Session] > 0 || len(cfg.Provider) == 0 {
 		return
 	}
-	if err := kitty.LaunchBackground("adopt", "--", wt.Session); err != nil {
+	if err := term.Current().Background("adopt", "--", wt.Session); err != nil {
 		logs.Error("adopting the sessions of "+wt.Session, err)
 	}
 }

@@ -42,8 +42,8 @@ func (k *fakeLayoutKitty) FocusWindow(id int) error {
 	return nil
 }
 
-func (k *fakeLayoutKitty) Action(args ...string) error {
-	k.calls = append(k.calls, append([]string{"action"}, args...))
+func (k *fakeLayoutKitty) Switch(_, file string) error {
+	k.calls = append(k.calls, []string{"action", "goto_session", file})
 	return nil
 }
 

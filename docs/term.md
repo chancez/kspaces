@@ -82,11 +82,13 @@ type Terminal interface {
 	Self() ID // the pane kspaces runs in, "" for none
 	From() ID // the pane a popup is for, else Self
 
-	Switch(session string) error             // show it, restoring a saved one with no panes
+	Switch(session, file string) error       // show it, restoring it from file when it has no panes
+	Save(sessions ...string) error           // save them to their files now
 	Focus(pane ID) error
 	Launch(l Launch) (ID, error)             // the new pane
-	Popup(p Popup, from ID, argv []string) error
-	Background(argv []string) error
+	Popup(p Popup, from ID, mark string, args ...string) error // this kspaces with args
+	ScreenSize(pane ID) (columns, lines int, err error)
+	Background(args ...string) error
 	ShowError(title, msg string) error
 
 	CloseSession(session string) error
@@ -120,15 +122,6 @@ type Launch struct {
 	KeepFocus bool
 	TabTitle  string
 	Via       []string // kitty's launch action, the config's launch; others ignore it
-}
-
-// Sessions keeps sessions to open again: kitty's session files, Rex's own.
-type Sessions interface {
-	Save(session string) error
-	Saved() ([]string, error)
-	HasSaved(session string) bool
-	Remove(session string) error
-	Rename(from, to, oldSpace, newSpace string) error
 }
 ```
 
@@ -169,8 +162,10 @@ Each step builds, passes the tests and can merge on its own.
    that faked kitty go on asserting its words, through kitty's rendering, which has tests of its own;
    a test of what kspaces asks asserts Launch values. Switching to a session stays kitty's goto_session
    until step 4.
-4. Popups and saved sessions: Popup, Background, and the Sessions interface, Rex's session files
-   behind it.
+4. Popups and saved sessions: Popup, ScreenSize, Background, Switch and Save. A saved session is a
+   file in the sessions directory on either terminal, kitty's session saver's or Rex's own, so the
+   files stay spaces' to read, rename and remove, and the terminal only saves and restores them.
+   kitty's menu float stays kitty's: on Rex menus are inline.
 5. Rex directly. Rex implements Terminal itself, and rexkitty's kitten emulation goes, with
    kitty.UseTerminal.
 6. String IDs everywhere: statuses, the sidebar's zones and menus, the provider's window list.

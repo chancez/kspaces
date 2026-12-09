@@ -272,7 +272,7 @@ func keepSession(cfg config.Config, session string, mode KeepMode, ask bool, the
 		return fmt.Errorf("%s has no windows open", session)
 	}
 	windows := sessionWindows(tabs, session)
-	if err := kitty.SaveSessions(session); err != nil {
+	if err := term.Current().Save(session); err != nil {
 		return fmt.Errorf("saving %s: %w", session, err)
 	}
 	if !opensWindows(SessionFile(cfg, session)) {

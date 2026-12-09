@@ -96,7 +96,7 @@ func TestLaunchPopup(t *testing.T) {
 		switch {
 		case c.refuse == "" && err != nil:
 			t.Errorf("%s: %v", c.name, err)
-		case c.refuse != "" && (!errors.As(err, &refused) || err.Error() != "opened an overlay, as kitty could not open a "+c.kind+": kitten @ launch: "+c.refuse):
+		case c.refuse != "" && (!errors.As(err, &refused) || err.Error() != "opened an overlay, as the terminal could not open a "+c.kind+": kitten @ launch: "+c.refuse):
 			t.Errorf("%s: error %v", c.name, err)
 		}
 	}

@@ -217,7 +217,44 @@ type Terminal interface {
 	// Launch opens a pane as l says, and is its ID, 0 when the terminal cannot say, as kitty cannot of a
 	// launch action.
 	Launch(l Launch) (ID, error)
+	// Popup runs this kspaces with args, such as `new ROOT`, in a popup for the pane from, as p says,
+	// marked with the variable mark, kspaces_form or kspaces_picker. A popup the terminal could not open as
+	// p says opens over from, and the error is a *PopupRefused.
+	Popup(p Popup, from ID, mark string, args ...string) error
+	// ScreenSize is how many columns and lines of the pane's cells fit its screen.
+	ScreenSize(pane ID) (columns, lines int, err error)
+	// Background runs this kspaces with args with no pane, so it outlives the one that started it.
+	Background(args ...string) error
+	// Switch shows the session, restoring it from file, the one it is saved in, when it has no panes.
+	Switch(session, file string) error
+	// Save saves the sessions to their files now, for kspaces to keep them, see spaces.KeepSession.
+	Save(sessions ...string) error
 }
+
+// Popup is where a form or the picker opens.
+type Popup struct {
+	// Panel opens it in a window of its own, centered on the screen, Columns by Lines cells, rather than
+	// over the pane it is for.
+	Panel          bool
+	Columns, Lines int
+	// Float opens it floating over the tab of the pane it is for, Size big: COLUMNSxLINES, each in cells or
+	// a percentage of the tab.
+	Float bool
+	Size  string
+}
+
+// PopupRefused is Popup's error when the terminal could not open a panel or a float, the Kind, and the
+// popup opened over the pane instead.
+type PopupRefused struct {
+	Kind string
+	Err  error
+}
+
+func (e *PopupRefused) Error() string {
+	return "opened an overlay, as the terminal could not open a " + e.Kind + ": " + e.Err.Error()
+}
+
+func (e *PopupRefused) Unwrap() error { return e.Err }
 
 // current is the terminal Use set.
 var current Terminal
