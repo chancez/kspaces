@@ -14,6 +14,7 @@ import (
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/interact"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
@@ -304,6 +305,6 @@ func RemoveWorktrees(cfg config.Config, paths []string, opts map[string]spaces.R
 		title = "Could not remove the worktrees"
 	}
 	msg := strings.Join(failed, "\n")
-	_ = kitty.ShowError(title, msg)
+	_ = term.Current().ShowError(title, msg)
 	return errors.New(msg)
 }

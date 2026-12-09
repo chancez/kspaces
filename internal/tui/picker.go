@@ -17,6 +17,7 @@ import (
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -235,7 +236,7 @@ type picker struct {
 	// zones are where the last frame drew marked spans, by id.
 	zones  map[string][]look.Zone
 	screen pickScreen
-	// getText fetches a window's screen, kitty.ScreenText but in tests.
+	// getText fetches a window's screen, term.Current().ScreenText but in tests.
 	getText func(window int) (string, error)
 }
 
@@ -246,7 +247,7 @@ func newPicker(self int, scope PickScope) *picker {
 	th := look.New(true)
 	input := newInput(th, th.SearchPrompt())
 	input.Focus()
-	m := &picker{th: th, self: self, input: input, getText: kitty.ScreenText}
+	m := &picker{th: th, self: self, input: input, getText: term.Current().ScreenText}
 	m.setScope(scope)
 	return m
 }

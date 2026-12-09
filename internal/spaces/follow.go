@@ -11,6 +11,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A session's space changing moves the windows that show it: a session moved with the provider, as `cm space
@@ -120,15 +121,15 @@ func sharesTab(data []kitty.OSWindow, id int) bool {
 // reopenWindow.
 func moveWindow(cfg config.Config, st kitty.State, m spaceMove) error {
 	_, open := st.Sessions[m.Target.Session]
-	if !open && !opensAfresh(cfg, st, m.Target) || kitty.SetWindowSession(m.Window, m.Target.Session) != nil {
+	if !open && !opensAfresh(cfg, st, m.Target) || term.Current().MovePane(m.Window, m.Target.Session) != nil {
 		return reopenWindow(cfg, st, m)
 	}
 	if m.Shared {
-		if err := kitty.DetachWindow(m.Window, !m.Focused); err != nil {
+		if err := term.Current().DetachPane(m.Window, !m.Focused); err != nil {
 			return err
 		}
 	}
-	return kitty.SetWindowVars(m.Window, movedVars(m.Target.Session)...)
+	return term.Current().MarkPane(m.Window, movedVars(m.Target.Session)...)
 }
 
 // reopenWindow opens m's session in its target and closes the window it was in. The keyboard goes to the new
@@ -149,10 +150,10 @@ func reopenWindow(cfg config.Config, st kitty.State, m spaceMove) error {
 			return fmt.Errorf("opening %s: %w", m.Session.Name, err)
 		}
 	}
-	if err := kitty.SetWindowVar(m.Window, kitty.KeepVar, string(KeepClosed)); err != nil {
+	if err := term.Current().MarkPane(m.Window, kitty.KeepVar+"="+string(KeepClosed)); err != nil {
 		return err
 	}
-	return kitty.CloseWindow(m.Window)
+	return term.Current().ClosePane(m.Window)
 }
 
 // behindActions is the launch that opens s in wt's session without switching to it: a tab with --keep-focus,

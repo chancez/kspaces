@@ -9,6 +9,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // The provider's sessions with no window, see provider.go, as the sidebar lists them: by space, then by
@@ -118,7 +119,7 @@ func OpenSession(cfg config.Config, st kitty.State, wt Worktree, s ProviderSessi
 	}
 	if st.Home != 0 {
 		// As OpenWorktree, so coming back to this tab lands on its own window rather than the sidebar.
-		if err := kitty.FocusWindow(st.Home); err != nil {
+		if err := term.Current().Focus(st.Home); err != nil {
 			return err
 		}
 	}

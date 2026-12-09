@@ -8,6 +8,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Removing a space ends what kspaces holds of it: the kitty sessions of its worktrees, or of a topic
@@ -163,7 +164,7 @@ func RemoveSpace(cfg config.Config, ref string, fate Fate) error {
 	for _, s := range r.Sessions {
 		if state.Windows[s] > 0 {
 			if fate == FateLeave {
-				errs = append(errs, kitty.SetSessionVar(s, kitty.KeepVar, string(KeepClosed)))
+				errs = append(errs, term.Current().MarkSession(s, kitty.KeepVar, string(KeepClosed)))
 			}
 			if err := CloseSession(s); err != nil {
 				errs = append(errs, err)

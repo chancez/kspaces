@@ -9,6 +9,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui"
 )
 
@@ -244,7 +245,7 @@ removes, ending its sessions there, or a repository, which it forgets, leaving t
 			}
 			err = tui.RunRemoveSpace(cmd.Context(), cfg, args[0], yes, fate)
 			if err != nil && yes {
-				_ = kitty.ShowError("Could not remove the space", err.Error())
+				_ = term.Current().ShowError("Could not remove the space", err.Error())
 			}
 			return err
 		},

@@ -12,6 +12,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/interact"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
@@ -134,7 +135,7 @@ type popup struct {
 	busy, done bool
 	// acted is kitty.Acted, but in tests.
 	acted func() bool
-	// focus is kitty.FocusWindow, but in tests.
+	// focus is term.Current().Focus, but in tests.
 	focus func(id int) error
 	// self is the panel's own window.
 	self int
@@ -155,7 +156,7 @@ func (m *picker) fillsPopup() {}
 
 func newPopup(inner popupModel, from int) *popup {
 	return &popup{
-		inner: inner, from: from, focused: true, acted: kitty.Acted, focus: kitty.FocusWindow, self: kitty.SelfWindowID(),
+		inner: inner, from: from, focused: true, acted: kitty.Acted, focus: term.Current().Focus, self: kitty.SelfWindowID(),
 		th: look.New(true),
 	}
 }

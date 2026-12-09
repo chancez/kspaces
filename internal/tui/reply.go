@@ -11,6 +11,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -48,7 +49,7 @@ type sentMsg struct{ err error }
 func newReplyForm(window int, session, title string) *replyForm {
 	th := look.New(true)
 	f := &replyForm{th: th, window: window, session: session, title: title, in: newTextField(th, "Enter alone sends Enter"),
-		getText: kitty.ScreenText, send: kitty.SendText}
+		getText: term.Current().ScreenText, send: term.Current().SendText}
 	f.in.Focus()
 	return f
 }
@@ -217,7 +218,7 @@ func (f *replyForm) restore(d map[string]string) tea.Cmd {
 // else runs the reply form, meant for a kitty popup.
 func RunReply(ctx context.Context, window int, text *string, noEnter bool) error {
 	if text != nil {
-		return kitty.SendText(window, *text, !noEnter)
+		return term.Current().SendText(window, *text, !noEnter)
 	}
 	data, err := kitty.ListWindows()
 	if err != nil {

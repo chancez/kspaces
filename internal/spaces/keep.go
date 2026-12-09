@@ -14,6 +14,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Keeping a session closes its windows so that opening it again brings them back. Its saved file keeps its
@@ -206,12 +207,12 @@ func settleKept(cfg config.Config, st *ProviderState, data []kitty.OSWindow, now
 		keep := len(shelved) > 0 || !told && !hasWindows(data, name)
 		logs.Debug("settling a session left keeping", "session", name, "mode", string(k.Mode), "kept", keep)
 		if keep {
-			errs = append(errs, setKept(cfg.SessionsDir, name, &Kept{Mode: k.Mode.Settled(), Handles: shelved}), kitty.CloseSession(name))
+			errs = append(errs, setKept(cfg.SessionsDir, name, &Kept{Mode: k.Mode.Settled(), Handles: shelved}), term.Current().CloseSession(name))
 			continue
 		}
 		// Unmarked first: listed no longer, a marked window would be left out of what the provider is told.
 		if hasWindows(data, name) {
-			errs = append(errs, kitty.SetSessionVar(name, kitty.KeepVar, ""))
+			errs = append(errs, term.Current().MarkSession(name, kitty.KeepVar, ""))
 		}
 		errs = append(errs, setKept(cfg.SessionsDir, name, nil))
 	}
@@ -296,10 +297,10 @@ func keepSession(cfg config.Config, session string, mode KeepMode, ask bool, the
 	// Marked before the provider ends anything: a window whose program ends closes on its own, and the saver
 	// and whatever ends a window's multiplexer session as it closes have to see it is kept by then.
 	undo := func(err error) error {
-		_ = kitty.SetSessionVar(session, kitty.KeepVar, "")
+		_ = term.Current().MarkSession(session, kitty.KeepVar, "")
 		return errors.Join(err, setKept(cfg.SessionsDir, session, nil))
 	}
-	if err := kitty.SetSessionVar(session, kitty.KeepVar, string(mode)); err != nil {
+	if err := term.Current().MarkSession(session, kitty.KeepVar, string(mode)); err != nil {
 		return undo(err)
 	}
 	if keeps {
@@ -316,7 +317,7 @@ func keepSession(cfg config.Config, session string, mode KeepMode, ask bool, the
 		done = then()
 	}
 	// Windows that went as their sessions ended are closed already: --ignore-no-match.
-	return errors.Join(done, kitty.CloseSession(session))
+	return errors.Join(done, term.Current().CloseSession(session))
 }
 
 // setKept lists session in the sessions directory dir as k, or not with k nil, the rest of the list as it
@@ -385,7 +386,7 @@ func unkeep(cfg config.Config, session string) error {
 func CloseSessionAs(cfg config.Config, session string, mode KeepMode, fate Fate) error {
 	if fate == "" {
 		if mode == "" {
-			return kitty.CloseSession(session)
+			return term.Current().CloseSession(session)
 		}
 		return KeepSession(cfg, session, mode)
 	}
@@ -426,8 +427,8 @@ func CloseSessionAs(cfg config.Config, session string, mode KeepMode, fate Fate)
 	if mode != "" {
 		return keepSession(cfg, session, mode, keeps, end)
 	}
-	if err := kitty.SetSessionVar(session, kitty.KeepVar, string(KeepClosed)); err != nil {
+	if err := term.Current().MarkSession(session, kitty.KeepVar, string(KeepClosed)); err != nil {
 		return err
 	}
-	return errors.Join(end(), kitty.CloseSession(session))
+	return errors.Join(end(), term.Current().CloseSession(session))
 }

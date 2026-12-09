@@ -7,6 +7,7 @@ import (
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/interact"
 )
 
@@ -404,7 +405,7 @@ var (
 		Run: func(m *sidebar, s tabSubject) tea.Cmd {
 			p, self := m.poller, m.self
 			return func() tea.Msg {
-				if err := kitty.CloseTab(s.tab); err != nil {
+				if err := term.Current().CloseTab(s.tab); err != nil {
 					return failedMsg{err}
 				}
 				return relistedMsg{p.Windows().View(self)}

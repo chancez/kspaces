@@ -13,6 +13,7 @@ import (
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // OpenOptions are how OpenWorktree opens a session with no windows.
@@ -61,7 +62,7 @@ func openWorktree(cfg config.Config, st kitty.State, wt Worktree, opts OpenOptio
 	if st.Home != 0 {
 		// Hand this tab's focus back to its own window before leaving, so coming back to the tab lands
 		// there rather than in the sidebar, which took focus when it was clicked or focused to pick.
-		if err := kitty.FocusWindow(st.Home); err != nil {
+		if err := term.Current().Focus(st.Home); err != nil {
 			return err
 		}
 		// The sidebar's own session: stay in this tab rather than jumping to wherever it was last used.
@@ -198,7 +199,7 @@ func gotoSession(path string) error {
 // its session first, for the same reason as gotoSession.
 func OpenWindow(cfg config.Config, st kitty.State, id int, session string) error {
 	if st.Home != 0 && st.Home != id {
-		if err := kitty.FocusWindow(st.Home); err != nil {
+		if err := term.Current().Focus(st.Home); err != nil {
 			return err
 		}
 	}
@@ -207,7 +208,7 @@ func OpenWindow(cfg config.Config, st kitty.State, id int, session string) error
 			return err
 		}
 	}
-	return kitty.FocusWindow(id)
+	return term.Current().Focus(id)
 }
 
 // OpenKeptTab opens wt, another host's copy with no windows here, with all the tabs its host keeps of it,
@@ -222,7 +223,7 @@ func OpenKeptTab(cfg config.Config, st kitty.State, wt Worktree, index int) erro
 		return err
 	}
 	if tabs := now.Tabs[wt.Session]; index >= 0 && index < len(tabs) {
-		return kitty.FocusWindow(tabs[index].Window)
+		return term.Current().Focus(tabs[index].Window)
 	}
 	return nil
 }
@@ -327,7 +328,7 @@ func Leave(st kitty.State) error {
 	if st.Home == 0 {
 		return nil
 	}
-	return kitty.FocusWindow(st.Home)
+	return term.Current().Focus(st.Home)
 }
 
 // From is the tab the new worktree form starts on: a branch, a PR to check out, or an issue to create
@@ -474,7 +475,7 @@ const closeWait = 10 * time.Second
 // CloseSession closes every window of session and waits until kitty has: it closes them after answering,
 // and what kitty.conf runs as each closes, such as ending a multiplexer session, runs then.
 func CloseSession(session string) error {
-	if err := kitty.CloseSession(session); err != nil {
+	if err := term.Current().CloseSession(session); err != nil {
 		return err
 	}
 	return WaitClosed(session)

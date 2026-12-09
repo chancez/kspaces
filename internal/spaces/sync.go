@@ -18,6 +18,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Sharing a copy's layout, see shared.go, is a pass at each poll: it captures the panes of every copy with
@@ -138,10 +139,10 @@ func (liveShared) Launch(session string, args []string) (int, error) {
 func (liveShared) GotoLayout(id int, layout string) error { return kitty.GotoLayout(id, layout) }
 
 func (liveShared) Close(id int) error {
-	if err := kitty.SetWindowVar(id, kitty.KeepVar, string(KeepClosed)); err != nil {
+	if err := term.Current().MarkPane(id, kitty.KeepVar+"="+string(KeepClosed)); err != nil {
 		return err
 	}
-	return kitty.CloseWindow(id)
+	return term.Current().ClosePane(id)
 }
 
 // errBusy is a pass another sidebar of the kitty is running.

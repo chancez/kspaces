@@ -186,3 +186,41 @@ func StateOf(snap Snapshot, self, from ID) State {
 	status.Sort(st.Statuses)
 	return st
 }
+
+// Terminal is what kspaces has the terminal it runs on do. See docs/term.md.
+type Terminal interface {
+	// Focus gives the pane the keyboard, showing its session.
+	Focus(pane ID) error
+	// CloseSession, CloseTab and ClosePane close what they say, as closing them by hand would, so what runs
+	// as each pane closes runs for it, such as ending its cm session.
+	CloseSession(session string) error
+	CloseTab(tab ID) error
+	ClosePane(pane ID) error
+	// MarkSession sets the variable key to value on every pane of session, or unsets it when value is
+	// empty. MarkPane sets vars, each KEY=VALUE, or KEY to unset it, on the pane.
+	MarkSession(session, key, value string) error
+	MarkPane(pane ID, vars ...string) error
+	// MoveSession moves every tab of the session from to the session to. MovePane moves the pane to the
+	// session, its tab too when no other pane of it stays in another, and DetachPane moves it to a tab of
+	// its own, the keyboard going along unless keepFocus.
+	MoveSession(from, to string) error
+	MovePane(pane ID, session string) error
+	DetachPane(pane ID, keepFocus bool) error
+	// SendText types text into the pane, then Enter with enter. ScreenText is what the pane shows, its
+	// colors and styles as SGR sequences.
+	SendText(pane ID, text string, enter bool) error
+	ScreenText(pane ID) (string, error)
+	// ClearStatus removes the program status records of panes in states, or in any state with none.
+	ClearStatus(panes []ID, states ...string) error
+	// ShowError shows an error, for a process with no pane of its own to show it in.
+	ShowError(title, msg string) error
+}
+
+// current is the terminal Use set.
+var current Terminal
+
+// Use has kspaces drive t, for this process.
+func Use(t Terminal) { current = t }
+
+// Current is the terminal kspaces drives, see Use.
+func Current() Terminal { return current }

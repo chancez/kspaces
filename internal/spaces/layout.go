@@ -6,6 +6,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // LayoutRun is a configured layout to open in a worktree.
@@ -91,7 +92,7 @@ func (k *liveKitty) Launch(args []string) (int, error) {
 }
 
 func (*liveKitty) GotoLayout(id int, layout string) error { return kitty.GotoLayout(id, layout) }
-func (*liveKitty) FocusWindow(id int) error               { return kitty.FocusWindow(id) }
+func (*liveKitty) FocusWindow(id int) error               { return term.Current().Focus(id) }
 func (*liveKitty) Action(args ...string) error            { return kitty.Action(args...) }
 
 // OpenLayout adds lr's tabs to wt's session, a worktree of space, and switches to it, see buildLayout; st

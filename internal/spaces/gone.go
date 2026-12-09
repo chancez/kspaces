@@ -4,11 +4,11 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"regexp"
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A space renamed or removed on its host is so for every machine showing it, the host too: each kitty's
@@ -117,18 +117,17 @@ type liveGone struct{ windows []kitty.OSWindow }
 func (k liveGone) Windows(session string) int { return len(windowsOf(k.windows, session)) }
 
 func (liveGone) Move(session, to, space string) bool {
-	match := "session:^" + regexp.QuoteMeta(session) + "$"
-	if err := kitty.SetSession(match, to); err != nil {
+	if err := term.Current().MoveSession(session, to); err != nil {
 		return false
 	}
 	// What a launch wrapper reads, for the windows' new tabs and splits.
-	_ = kitty.SetSessionVar(to, "kspaces_space", space)
+	_ = term.Current().MarkSession(to, "kspaces_space", space)
 	return true
 }
 
 func (liveGone) Close(session string) error {
-	if err := kitty.SetSessionVar(session, kitty.KeepVar, string(KeepClosed)); err != nil {
+	if err := term.Current().MarkSession(session, kitty.KeepVar, string(KeepClosed)); err != nil {
 		return err
 	}
-	return kitty.CloseSession(session)
+	return term.Current().CloseSession(session)
 }

@@ -89,10 +89,14 @@ type Terminal interface {
 	Background(argv []string) error
 	ShowError(title, msg string) error
 
-	Close(t Target) error                    // a session, a tab or a pane
-	Mark(t Target, vars ...string) error     // KEY=VALUE, or KEY to unset
+	CloseSession(session string) error
+	CloseTab(tab ID) error
+	ClosePane(pane ID) error
+	MarkSession(session, key, value string) error
+	MarkPane(pane ID, vars ...string) error  // KEY=VALUE, or KEY to unset
 	MoveSession(from, to string) error
-	MovePane(pane ID, session string, ownTab, keepFocus bool) error
+	MovePane(pane ID, session string) error
+	DetachPane(pane ID, keepFocus bool) error
 
 	SendText(pane ID, text string, enter bool) error
 	ScreenText(pane ID) (string, error)
@@ -162,9 +166,9 @@ Each step builds, passes the tests and can merge on its own.
 1. Model. Add internal/term with Snapshot, State and StateOf. kitty turns `ls` into a Snapshot.
    `kitty.State` becomes an alias of `term.State`, so nothing else changes. Rex goes on answering `ls`
    until it builds its own Snapshot in step 5.
-2. Acting. Add the Terminal interface, without Launch and Popup, and a fake for tests. Move the close,
-   focus, mark, move, text, status and error calls in spaces, tui and cli onto it.
-3. Launching. buildLayout, RunCommand, OpenShell, the first tab, another host's tab, follow, adopt and
+2. Acting. Add the Terminal interface, without Launch and Popup. Move the close, focus, mark, move,
+   text, status and error calls in spaces, tui and cli onto it. kitty is the terminal unless one is set.
+3. Launching, and a fake Terminal for tests. buildLayout, RunCommand, OpenShell, the first tab, another host's tab, follow, adopt and
    layout sync build Launch values. kitty renders them, Rex calls its API. Tests that assert launch
    strings assert Launch values, and kitty's rendering gets tests of its own.
 4. Popups and saved sessions: Popup, Background, and the Sessions interface, Rex's session files

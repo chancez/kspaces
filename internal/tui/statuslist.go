@@ -8,8 +8,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -51,7 +51,7 @@ func finished(all []status.Status) []int {
 func (m *sidebar) clearCmd(ids []int, states ...string) tea.Cmd {
 	self, p := m.self, m.poller
 	return func() tea.Msg {
-		if err := kitty.ClearStatus(ids, states...); err != nil {
+		if err := term.Current().ClearStatus(ids, states...); err != nil {
 			return failedMsg{err}
 		}
 		return p.Poll().View(self)

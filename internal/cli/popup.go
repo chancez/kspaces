@@ -9,6 +9,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // fromFlag is the --from of a command whose form a kspaces.conf action opens, as pick's is, with the
@@ -51,7 +52,7 @@ func (a *app) popupFor(from int, open func(config.Config, kitty.State) error) er
 		return nil
 	}
 	if err != nil {
-		_ = kitty.ShowError("kspaces", err.Error())
+		_ = term.Current().ShowError("kspaces", err.Error())
 	}
 	return err
 }
