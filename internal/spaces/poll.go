@@ -151,6 +151,10 @@ func (sh Shared) View(self int) Snapshot {
 	st := kitty.StateOf(sh.Windows, self)
 	spaces = arrangeSpaces(spaces, sh.AdHoc, "")
 	topics := topicSpaces(sh.Provider, spaces)
+	// kitty always has its default session, its startup session's; on Rex it is there to open, like it.
+	if !kitty.Kitty() && !slices.Contains(topics, defaultSpace) {
+		topics = append(topics, defaultSpace)
+	}
 	saved := make(map[string]bool, len(sh.Saved))
 	for _, name := range sh.Saved {
 		saved[name] = true

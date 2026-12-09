@@ -301,3 +301,30 @@ func TestPollerSessionsUsesPushed(t *testing.T) {
 		t.Errorf("asked %q, want %q", asked, want)
 	}
 }
+
+// stubTerminal stands in for kitty as another terminal would, answering nothing.
+type stubTerminal struct{}
+
+func (stubTerminal) Remote(...string) ([]byte, error) { return []byte("[]"), nil }
+func (stubTerminal) Self() int                        { return 0 }
+
+// On a terminal other than kitty, which always has its default session, the default session is there to
+// open.
+func TestViewDefaultOffKitty(t *testing.T) {
+	cfg := config.Config{}
+	sh := Shared{Config: &cfg}
+	names := func(spaces []Space) []string {
+		var out []string
+		for _, s := range spaces {
+			out = append(out, s.Name)
+		}
+		return out
+	}
+	got := [][]string{names(sh.View(0).Others)}
+	kitty.UseTerminal(stubTerminal{})
+	defer kitty.UseTerminal(nil)
+	got = append(got, names(sh.View(0).Others))
+	if want := [][]string{nil, {"default"}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("others %q, want %q", got, want)
+	}
+}
