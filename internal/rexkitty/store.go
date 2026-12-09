@@ -32,6 +32,9 @@ type store struct {
 	// when each was reported: only the program can clear what it reported in Rex, so kspaces leaves out a
 	// record cleared until it is reported again, see Terminal.clearStatus.
 	Cleared map[string]map[string]time.Time `json:"cleared,omitempty"`
+	// Closed are the cm sessions whose panes closed on Rex, by name, with when: a session kitty saved opens
+	// on Rex without them, see TakeOver, as kitty's would once kitty saved it again.
+	Closed map[string]time.Time `json:"closed,omitempty"`
 	// Hidden is the sidebar hidden everywhere, so the daemon docks none, see Toggle.
 	Hidden bool `json:"hidden,omitempty"`
 }
@@ -144,6 +147,9 @@ func update(f func(*store)) error {
 	}
 	if s.Cleared == nil {
 		s.Cleared = map[string]map[string]time.Time{}
+	}
+	if s.Closed == nil {
+		s.Closed = map[string]time.Time{}
 	}
 	f(&s)
 	return writeJSON("store.json", s)

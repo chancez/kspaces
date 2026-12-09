@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -235,6 +236,18 @@ func (t *Terminal) TakeOver(name, path string) (bool, error) {
 	if err != nil || len(tabs) == 0 {
 		return false, err
 	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return false, err
+	}
+	saved, err := loadStore()
+	if err != nil {
+		return false, err
+	}
+	tabs, focusTab = withoutClosed(tabs, focusTab, saved.Closed, info.ModTime())
+	if len(tabs) == 0 {
+		return false, nil
+	}
 	live, err := listCM(ctx)
 	if err != nil {
 		return false, err
@@ -307,6 +320,7 @@ func (t *Terminal) TakeOver(name, path string) (bool, error) {
 					}
 				}
 				st.Vars[id] = vars
+				delete(st.Closed, made[i].names[j])
 				st.Cmdlines[id] = []string{"cm", "attach", made[i].names[j]}
 				if c := cmp.Or(made[i].panes[j].Cwd, tabs[i].Cwd); c != "" {
 					st.Cwds[id] = c
@@ -322,6 +336,27 @@ func (t *Terminal) TakeOver(name, path string) (bool, error) {
 	}
 	t.last = nil
 	return true, t.show(ctx, res.SessionID)
+}
+
+// withoutClosed are tabs without the windows of cm sessions that closed on Rex since kitty saved them, at
+// saved, and without the tabs that leaves empty, with the index of focus among them, 0 when it went.
+func withoutClosed(tabs []kittyTab, focus int, closed map[string]time.Time, saved time.Time) ([]kittyTab, int) {
+	var out []kittyTab
+	newFocus := 0
+	for i, tab := range tabs {
+		tab.Windows = slices.DeleteFunc(slices.Clone(tab.Windows), func(w kittyWindow) bool {
+			at, ok := closed[w.Vars[sessionVar]]
+			return ok && at.After(saved)
+		})
+		if len(tab.Windows) == 0 {
+			continue
+		}
+		if i == focus {
+			newFocus = len(out)
+		}
+		out = append(out, tab)
+	}
+	return out, newFocus
 }
 
 // tabLayout is tab's windows as a Rex layout, block giving each window's block by its index in Windows,

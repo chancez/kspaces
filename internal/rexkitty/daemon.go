@@ -12,6 +12,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/owners"
 	"github.com/chancez/kspaces/internal/rex"
@@ -178,6 +179,16 @@ func (d Daemon) Run(ctx context.Context) error {
 					if name == "block_closed" || name == "window_closed" {
 						closed[id] = true
 					}
+					if name == "block_closed" {
+						var p struct {
+							BlockID string `json:"block_id"`
+						}
+						if json.Unmarshal(ev.Payload.Event.Payload, &p) == nil && p.BlockID != "" {
+							if err := closedCM(p.BlockID, time.Now()); err != nil {
+								logs.Error("recording a closed cm pane", err)
+							}
+						}
+					}
 					settle.Reset(150 * time.Millisecond)
 				}
 			}
@@ -189,6 +200,16 @@ func (d Daemon) Run(ctx context.Context) error {
 		case <-time.After(2 * time.Second):
 		}
 	}
+}
+
+// closedCM records the cm session the block showed as closed on Rex at now, unless kspaces kept the block
+// to open again.
+func closedCM(block string, now time.Time) error {
+	return update(func(st *store) {
+		if v := st.Vars[block]; v[sessionVar] != "" && v[kitty.KeepVar] == "" {
+			st.Closed[v[sessionVar]] = now
+		}
+	})
 }
 
 // Toggle hides the sidebar in every session, closing each, or shows it again, docking it in the sessions

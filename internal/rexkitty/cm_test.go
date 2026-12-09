@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
+
+	"github.com/chancez/kspaces/internal/kitty"
 )
 
 // kittyFile is a kitty session file as kitty's session saver writes one: a tab of a split, the window on
@@ -147,5 +150,58 @@ func TestShellWords(t *testing.T) {
 	}
 	if _, err := shellWords(`$'open`); err == nil {
 		t.Error("an unterminated $' did not fail")
+	}
+}
+
+// A cm pane closed on Rex since kitty saved its session stays closed: its window goes, and a tab left with
+// none goes too; one closed before kitty saved the file again is back.
+func TestWithoutClosed(t *testing.T) {
+	saved := time.Unix(100, 0)
+	win := func(cm string) kittyWindow { return kittyWindow{ID: -1, Vars: map[string]string{sessionVar: cm}} }
+	tabs := []kittyTab{
+		{Title: "one", Windows: []kittyWindow{win("a"), win("b")}},
+		{Title: "two", Windows: []kittyWindow{win("c")}},
+		{Title: "three", Windows: []kittyWindow{win("d")}},
+	}
+	closed := map[string]time.Time{"a": time.Unix(200, 0), "c": time.Unix(200, 0), "d": time.Unix(50, 0)}
+	tabs2, focus := withoutClosed(tabs, 2, closed, saved)
+	want := []kittyTab{
+		{Title: "one", Windows: []kittyWindow{win("b")}},
+		{Title: "three", Windows: []kittyWindow{win("d")}},
+	}
+	if !reflect.DeepEqual(tabs2, want) || focus != 1 {
+		t.Errorf("got %+v focus %d\nwant %+v focus 1", tabs2, focus, want)
+	}
+	// The focused tab gone, the first is.
+	if _, focus := withoutClosed(tabs, 1, closed, saved); focus != 0 {
+		t.Errorf("focus %d, want 0", focus)
+	}
+	if !reflect.DeepEqual(tabs[0].Windows, []kittyWindow{win("a"), win("b")}) {
+		t.Errorf("tabs changed: %+v", tabs)
+	}
+}
+
+// A closed block's cm session is recorded closed, unless kspaces kept it, or it showed none.
+func TestClosedCM(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := update(func(st *store) {
+		st.Vars["b1"] = map[string]string{sessionVar: "kitty.1"}
+		st.Vars["b2"] = map[string]string{sessionVar: "kitty.2", kitty.KeepVar: "closed"}
+		st.Vars["b3"] = map[string]string{"kspaces": "1"}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(100, 0)
+	for _, b := range []string{"b1", "b2", "b3", "gone"} {
+		if err := closedCM(b, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, err := loadStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]time.Time{"kitty.1": now}; !reflect.DeepEqual(st.Closed, want) {
+		t.Errorf("closed %v, want %v", st.Closed, want)
 	}
 }
