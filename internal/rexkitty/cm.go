@@ -162,6 +162,19 @@ type cmSession struct {
 	Title string   `json:"title"`
 }
 
+// showsLive says whether a window of tabs shows a cm session of live that attaching to goes on with: one
+// running or shelved, not one that exited or died.
+func showsLive(tabs []kittyTab, live map[string]cmSession) bool {
+	for _, tab := range tabs {
+		for _, w := range tab.Windows {
+			if s, ok := live[w.Vars[sessionVar]]; ok && (s.State == "running" || s.State == "shelved") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // listCM is cm's sessions, by each name they go by.
 func listCM(ctx context.Context) (map[string]cmSession, error) {
 	out, err := exec.CommandContext(ctx, "cm", "list", "--json").Output()
@@ -252,15 +265,7 @@ func (t *Terminal) TakeOver(name, path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	alive := false
-	for _, tab := range tabs {
-		for _, w := range tab.Windows {
-			if s, ok := live[w.Vars[sessionVar]]; ok && s.State != "" {
-				alive = true
-			}
-		}
-	}
-	if !alive {
+	if !showsLive(tabs, live) {
 		return false, nil
 	}
 	space, worktree := spaceOf(name)

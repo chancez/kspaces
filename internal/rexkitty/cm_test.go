@@ -205,3 +205,22 @@ func TestClosedCM(t *testing.T) {
 		t.Errorf("closed %v, want %v", st.Closed, want)
 	}
 }
+
+// A kitty session is taken over only for a cm session still running or shelved: one whose shell exited
+// opens the session afresh.
+func TestShowsLive(t *testing.T) {
+	tabs := []kittyTab{{Windows: []kittyWindow{{Vars: map[string]string{sessionVar: "a"}}, {Vars: map[string]string{sessionVar: "b"}}}}}
+	var got []bool
+	for _, states := range [][2]string{{"exited", "dead"}, {"exited", "running"}, {"shelved", ""}, {"", ""}} {
+		live := map[string]cmSession{}
+		for i, st := range states {
+			if st != "" {
+				live[string(rune('a'+i))] = cmSession{State: st}
+			}
+		}
+		got = append(got, showsLive(tabs, live))
+	}
+	if want := []bool{false, true, true, false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
