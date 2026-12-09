@@ -283,6 +283,16 @@ func (m *sidebar) sessionsPoll() tea.Cmd {
 	}
 }
 
+// latestPoll polls with the host data the host loaded last, see spaces.Poller.Latest, as the sidebar
+// starts.
+func (m *sidebar) latestPoll() tea.Cmd {
+	p, self := m.poller, m.self
+	return func() tea.Msg {
+		defer logPanic("sidebar poll")
+		return p.Latest().View(self)
+	}
+}
+
 // poll loads, on the timer.
 func (m *sidebar) poll() tea.Cmd {
 	p, self := m.poller, m.self
@@ -326,7 +336,8 @@ func tick() tea.Cmd {
 
 // Init asks the terminal for its background too, which picks the controls' shade, see look.roles.
 func (m *sidebar) Init() tea.Cmd {
-	return tea.Batch(m.poll(), tick(), checkGlue, tea.RequestBackgroundColor)
+	// What the host has at once first, then loaded now, in that order, so the slower one comes last.
+	return tea.Batch(tea.Sequence(m.latestPoll(), m.poll()), tick(), checkGlue, tea.RequestBackgroundColor)
 }
 
 // The cursor runs over the spaces rows first, then the status entries: index i is m.rows[i] below

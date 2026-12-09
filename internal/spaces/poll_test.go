@@ -127,6 +127,29 @@ func TestPollerHostDataOnRex(t *testing.T) {
 	}
 }
 
+// A sidebar starting draws what the host loaded last, rather than waiting for it to load again; then
+// polls as ever. A host that cannot say loads now.
+func TestPollerLatest(t *testing.T) {
+	cfg := config.Config{}
+	h := &fakeHost{data: HostData{Config: &cfg, Spaces: []sharedSpace{{Name: "gr", Root: "/src/gr"}}}}
+	p := newPoller(func(pu *HostData) Shared { return loadShared(h, pu) })
+	p.latest = func() (HostData, error) { return h.Load(false) }
+	latest := p.Latest()
+	p.Poll()
+	if got, want := h.fresh, []bool{false, true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("loads asked fresh %v, want %v", got, want)
+	}
+	if want := (Shared{Config: &cfg, Spaces: h.data.Spaces, Keeping: map[string]KeepMode{}}); !reflect.DeepEqual(latest, want) {
+		t.Errorf("Latest = %+v, want %+v", latest, want)
+	}
+	h.fresh = nil
+	p.latest = func() (HostData, error) { return HostData{}, errors.New("no server") }
+	p.Latest()
+	if got, want := h.fresh, []bool{true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("with no latest, loads asked fresh %v, want %v", got, want)
+	}
+}
+
 // fakeHost is a Host whose loads are data, or err.
 type fakeHost struct {
 	// Host is nil: what the tests do not ask of a host is not there.
@@ -134,10 +157,13 @@ type fakeHost struct {
 	data  HostData
 	err   error
 	loads int
+	// fresh is what each load asked, in turn.
+	fresh []bool
 }
 
-func (h *fakeHost) Load(bool) (HostData, error) {
+func (h *fakeHost) Load(fresh bool) (HostData, error) {
 	h.loads++
+	h.fresh = append(h.fresh, fresh)
 	return h.data, h.err
 }
 

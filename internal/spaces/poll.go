@@ -230,6 +230,8 @@ type Poller struct {
 	share func(sh Shared)
 	// remotes loads the other hosts, nil for none.
 	remotes *remotes
+	// latest is the host data the host loaded last, which it has at once, see Latest; nil for none.
+	latest func() (HostData, error)
 }
 
 // NewPoller is the poller of the kitty kspaces runs in.
@@ -237,6 +239,7 @@ func NewPoller() *Poller {
 	h := ThisHost()
 	p := newPoller(func(pushed *HostData) Shared { return loadShared(h, pushed) })
 	p.refresh = h.Refresh
+	p.latest = func() (HostData, error) { return h.Load(false) }
 	p.list = kitty.ListWindows
 	p.capabilities = freshCapabilities
 	p.listSessions = listSessions
@@ -320,6 +323,20 @@ func kittyPath() string {
 // Poll loads, then lists kitty's windows, last, so they are as recent as they can be.
 func (p *Poller) Poll() Shared {
 	return p.poll(nil)
+}
+
+// Latest polls with the host data the host loaded last, rather than loading it now, which lists every
+// repository's worktrees again: for a sidebar starting, to draw at once what the host has, then poll. A
+// host that has loaded nothing yet, or cannot say, loads now.
+func (p *Poller) Latest() Shared {
+	if p.latest == nil {
+		return p.Poll()
+	}
+	hd, err := p.latest()
+	if err != nil {
+		return p.Poll()
+	}
+	return p.poll(&hd)
 }
 
 // Pushed polls with the host data a subscription pushed, rather than loading it again.
