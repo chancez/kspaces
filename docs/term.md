@@ -30,7 +30,8 @@ From an inventory of every use of internal/kitty in spaces, tui and cli:
 ```go
 package term
 
-// ID names a pane or a tab, as its terminal does: kitty's are numbers, Rex's UUIDs.
+// ID names a pane or a tab, as its terminal does: kitty's are numbers, Rex's UUIDs. An int until step 6,
+// so the steps before it change no types.
 type ID string
 
 // Snapshot is all a terminal has: its displays, each with tabs, each with panes, in order. A kitty OS
@@ -158,8 +159,9 @@ one kspaces started there would.
 
 Each step builds, passes the tests and can merge on its own.
 
-1. Model. Add internal/term with Snapshot, State and StateOf. kitty turns `ls` into a Snapshot; Rex
-   builds one from its views. `kitty.State` becomes an alias of `term.State`, so nothing else changes.
+1. Model. Add internal/term with Snapshot, State and StateOf. kitty turns `ls` into a Snapshot.
+   `kitty.State` becomes an alias of `term.State`, so nothing else changes. Rex goes on answering `ls`
+   until it builds its own Snapshot in step 5.
 2. Acting. Add the Terminal interface, without Launch and Popup, and a fake for tests. Move the close,
    focus, mark, move, text, status and error calls in spaces, tui and cli onto it.
 3. Launching. buildLayout, RunCommand, OpenShell, the first tab, another host's tab, follow, adopt and

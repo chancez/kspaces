@@ -1,0 +1,188 @@
+// Package term is what kspaces knows of the terminal it runs on, kitty or Rex, in terms of neither: its
+// displays, their tabs, and their panes, and the State kspaces reads of them. See docs/term.md.
+package term
+
+import (
+	"path/filepath"
+	"strings"
+
+	"github.com/chancez/kspaces/internal/status"
+)
+
+// ID names a pane or a tab, as its terminal numbers them.
+type ID = int
+
+// Snapshot is all a terminal has: its displays, each with tabs, each with panes, in order. A kitty OS
+// window is a display.
+type Snapshot struct {
+	Displays []Display
+}
+
+// Display is a window of the terminal's on the screen, and its tabs.
+type Display struct {
+	// Focused has the keyboard; LastFocused had it last, for when the terminal does not have it.
+	Focused     bool
+	LastFocused bool
+	Tabs        []Tab
+}
+
+// Tab is a tab of a display, and its panes.
+type Tab struct {
+	ID     ID
+	Active bool
+	Panes  []Pane
+}
+
+// Pane is a terminal of a tab.
+type Pane struct {
+	ID ID
+	// Session is the kspaces session it is in, "" for none.
+	Session string
+	Title   string
+	Cwd     string
+	// Program is what it was started with; Running what runs in its foreground, as a shell running a
+	// command reports it, nil when not known.
+	Program []string
+	Running []string
+	PID     int
+	// Vars are its variables, kspaces' own among them: its space, the kept mark, the cm session it shows.
+	Vars map[string]string
+	// Own is one of kspaces' own panes, the sidebar, a form or the picker, which shows nothing of a session.
+	Own bool
+	// Aside is kept beside the tabs rather than in one, as the sidebar is, and kitty's menu float: a pane
+	// of no session, wherever it is.
+	Aside bool
+	// Active is the pane its tab would focus.
+	Active bool
+	// FocusedAt is when it last had focus, in seconds, zero when not known.
+	FocusedAt float64
+	Statuses  []status.Record
+}
+
+// ProgramName is the name of what runs in p's foreground, else of what p was started with; empty when
+// neither is known.
+func (p Pane) ProgramName() string {
+	cmdline := p.Program
+	if len(p.Running) > 0 {
+		cmdline = p.Running
+	}
+	if len(cmdline) == 0 {
+		return ""
+	}
+	return strings.TrimPrefix(filepath.Base(cmdline[0]), "-")
+}
+
+// State is the part of a Snapshot kspaces reads, as seen from one pane.
+type State struct {
+	// For each session with panes, the one focused most recently. Switching to a session focuses it.
+	Sessions map[string]int
+	// How many panes each session with panes has, not counting the sidebar.
+	Windows map[string]int
+	// For each session with panes, when one of them, not counting the sidebar, was last focused, in
+	// seconds. Zero when the terminal gives no times.
+	Focused map[string]float64
+	// The session of the tab the pane it is seen from is in, empty when it belongs to none. The sidebar is
+	// kept in the active tab.
+	Current string
+	// The pane focused most recently in that tab, not counting the sidebar. Leaving the sidebar returns
+	// focus to it. Zero when unknown.
+	Home int
+	// The working directory of Home, empty when unknown.
+	HomeDir string
+	// Every pane that reports a program status, grouped by state, most urgent first.
+	Statuses []status.Status
+	// For each session with panes, the one whose screen shows what the session is up to: the one
+	// switching to it focuses, leaving out kspaces' own panes and the one it is seen from.
+	Screens map[string]int
+	// kspaces' own panes, the sidebar, forms and the picker, whose screens show nothing of a session.
+	Own map[int]bool
+	// Tabs are each session's tabs, in order, but those of kspaces' own panes alone.
+	Tabs map[string][]SessionTab
+}
+
+// SessionTab is a tab of a session, as the pane switching to it would focus shows it: its title, what runs
+// in its foreground, and its directory.
+type SessionTab struct {
+	ID      int
+	Window  int
+	Title   string
+	Program string
+	Cwd     string
+}
+
+// StateOf is snap as seen from the pane self, its tab the one of the pane from, or self's when from is
+// zero, as a popup is for the pane it was opened from.
+func StateOf(snap Snapshot, self, from ID) State {
+	if from == 0 {
+		from = self
+	}
+	st := State{Sessions: map[string]int{}, Windows: map[string]int{}, Screens: map[string]int{}, Own: map[int]bool{}}
+	lastFocused, screenAt, activeScreen := map[string]float64{}, map[string]float64{}, map[string]int{}
+	st.Focused = lastFocused
+	for _, d := range snap.Displays {
+		for _, tab := range d.Tabs {
+			hasFrom, session := false, ""
+			home, homeAt, homeDir := 0, 0.0, ""
+			// The tab's pane that shows it: the one its tab would focus, else the first.
+			var shows *Pane
+			for i := range tab.Panes {
+				p := &tab.Panes[i]
+				if p.ID == from {
+					hasFrom = true
+				}
+				if p.Own {
+					st.Own[p.ID] = true
+				}
+				// The sidebar follows the active tab, keeping the session it started in.
+				if p.Aside {
+					continue
+				}
+				if home == 0 || p.FocusedAt > homeAt {
+					home, homeAt, homeDir = p.ID, p.FocusedAt, p.Cwd
+				}
+				if s, ok := status.OfWindow(p.ID, p.Session, p.Title, p.Vars, p.Statuses); ok {
+					st.Statuses = append(st.Statuses, s)
+				}
+				if p.Session == "" {
+					continue
+				}
+				session = p.Session
+				st.Windows[p.Session]++
+				if t, seen := lastFocused[p.Session]; !seen || p.FocusedAt > t {
+					lastFocused[p.Session] = p.FocusedAt
+					st.Sessions[p.Session] = p.ID
+				}
+				if p.Own || p.ID == self {
+					continue
+				}
+				if shows == nil || p.Active && !shows.Active {
+					shows = p
+				}
+				// Switching to a session focuses the most recently focused, the first of equals. A terminal
+				// that gives no times leaves the active pane of the session's active tab, else its first.
+				if _, seen := st.Screens[p.Session]; !seen || p.FocusedAt > screenAt[p.Session] {
+					st.Screens[p.Session], screenAt[p.Session] = p.ID, p.FocusedAt
+				}
+				if _, seen := activeScreen[p.Session]; !seen && tab.Active && p.Active {
+					activeScreen[p.Session] = p.ID
+				}
+			}
+			if hasFrom {
+				st.Current, st.Home, st.HomeDir = session, home, homeDir
+			}
+			if shows != nil {
+				if st.Tabs == nil {
+					st.Tabs = map[string][]SessionTab{}
+				}
+				st.Tabs[shows.Session] = append(st.Tabs[shows.Session], SessionTab{ID: tab.ID, Window: shows.ID, Title: shows.Title, Program: shows.ProgramName(), Cwd: shows.Cwd})
+			}
+		}
+	}
+	for session, id := range activeScreen {
+		if screenAt[session] == 0 {
+			st.Screens[session] = id
+		}
+	}
+	status.Sort(st.Statuses)
+	return st
+}

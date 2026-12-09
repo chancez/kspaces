@@ -16,6 +16,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // dockVar is the user variable that marks a sidebar dock, so it is never mistaken for one of the
@@ -147,44 +148,11 @@ type OSWindow struct {
 	Tabs        []Tab `json:"tabs"`
 }
 
-// State is the part of `kitten @ ls` kspaces needs.
-type State struct {
-	// For each session with windows, the one focused most recently. Switching to a session focuses it.
-	Sessions map[string]int
-	// How many windows each session with windows has, not counting docks.
-	Windows map[string]int
-	// For each session with windows, when one of them, not counting docks, was last focused: kitty's
-	// last_focused_at, in seconds. Zero when kitty gives no times.
-	Focused map[string]float64
-	// The session of the tab the sidebar is in, empty when it belongs to none. The sidebar is an OS window
-	// dock, which kitty keeps in the active tab.
-	Current string
-	// The window focused most recently in the sidebar's tab, not counting docks. Leaving the sidebar returns
-	// focus to it. Zero when unknown.
-	Home int
-	// The working directory of Home, empty when unknown.
-	HomeDir string
-	// Every window that reports a program status, grouped by state, most urgent first.
-	Statuses []status.Status
-	// For each session with windows, the one whose screen shows what the session is up to: the one
-	// switching to it focuses, as goto_session picks it, leaving out kspaces' own windows and the one
-	// kspaces runs in.
-	Screens map[string]int
-	// kspaces' own windows, docks, forms and the picker, whose screens show nothing of a session.
-	Own map[int]bool
-	// Tabs are each session's tabs, in kitty's order, but those of kspaces' own windows alone.
-	Tabs map[string][]SessionTab
-}
+// State is the part of `kitten @ ls` kspaces needs, see term.State.
+type State = term.State
 
-// SessionTab is a tab of a session, as the window kitty would focus in it shows it: its title, what runs in
-// its foreground, and its directory.
-type SessionTab struct {
-	ID      int
-	Window  int
-	Title   string
-	Program string
-	Cwd     string
-}
+// SessionTab is a tab of a session, see term.SessionTab.
+type SessionTab = term.SessionTab
 
 // FocusedWindow stands for the window with keyboard focus, for a command run from a kitty mapping rather
 // than from a window of its own.
@@ -252,92 +220,40 @@ func keyboardWindow(data []OSWindow) int {
 // stateFrom is StateOf for the window self, its tab the one of the window from, or self's when from is
 // zero.
 func stateFrom(data []OSWindow, self, from int) State {
-	if from == 0 {
-		from = self
-	}
-	st := State{Sessions: map[string]int{}, Windows: map[string]int{}, Screens: map[string]int{}, Own: map[int]bool{}}
-	lastFocused, screenAt, activeScreen := map[string]float64{}, map[string]float64{}, map[string]int{}
-	st.Focused = lastFocused
-	for _, osw := range data {
-		for _, tab := range osw.Tabs {
-			hasFrom, session := false, ""
-			home, homeAt, homeDir := 0, 0.0, ""
-			// The tab's window that shows it: the one kitty would focus, else the first.
-			var shows *Window
-			for _, w := range tab.Windows {
-				if w.ID == from {
-					hasFrom = true
-				}
-				own := ownWindow(w)
-				if own {
-					st.Own[w.ID] = true
-				}
-				// The menu float, as a dock, follows the active tab, keeping the session it started in.
-				_, isDock := w.UserVars[dockVar]
-				if _, isMenu := w.UserVars[MenuVar]; isDock || isMenu {
-					continue
-				}
-				if home == 0 || w.LastFocusedAt > homeAt {
-					home, homeAt, homeDir = w.ID, w.LastFocusedAt, w.Cwd
-				}
-				if s, ok := status.OfWindow(w.ID, w.SessionName, w.Title, w.UserVars, w.ProgramStatus); ok {
-					st.Statuses = append(st.Statuses, s)
-				}
-				if w.SessionName == "" {
-					continue
-				}
-				session = w.SessionName
-				st.Windows[w.SessionName]++
-				if t, seen := lastFocused[w.SessionName]; !seen || w.LastFocusedAt > t {
-					lastFocused[w.SessionName] = w.LastFocusedAt
-					st.Sessions[w.SessionName] = w.ID
-				}
-				if own || w.ID == self {
-					continue
-				}
-				if shows == nil || w.IsActive && !shows.IsActive {
-					shows = &tab.Windows[slices.IndexFunc(tab.Windows, func(o Window) bool { return o.ID == w.ID })]
-				}
-				// goto_session takes the most recently focused, the first of equals. A kitty that gives no
-				// times leaves the active window of the session's active tab, else its first window.
-				if _, seen := st.Screens[w.SessionName]; !seen || w.LastFocusedAt > screenAt[w.SessionName] {
-					st.Screens[w.SessionName], screenAt[w.SessionName] = w.ID, w.LastFocusedAt
-				}
-				if _, seen := activeScreen[w.SessionName]; !seen && tab.IsActive && w.IsActive {
-					activeScreen[w.SessionName] = w.ID
-				}
-			}
-			if hasFrom {
-				st.Current, st.Home, st.HomeDir = session, home, homeDir
-			}
-			if shows != nil {
-				if st.Tabs == nil {
-					st.Tabs = map[string][]SessionTab{}
-				}
-				st.Tabs[shows.SessionName] = append(st.Tabs[shows.SessionName], SessionTab{ID: tab.ID, Window: shows.ID, Title: shows.Title, Program: program(*shows), Cwd: shows.Cwd})
-			}
-		}
-	}
-	for session, id := range activeScreen {
-		if screenAt[session] == 0 {
-			st.Screens[session] = id
-		}
-	}
-	status.Sort(st.Statuses)
-	return st
+	return term.StateOf(snapshotOf(data), self, from)
 }
 
-// program is the name of what runs in w's foreground, as a shell running a command reports it, else of
-// what w was started with; empty when neither is known.
-func program(w Window) string {
-	cmdline := w.Cmdline
+// snapshotOf is data in terms of no terminal's.
+func snapshotOf(data []OSWindow) term.Snapshot {
+	var snap term.Snapshot
+	for _, osw := range data {
+		d := term.Display{Focused: osw.IsFocused, LastFocused: osw.LastFocused}
+		for _, tab := range osw.Tabs {
+			t := term.Tab{ID: tab.ID, Active: tab.IsActive}
+			for _, w := range tab.Windows {
+				t.Panes = append(t.Panes, paneOf(w))
+			}
+			d.Tabs = append(d.Tabs, t)
+		}
+		snap.Displays = append(snap.Displays, d)
+	}
+	return snap
+}
+
+// paneOf is the window w as a pane. The sidebar's dock and the menu float, which follow the active tab,
+// are aside.
+func paneOf(w Window) term.Pane {
+	_, isDock := w.UserVars[dockVar]
+	_, isMenu := w.UserVars[MenuVar]
+	p := term.Pane{
+		ID: w.ID, Session: w.SessionName, Title: w.Title, Cwd: w.Cwd, Program: w.Cmdline, PID: w.PID,
+		Vars: w.UserVars, Own: ownWindow(w), Aside: isDock || isMenu, Active: w.IsActive,
+		FocusedAt: w.LastFocusedAt, Statuses: w.ProgramStatus,
+	}
 	if n := len(w.ForegroundProcesses); n > 0 && len(w.ForegroundProcesses[n-1].Cmdline) > 0 {
-		cmdline = w.ForegroundProcesses[n-1].Cmdline
+		p.Running = w.ForegroundProcesses[n-1].Cmdline
 	}
-	if len(cmdline) == 0 {
-		return ""
-	}
-	return strings.TrimPrefix(filepath.Base(cmdline[0]), "-")
+	return p
 }
 
 // SelfWindowID is the kitty window kspaces runs in, zero when it runs in none.
