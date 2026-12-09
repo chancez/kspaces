@@ -8,7 +8,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -29,6 +31,15 @@ func (c Client) cmd(ctx context.Context, args ...string) *exec.Cmd {
 		bin = "rex"
 	}
 	return exec.CommandContext(ctx, bin, args...)
+}
+
+// untargeted is cmd without the block and session it would inherit: `rex do` targets those, and fails on
+// a block that has closed, as the sidebar that started a remove has once the remove closes its session.
+func untargeted(cmd *exec.Cmd) *exec.Cmd {
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		return strings.HasPrefix(kv, "REX_BLOCK=") || strings.HasPrefix(kv, "REX_SESSION=")
+	})
+	return cmd
 }
 
 // Call calls method with in as its arguments, and decodes its result into out unless out is nil.
@@ -58,7 +69,7 @@ func (c Client) Do(ctx context.Context, client, name string, args map[string]str
 	for k, v := range args {
 		argv = append(argv, k+"="+v)
 	}
-	out, err := c.cmd(ctx, argv...).CombinedOutput()
+	out, err := untargeted(c.cmd(ctx, argv...)).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("rex do %s: %w: %s", name, err, strings.TrimSpace(string(out)))
 	}
@@ -72,7 +83,7 @@ func (c Client) Script(ctx context.Context, src string, args, out any) error {
 	if err != nil {
 		return err
 	}
-	cmd := c.cmd(ctx, "do", "-", "--json", "--args", string(data))
+	cmd := untargeted(c.cmd(ctx, "do", "-", "--json", "--args", string(data)))
 	cmd.Stdin = strings.NewReader(src)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
