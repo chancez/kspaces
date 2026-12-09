@@ -24,11 +24,11 @@ var ErrRunning = errors.New("a kspaces rex daemon is already running")
 // the old kspaces, for the daemon started in its place to dock new ones.
 var ErrReplaced = errors.New("kspaces was replaced")
 
-// dockEvents are the session events after which the sidebar may not be in the session's active tab.
+// dockEvents are the session events after which a tab of the session may have no sidebar.
 var dockEvents = []string{"active_window_changed", "window_created", "window_closed", "block_closed"}
 
 // Daemon does for Rex what kitty and kspaces' kitty watcher do for kitty: it docks the sidebar on the left
-// of every session's active tab, as kitty docks it in each OS window, and records when each block has
+// of every tab of a session, as kitty docks it in each OS window, and records when each block has
 // focus, as kitty's last_focused_at.
 type Daemon struct {
 	Client rex.Client
@@ -57,6 +57,9 @@ func (d Daemon) Run(ctx context.Context) error {
 	// closed are the sessions a pane or tab closed in since the last settle, whose tabs may have nothing
 	// but the sidebar left.
 	closed := map[string]bool{}
+	// unfit are the sessions whose sidebar is not its width yet, as the app did not show it when it was
+	// docked: it is sized once the app sizes it.
+	unfit := map[string]bool{}
 	settle := time.NewTimer(time.Hour)
 	settle.Stop()
 	prune := time.NewTicker(time.Minute)
@@ -115,8 +118,17 @@ func (d Daemon) Run(ctx context.Context) error {
 						logs.Error("making new panes of cm tabs cm sessions in "+id, err)
 					}
 					if d.Dock != nil && !st.Hidden && (d.All || ours) {
-						if _, err := d.Dock.Place(ctx, d.Client, id); err != nil {
+						if fitted, err := d.Dock.Place(ctx, d.Client, id); err != nil {
 							logs.Error("docking the sidebar in "+id, err)
+						} else if !fitted {
+							unfit[id] = true
+						}
+						if unfit[id] {
+							if fitted, err := d.Dock.Fit(ctx, d.Client, id); err != nil {
+								logs.Error("sizing the sidebar in "+id, err)
+							} else if fitted {
+								delete(unfit, id)
+							}
 						}
 					}
 					if b := d.focusedBlock(ctx, id); b != "" && b != focused[id] {
@@ -151,6 +163,10 @@ func (d Daemon) Run(ctx context.Context) error {
 						pending[p.Session.ID] = true
 						settle.Reset(150 * time.Millisecond)
 					}
+				case id != "" && unfit[id] && name == "size_changed":
+					// The app showing the sidebar, it can be sized now.
+					pending[id] = true
+					settle.Reset(150 * time.Millisecond)
 				case id != "" && (slices.Contains(dockEvents, name) || name == "session_view_changed"):
 					pending[id] = true
 					if name == "block_closed" || name == "window_closed" {
@@ -194,11 +210,26 @@ func (d Daemon) Toggle(ctx context.Context) error {
 			}
 			continue
 		}
-		if _, block := s.View.Find(SidebarLabel); block != "" {
+		for _, block := range sidebars(s.View) {
 			errs = append(errs, d.Client.Call(ctx, "block.close", map[string]any{"session_id": id, "block_id": block}, nil))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// sidebars are the sidebar's blocks of the session, one in each tab.
+func sidebars(v rex.View) []string {
+	var out []string
+	for _, w := range v.Windows {
+		for _, l := range w.Layers {
+			for _, b := range l.Blocks {
+				if b.Label == SidebarLabel {
+					out = append(out, b.ID)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // FocusSidebar focuses the sidebar of the tab of block, or when block is the sidebar, the block of its
@@ -441,7 +472,7 @@ func (d Daemon) closeSidebars(ctx context.Context) {
 		if err != nil {
 			continue
 		}
-		if _, block := v.Find(SidebarLabel); block != "" {
+		for _, block := range sidebars(v) {
 			if err := d.Client.Call(ctx, "block.close", map[string]any{"session_id": s.ID, "block_id": block}, nil); err != nil {
 				logs.Error("closing the sidebar of "+s.ID, err)
 			}

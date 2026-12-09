@@ -56,7 +56,7 @@ func (a *app) rexDaemonCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "daemon",
 		Short: "Dock the sidebar in Rex sessions and record focus, until interrupted",
-		Long: `Dock the sidebar on the left of each Rex session's active tab, as kitty docks it in each OS
+		Long: `Dock the sidebar on the left of each tab of each Rex session, as kitty docks it in each OS
 window, and record which block has focus when, as kitty does. Only in the sessions kspaces opened, unless
 --all. One runs at a time: another exits at once. Once kspaces is installed again, it closes the sidebars,
 which run the old one, and runs the new one in its place, which docks new ones.`,

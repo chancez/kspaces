@@ -23,7 +23,7 @@ sends, in kitty's terms, from Rex's sessions:
 | `last_focused_at` | focus times the daemon records from Rex's events |
 | `program_status` | the terminal's program status (the same OSC 7501 records) |
 | splits layout | Rex's split tree, as kitty's `layout_state.pairs` |
-| dock (sidebar) | a block the daemon keeps on the left of each session's active tab |
+| dock (sidebar) | a block the daemon keeps on the left of each tab |
 | overlay, os-panel, float | a floating layer over the tab |
 | background process | a detached process |
 
@@ -69,8 +69,10 @@ sidebars, which run the old one, and runs the new one in its place, which docks 
 
 Checked end to end against a live server, with a config and state of their own:
 
-- The sidebar, docked in each session's active tab, following tab switches, started again when its tab
-  closes, hidden and shown with toggle; its STATUS panel from Rex's program status.
+- The sidebar, docked in each tab, started again when it is closed, hidden and shown with toggle; its
+  STATUS panel from Rex's program status. Each tab has its own, so switching tabs moves nothing, which
+  would have Rex's Autobalance Splits even the tab out each time; a new tab's is evened out once, then
+  sized.
 - Opening a worktree: a session with the default layout's tabs and splits, titles, each pane's
   command and KSPACES_* environment.
 - The forms and the picker, in a floating layer over the pane they are for: a new worktree from the
