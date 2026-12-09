@@ -17,6 +17,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/chancez/kspaces/internal/git"
+	"github.com/chancez/kspaces/internal/state"
 )
 
 // Config is what ~/.config/kspaces/kspaces.toml says, with the other config files merged in, see readFiles:
@@ -60,6 +61,9 @@ type Config struct {
 	// windows but has a file here is restored from it rather than opened with Launch. Empty to always use
 	// Launch.
 	SessionsDir string `toml:"sessions"`
+	// KittySessionsDir is kitty's sessions directory, on Rex, where SessionsDir is Rex's own: a session
+	// kitty has open, or saved, opens on Rex from its file there, see rexkitty.TakeOver.
+	KittySessionsDir string `toml:"-"`
 	// The session provider: the program that owns what runs in windows and the sessions with no window, such
 	// as a multiplexer's, asked in verbs; see Session providers in docs/kitty.md. Empty keeps a session's
 	// layout alone, and lists no sessions with no window.
@@ -321,11 +325,53 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("reading the config: %w", files.missing)
 	}
 	cfg, err := parse(files.paths, files.texts)
+	cfg = cfg.ForTerminal()
 	// This machine among the hosts, as one config shared by every host lists them all, is not another.
 	if host, herr := shortHostname(); herr == nil {
 		maps.DeleteFunc(cfg.Hosts, func(name string, _ HostSettings) bool { return strings.EqualFold(name, host) })
 	}
 	return cfg, err
+}
+
+// TerminalEnv names the terminal kspaces runs on, kitty or rex, when set; see rexkitty.Active.
+const TerminalEnv = "KSPACES_TERMINAL"
+
+// TerminalRex is TerminalEnv's value for Rex.
+const TerminalRex = "rex"
+
+// ForTerminal is cfg as kspaces uses it on the terminal TerminalEnv names: ForRex's on Rex, else cfg. A
+// config another process loaded, such as the server's in its host data, is one to read so too.
+func (cfg Config) ForTerminal() Config {
+	if os.Getenv(TerminalEnv) == TerminalRex {
+		return cfg.ForRex()
+	}
+	return cfg
+}
+
+// ForRex is cfg as kspaces uses it on Rex, which keeps sessions itself: no session provider, session files
+// of its own, see RexSessionsDir, kitty's launch action, and menus in the sidebar, as Rex has no window to
+// float one in.
+func (cfg Config) ForRex() Config {
+	cfg.Provider = nil
+	if cfg.KittySessionsDir == "" {
+		cfg.KittySessionsDir = cfg.SessionsDir
+	}
+	// Sessions kspaces keeps, closing or suspending them, are saved here, as kitty's session saver saves them
+	// in its sessions directory; see rexkitty's session files.
+	cfg.SessionsDir, _ = RexSessionsDir()
+	cfg.Kitty.SaveSessions = cfg.SessionsDir != ""
+	cfg.Launch = defaultLaunch
+	cfg.Sidebar.Menu = MenuInline
+	return cfg
+}
+
+// RexSessionsDir is where kspaces on Rex saves the sessions it keeps, in its state directory.
+func RexSessionsDir() (string, error) {
+	dir, err := state.Dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "rex", "sessions"), nil
 }
 
 // Parse reads the config, filling in defaults and expanding a leading ~/ in paths. A key it does not
