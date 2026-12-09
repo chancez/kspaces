@@ -1,0 +1,162 @@
+# A terminal interface for kspaces
+
+kspaces drives kitty directly: spaces, tui and cli read `kitty.State`, built from `kitten @ ls`, and act
+by building `kitten @` command lines, `launch --type=tab --cwd=... --add-to-session=...` and the like.
+Rex runs kspaces today by answering those command lines as kitty would (internal/rexkitty), so Rex is
+parsed back out of kitty's words. This replaces that with an interface both implement:
+internal/term, with internal/kitty and internal/rex behind it.
+
+## What kspaces asks of a terminal
+
+From an inventory of every use of internal/kitty in spaces, tui and cli:
+
+- Read: which sessions are open and the pane to act beside (`State.Sessions`, 20 reads), how many panes
+  each has (`Windows`, 28), the session and pane the caller is in (`Current`, 29; `Home`, 20), program
+  status (`Statuses`, 36), each session's tabs (`Tabs`), when each session had focus (`Focused`), and
+  for capturing layouts, each tab's split tree and what runs in each pane.
+- Open: switch to a session, restoring it if it has no panes (`goto_session`, 7 sites); open a tab,
+  a split beside a pane, an overlay or a window, with a directory, an environment, variables, a
+  command, hold, keep-focus, a tab title, a split side and size (about 15 sites building `launch`).
+- Popups: a form or the picker over a pane, as an overlay, a panel or a float (about 25 `Ask*`
+  wrappers through one launcher); kitty's menu float; a background kspaces; an error notice.
+- Act: focus a pane; close a session, a tab or a pane; mark panes (the kept mark, the space they are
+  in); move a session's panes to another session, or a pane to a tab of its own; send and read text;
+  clear statuses.
+- Persist: save a session to open again (kept and suspended sessions), whether one is saved, which are,
+  remove and rename a saved one.
+
+## The model
+
+```go
+package term
+
+// ID names a pane or a tab, as its terminal does: kitty's are numbers, Rex's UUIDs.
+type ID string
+
+// Snapshot is all a terminal has: its displays, each with tabs, each with panes, in order. A kitty OS
+// window is a display; on Rex a session is.
+type Snapshot struct {
+	Displays []Display
+}
+
+type Display struct {
+	Focused     bool // has the keyboard, or had it last
+	Tabs        []Tab
+}
+
+type Tab struct {
+	ID       ID
+	Title    string
+	TitleSet bool  // set rather than taken from a pane
+	Active   bool
+	Layout   *Split // nil but for a split layout
+	Panes    []Pane
+}
+
+type Pane struct {
+	ID        ID
+	Session   string            // the kspaces session it is in, "" for none
+	Title     string
+	Cwd       string
+	Program   []string          // what it was started with
+	Running   []string          // what runs in its foreground
+	PID       int
+	Vars      map[string]string // kspaces' own: its space, the kept mark, cm's session
+	Own       bool              // kspaces' own: the sidebar, a form, the picker
+	Dock      bool              // the sidebar
+	Active    bool              // the pane its tab would focus
+	FocusedAt time.Time
+	Statuses  []status.Record
+}
+```
+
+`State` stays what spaces and tui read today, computed from a Snapshot by `term.StateOf(snap, self)`:
+kitty's `stateFrom`, moved, reading panes rather than kitty's windows.
+
+## The interface
+
+```go
+type Terminal interface {
+	Snapshot() (Snapshot, error)
+	Self() ID // the pane kspaces runs in, "" for none
+	From() ID // the pane a popup is for, else Self
+
+	Switch(session string) error             // show it, restoring a saved one with no panes
+	Focus(pane ID) error
+	Launch(l Launch) (ID, error)             // the new pane
+	Popup(p Popup, from ID, argv []string) error
+	Background(argv []string) error
+	ShowError(title, msg string) error
+
+	Close(t Target) error                    // a session, a tab or a pane
+	Mark(t Target, vars ...string) error     // KEY=VALUE, or KEY to unset
+	MoveSession(from, to string) error
+	MovePane(pane ID, session string, ownTab, keepFocus bool) error
+
+	SendText(pane ID, text string, enter bool) error
+	ScreenText(pane ID) (string, error)
+	ClearStatus(panes []ID, states ...string) error
+
+	Supports(f Feature) bool                 // FloatMenu, SetLayout, ...
+}
+
+// Launch is a pane to open: in a new tab of Session, beside Anchor, over it, or on its own.
+type Launch struct {
+	Place     Place // Tab, Split, Overlay, Window, Background
+	Session   string
+	Anchor    ID
+	Split     Side  // Right, Below
+	Size      int   // percent of Anchor's room, 0 for half
+	KeepFocus bool
+	TabTitle  string
+	Pane      PaneSpec
+}
+
+type PaneSpec struct {
+	Cwd   string
+	Argv  []string // nil for a shell
+	Env   []string
+	Vars  map[string]string
+	Hold  bool
+	Title string
+}
+
+// Sessions keeps sessions to open again: kitty's session files, Rex's own.
+type Sessions interface {
+	Save(session string) error
+	Saved() ([]string, error)
+	HasSaved(session string) bool
+	Remove(session string) error
+	Rename(from, to, oldSpace, newSpace string) error
+}
+```
+
+kitty's implementation is today's internal/kitty: `Launch` renders the `launch` command line that the
+spaces code builds now, `cfg.Launch` and `Quote` included, and finds the new window as `liveKitty`
+does. Rex's is today's internal/rexkitty without the kitty in it: `Launch` is `session.new_window`,
+`new_split` or `new_layer`, `Switch` is `session.select`, `Snapshot` the Lua snapshot. The cm provider
+stays as it is, kitty's concern; on Rex a cm tab is panes whose `Vars` name a cm session.
+
+## Order
+
+Each step builds, passes the tests and can merge on its own.
+
+1. Model. Add internal/term with Snapshot, State and StateOf. kitty turns `ls` into a Snapshot; Rex
+   builds one from its views. `kitty.State` becomes an alias of `term.State`, so nothing else changes.
+2. Acting. Add the Terminal interface, without Launch and Popup, and a fake for tests. Move the close,
+   focus, mark, move, text, status and error calls in spaces, tui and cli onto it.
+3. Launching. buildLayout, RunCommand, OpenShell, the first tab, another host's tab, follow, adopt and
+   layout sync build Launch values. kitty renders them, Rex calls its API. Tests that assert launch
+   strings assert Launch values, and kitty's rendering gets tests of its own.
+4. Popups and saved sessions: Popup, Background, and the Sessions interface, Rex's session files
+   behind it.
+5. Rex directly. Rex implements Terminal itself, and rexkitty's kitten emulation goes, with
+   kitty.UseTerminal.
+6. String IDs everywhere: statuses, the sidebar's zones and menus, the provider's window list.
+7. `kitty.State` callers say `term.State`, and the alias goes.
+
+## Tests
+
+About 39 test files in spaces, tui and cli use kitty's types, 34 fake the kitten binary, and about 33
+assert launch strings. Steps 2 and 3 replace the fake kitten with a fake Terminal that records what it
+is asked, so a test says what kspaces asked for, not how kitty would be told.
