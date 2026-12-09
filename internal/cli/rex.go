@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/spf13/cobra"
 
@@ -30,13 +31,13 @@ action. docs/rex/init.lua starts the daemon and binds the picker and forms.`,
 
 // rexDaemon is the daemon, docking the sidebar unless noDock, in every session with all.
 func rexDaemon(noDock, all bool) (rexkitty.Daemon, error) {
-	d := rexkitty.Daemon{Client: rex.Client{}, All: all}
-	if noDock {
-		return d, nil
-	}
 	exe, err := os.Executable()
 	if err != nil {
-		return d, err
+		return rexkitty.Daemon{}, err
+	}
+	d := rexkitty.Daemon{Client: rex.Client{}, All: all, Exe: exe}
+	if noDock {
+		return d, nil
 	}
 	width := config.DefaultSidebarWidth
 	if cfg, err := config.Load(); err == nil {
@@ -57,17 +58,23 @@ func (a *app) rexDaemonCommand() *cobra.Command {
 		Short: "Dock the sidebar in Rex sessions and record focus, until interrupted",
 		Long: `Dock the sidebar on the left of each Rex session's active tab, as kitty docks it in each OS
 window, and record which block has focus when, as kitty does. Only in the sessions kspaces opened, unless
---all. One runs at a time: another exits at once.`,
+--all. One runs at a time: another exits at once. Once kspaces is installed again, it closes the sidebars,
+which run the old one, and runs the new one in its place, which docks new ones.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			d, err := rexDaemon(noDock, all)
 			if err != nil {
 				return err
 			}
-			if err := d.Run(cmd.Context()); !errors.Is(err, rexkitty.ErrRunning) {
+			switch err := d.Run(cmd.Context()); {
+			case errors.Is(err, rexkitty.ErrReplaced):
+				// The kspaces installed in its place runs on, as this daemon, with what it was started with.
+				return syscall.Exec(d.Exe, os.Args, os.Environ())
+			case errors.Is(err, rexkitty.ErrRunning):
+				return nil
+			default:
 				return err
 			}
-			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&noDock, "no-dock", false, "record focus, but dock no sidebar")

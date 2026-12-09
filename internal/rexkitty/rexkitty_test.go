@@ -344,3 +344,23 @@ func TestSSHFromKitten(t *testing.T) {
 		}
 	}
 }
+
+// Installing kspaces again replaces its binary with a new file, renamed over it.
+func TestExeChanged(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/kspaces"
+	if err := os.WriteFile(path, []byte("old"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	changed := exeChanged(path)
+	before := changed()
+	if err := os.WriteFile(dir+"/new", []byte("new"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(dir+"/new", path); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := []bool{before, changed(), exeChanged("") == nil, exeChanged(dir+"/none") == nil}, []bool{false, true, true, true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

@@ -20,6 +20,10 @@ import (
 // ErrRunning is that another daemon holds the lock.
 var ErrRunning = errors.New("a kspaces rex daemon is already running")
 
+// ErrReplaced is that kspaces was installed again while the daemon ran: it closed the sidebars, which run
+// the old kspaces, for the daemon started in its place to dock new ones.
+var ErrReplaced = errors.New("kspaces was replaced")
+
 // dockEvents are the session events after which the sidebar may not be in the session's active tab.
 var dockEvents = []string{"active_window_changed", "window_created", "window_closed", "block_closed"}
 
@@ -32,6 +36,8 @@ type Daemon struct {
 	Dock *rex.Dock
 	// All docks it in every session, not only those kspaces opened, which have a name in the store.
 	All bool
+	// Exe is the kspaces binary the daemon and its sidebars run, "" to not watch it, see ErrReplaced.
+	Exe string
 }
 
 // Run runs the daemon until ctx is done. One runs at a time: another returns ErrRunning.
@@ -41,6 +47,10 @@ func (d Daemon) Run(ctx context.Context) error {
 		return err
 	}
 	defer unlock()
+	// What it starts, such as its event stream, ends with it, as it may be replaced by a new kspaces.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	replaced := exeChanged(d.Exe)
 	// The block each session last had focused, so only a change is recorded.
 	focused := map[string]string{}
 	pending := map[string]bool{}
@@ -75,6 +85,10 @@ func (d Daemon) Run(ctx context.Context) error {
 			case <-ctx.Done():
 				return nil
 			case <-share.C:
+				if replaced != nil && replaced() {
+					d.closeSidebars(ctx)
+					return ErrReplaced
+				}
 				if err := d.share(ctx, &sh); err != nil {
 					logs.Error("sharing sessions with kitty", err)
 				}
@@ -413,6 +427,42 @@ func (d Daemon) replaceWithCM(ctx context.Context, session, block, name, space, 
 		return err
 	}
 	return d.Client.Call(ctx, "block.close", map[string]any{"session_id": session, "block_id": block}, nil)
+}
+
+// closeSidebars closes the sidebar of every session, as they run the kspaces that was replaced.
+func (d Daemon) closeSidebars(ctx context.Context) {
+	sessions, err := d.Client.Sessions(ctx)
+	if err != nil {
+		logs.Error("closing the sidebars of a kspaces replaced", err)
+		return
+	}
+	for _, s := range sessions {
+		v, err := d.Client.View(ctx, s.ID)
+		if err != nil {
+			continue
+		}
+		if _, block := v.Find(SidebarLabel); block != "" {
+			if err := d.Client.Call(ctx, "block.close", map[string]any{"session_id": s.ID, "block_id": block}, nil); err != nil {
+				logs.Error("closing the sidebar of "+s.ID, err)
+			}
+		}
+	}
+}
+
+// exeChanged is whether the file at path was replaced since it was called, as installing kspaces again
+// replaces its binary; nil for "" or a path it cannot read.
+func exeChanged(path string) func() bool {
+	if path == "" {
+		return nil
+	}
+	before, err := os.Stat(path)
+	if err != nil {
+		return nil
+	}
+	return func() bool {
+		now, err := os.Stat(path)
+		return err == nil && (!os.SameFile(before, now) || !now.ModTime().Equal(before.ModTime()))
+	}
 }
 
 // focusedBlock is the block focused in the session's active tab, "" when it cannot say.

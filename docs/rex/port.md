@@ -60,6 +60,9 @@ rex.bind("cmd+alt+j", "kspaces_key", { key = "j" })
 Switching the app to a session needs Remote Control on in Rex's settings. Open a worktree from the
 sidebar, the picker, or `kspaces open PATH` in any Rex pane.
 
+Installing kspaces again is all an update takes: the daemon sees its binary replaced, closes the
+sidebars, which run the old one, and runs the new one in its place, which docks new sidebars.
+
 `KSPACES_REX_NOSHOW=1` keeps kspaces from switching the app, for trying it beside your own sessions.
 
 ## What runs on Rex
