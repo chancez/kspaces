@@ -137,6 +137,23 @@ does. Rex's is today's internal/rexkitty without the kitty in it: `Launch` is `s
 `new_split` or `new_layer`, `Switch` is `session.select`, `Snapshot` the Lua snapshot. The cm provider
 stays as it is, kitty's concern; on Rex a cm tab is panes whose `Vars` name a cm session.
 
+## Where Rex's state lives
+
+Rex's server has the sessions, tabs, panes and what runs in them, whichever client made them: the Mac
+app, another Mac, a phone running RexPocket, or `rex` itself. kspaces keeps no copy of them. A Snapshot
+is read from the server when it is asked for, one Lua script over every session, and the daemon and the
+sidebars hear of changes from the server's events (`rex events --all`), so a split made on a phone is in
+the next Snapshot, and what the daemon does on a change, docking the sidebar, recording focus, a cm tab's
+new pane, closing a tab left with only the sidebar, happens whichever client made it.
+
+What Rex does not keep, kspaces keeps beside it, by block ID, in its state directory: a pane's variables
+(its space and worktree, cm's session), what it was started with, its directory and environment, the cm
+tabs, the session names. kspaces writes those for the panes it starts. A pane another client started has
+none, and everything that reads them falls back to what Rex says: its directory from its pwd or its
+process, its program from its foreground process or what it reported to start it again with. The daemon
+also adopts it: a pane that appears in a session kspaces knows gets that session's space and worktree, as
+one kspaces started there would.
+
 ## Order
 
 Each step builds, passes the tests and can merge on its own.
