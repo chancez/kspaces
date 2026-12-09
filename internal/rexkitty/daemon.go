@@ -132,6 +132,12 @@ func (d Daemon) Run(ctx context.Context) error {
 						}
 					}
 					if b := d.focusedBlock(ctx, id); b != "" && b != focused[id] {
+						// Focus moving to it, not the daemon starting, clears it, see clearFocused.
+						if focused[id] != "" {
+							if err := d.clearFocused(ctx, id, b); err != nil {
+								logs.Error("clearing what "+b+" reported", err)
+							}
+						}
 						focused[id] = b
 						touched = append(touched, b)
 					}
@@ -494,6 +500,36 @@ func exeChanged(path string) func() bool {
 		now, err := os.Stat(path)
 		return err == nil && (!os.SameFile(before, now) || !now.ModTime().Equal(before.ModTime()))
 	}
+}
+
+// clearFocused clears the block's done and error statuses, as kitty does as a window gets focus: what it
+// finished or failed at was seen. Only the program can clear what it reported in Rex, so kspaces leaves
+// them out, as for a status cleared from the sidebar, see Terminal.clearStatus.
+func (d Daemon) clearFocused(ctx context.Context, session, block string) error {
+	var res struct {
+		Records []statusRecord `json:"records"`
+	}
+	in := map[string]any{"session_id": session, "block_id": block, "method": "program_status"}
+	if err := d.Client.Call(ctx, "block.method", in, &res); err != nil {
+		return err
+	}
+	seen := map[string]time.Time{}
+	for _, r := range res.Records {
+		if r.State == "done" || r.State == "error" {
+			seen[r.ID] = r.UpdatedAt
+		}
+	}
+	if len(seen) == 0 {
+		return nil
+	}
+	return update(func(s *store) {
+		if s.Cleared[block] == nil {
+			s.Cleared[block] = map[string]time.Time{}
+		}
+		for id, at := range seen {
+			s.Cleared[block][id] = at
+		}
+	})
 }
 
 // focusedBlock is the block focused in the session's active tab, "" when it cannot say.
