@@ -14,8 +14,8 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/git"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -558,7 +558,7 @@ func SaveLayoutForm(ctx context.Context, cfg config.Config, dir, name string, on
 	if err != nil {
 		return err
 	}
-	tabs, this, err := spaces.CaptureSession(cfg, wt, kitty.ThisWindowID())
+	tabs, this, err := spaces.CaptureSession(cfg, wt, term.This())
 	if err != nil {
 		return err
 	}
@@ -585,7 +585,7 @@ func SaveCopyLayoutForm(ctx context.Context, cfg config.Config, host, query, nam
 	if err != nil {
 		return fmt.Errorf("asking %s: %w", host, err)
 	}
-	tabs, this, err := spaces.CaptureSession(cfg, wt, kitty.ThisWindowID())
+	tabs, this, err := spaces.CaptureSession(cfg, wt, term.This())
 	if err != nil {
 		return err
 	}

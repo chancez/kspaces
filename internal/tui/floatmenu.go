@@ -16,6 +16,7 @@ import (
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/state"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -210,7 +211,7 @@ func RunMenuHost(ctx context.Context, socket string) error {
 		return err
 	}
 	defer conn.Close()
-	m := &menuHost{self: kitty.SelfWindowID(), enc: json.NewEncoder(conn)}
+	m := &menuHost{self: term.Current().Self(), enc: json.NewEncoder(conn)}
 	prog := tea.NewProgram(m, tea.WithContext(ctx))
 	go func() {
 		dec := json.NewDecoder(conn)

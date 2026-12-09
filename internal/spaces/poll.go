@@ -18,6 +18,7 @@ import (
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/state"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Shared is what one load sees that is the same from every window of a kitty: all of a Snapshot but what
@@ -131,7 +132,7 @@ func local(cfg *config.Config, sessions map[string]int) map[string]int {
 	return out
 }
 
-// View is the snapshot sh is from the window self, or kitty.FocusedWindow. The folded spaces and groups,
+// View is the snapshot sh is from the window self, or term.FocusedPane. The folded spaces and groups,
 // the hidden groups, the sort mode and the worktrees' manual order are read here rather than shared, so a
 // change shows in the sidebar that made it at once.
 func (sh Shared) View(self int) Snapshot {
@@ -253,7 +254,7 @@ func NewPoller() *Poller {
 			logs.Error("settling the sessions left keeping", err)
 		}
 	}
-	watch, self := &spaceWatch{}, kitty.SelfWindowID()
+	watch, self := &spaceWatch{}, term.Current().Self()
 	p.follow = func(sh Shared) {
 		followSpaces(watch, sh, self)
 		releaseClaimed(sh, self)

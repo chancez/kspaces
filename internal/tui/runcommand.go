@@ -14,6 +14,7 @@ import (
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -188,7 +189,7 @@ func runNamed(name string) func(runTarget) (config.Command, error) {
 // runEach runs the command command gives for each of targets, as runIn does.
 func runEach(targets []runTarget, command func(runTarget) (config.Command, error), values map[string]string, open string, background bool) error {
 	// Read now: the sessions may have gained or lost windows since a form opened.
-	st, err := kitty.LoadState(kitty.SelfWindowID())
+	st, err := term.LoadState(term.Current().Self())
 	if err != nil {
 		return err
 	}
@@ -397,7 +398,7 @@ func RunCommandForm(ctx context.Context, global config.Config, dirs []string, na
 	if err != nil {
 		return err
 	}
-	st, err := kitty.LoadState(kitty.SelfWindowID())
+	st, err := term.LoadState(term.Current().Self())
 	if err != nil {
 		return err
 	}

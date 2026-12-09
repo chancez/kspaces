@@ -12,8 +12,8 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gh"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/interact"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
@@ -381,7 +381,7 @@ func RunCleanup(ctx context.Context, cfg config.Config, host, root string, sessi
 	if host != "" {
 		return runCopyCleanup(ctx, cfg, &hosts, host, root)
 	}
-	snap := spaces.LoadShared().View(kitty.SelfWindowID())
+	snap := spaces.LoadShared().View(term.Current().Self())
 	if snap.Err != nil {
 		return snap.Err
 	}

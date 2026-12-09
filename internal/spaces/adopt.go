@@ -181,7 +181,7 @@ func AdoptOrphans(cfg config.Config, session string) error {
 		list: func() (*ProviderState, error) { return ListNow(cfg.Provider) },
 		kept: func() map[string]bool { return keptHandles(cfg.SessionsDir) },
 		anchor: func() int {
-			st, err := kitty.LoadState(kitty.FocusedWindow)
+			st, err := term.LoadState(term.FocusedPane)
 			if err != nil {
 				return 0
 			}

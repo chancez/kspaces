@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // attentionStates are the states of a program waiting for me: asking, failed or finished. Working and idle
@@ -83,7 +83,7 @@ func Attend(delta int) error {
 	if err != nil {
 		return err
 	}
-	st, err := kitty.LoadState(kitty.FocusedWindow)
+	st, err := term.LoadState(term.FocusedPane)
 	if err != nil {
 		return err
 	}

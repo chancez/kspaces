@@ -229,6 +229,65 @@ type Terminal interface {
 	Switch(session, file string) error
 	// Save saves the sessions to their files now, for kspaces to keep them, see spaces.KeepSession.
 	Save(sessions ...string) error
+	// Snapshot is all the terminal has, now.
+	Snapshot() (Snapshot, error)
+	// Self is the pane kspaces runs in, 0 for none. From is the pane the popup kspaces runs in is for, 0
+	// when it runs in none.
+	Self() ID
+	From() ID
+	// Acted says whether this process has focused a pane, launched one or opened a popup, each of which
+	// leaves the keyboard where it wants it.
+	Acted() bool
+}
+
+// FocusedPane stands for the pane with the keyboard, for kspaces run from a key binding rather than a
+// pane of its own.
+const FocusedPane ID = -1
+
+// This is the pane kspaces works for: in a popup the one it was opened from, else the one it runs in.
+func This() ID {
+	if from := current.From(); from != 0 {
+		return from
+	}
+	return current.Self()
+}
+
+// LoadState is the terminal's State as seen from the pane self, or from the pane with the keyboard when
+// that is FocusedPane; in a popup its tab is the one of the pane the popup is for.
+func LoadState(self ID) (State, error) {
+	snap, err := current.Snapshot()
+	if err != nil {
+		return State{}, err
+	}
+	if self == FocusedPane {
+		self = snap.KeyboardPane()
+	}
+	return StateOf(snap, self, current.From()), nil
+}
+
+// KeyboardPane is the pane with the keyboard: the active pane of the active tab of the focused display,
+// else of the one focused last. Zero when none is.
+func (snap Snapshot) KeyboardPane() ID {
+	var d *Display
+	for i := range snap.Displays {
+		if snap.Displays[i].Focused || (d == nil && snap.Displays[i].LastFocused) {
+			d = &snap.Displays[i]
+		}
+	}
+	if d == nil {
+		return 0
+	}
+	for _, t := range d.Tabs {
+		if !t.Active {
+			continue
+		}
+		for _, p := range t.Panes {
+			if p.Active {
+				return p.ID
+			}
+		}
+	}
+	return 0
 }
 
 // Popup is where a form or the picker opens.

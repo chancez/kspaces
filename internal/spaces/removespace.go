@@ -95,7 +95,7 @@ func PlanSpaceRemoval(cfg config.Config, ref string) (SpaceRemoval, error) {
 	if r.Root == "" && (name == defaultSpace || !r.AdHoc && !provided) {
 		return r, fmt.Errorf("%s is not a space kspaces can remove", ref)
 	}
-	state := kitty.StateOf(data, kitty.FocusedWindow)
+	state := kitty.StateOf(data, term.FocusedPane)
 	saved := savedSessions(cfg.SessionsDir)
 	mine := func(s string) bool { return s == ref || strings.HasPrefix(s, ref+"@") }
 	if r.Root == "" {
@@ -157,7 +157,7 @@ func RemoveSpace(cfg config.Config, ref string, fate Fate) error {
 	if fate != FateLeave && r.Host == "" {
 		errs = append(errs, ApplyFate(cfg.Provider, r.Caps, fate, r.Provider))
 	}
-	state, err := kitty.LoadState(kitty.FocusedWindow)
+	state, err := term.LoadState(term.FocusedPane)
 	if err != nil {
 		return errors.Join(append(errs, err)...)
 	}

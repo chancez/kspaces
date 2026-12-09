@@ -11,7 +11,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/interact"
 	"github.com/chancez/kspaces/internal/tui/look"
@@ -133,7 +132,7 @@ type popup struct {
 	focused bool
 	// busy is inner's working after the last message, and done that it then finished and quit.
 	busy, done bool
-	// acted is kitty.Acted, but in tests.
+	// acted is term.Current().Acted, but in tests.
 	acted func() bool
 	// focus is term.Current().Focus, but in tests.
 	focus func(id int) error
@@ -156,7 +155,7 @@ func (m *picker) fillsPopup() {}
 
 func newPopup(inner popupModel, from int) *popup {
 	return &popup{
-		inner: inner, from: from, focused: true, acted: kitty.Acted, focus: term.Current().Focus, self: kitty.SelfWindowID(),
+		inner: inner, from: from, focused: true, acted: term.Current().Acted, focus: term.Current().Focus, self: term.Current().Self(),
 		th: look.New(true),
 	}
 }
@@ -380,7 +379,7 @@ func runPopup(ctx context.Context, m popupModel) error {
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGHUP)
 	defer stop()
 	m.theme().SetVim(editorVim())
-	p := newPopup(m, kitty.PanelFrom())
+	p := newPopup(m, term.Current().From())
 	_, err := tea.NewProgram(p, tea.WithContext(ctx)).Run()
 	if f, ok := p.inner.(drafting); ok {
 		keepDraft(f)

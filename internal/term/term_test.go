@@ -58,3 +58,17 @@ func TestStateOfFrom(t *testing.T) {
 		t.Errorf("StateOf from 30:\n got %+v\nwant %+v", got, want)
 	}
 }
+
+// The pane with the keyboard is the focused display's active tab's active pane, else the one of the
+// display focused last.
+func TestKeyboardPane(t *testing.T) {
+	snap := fixture()
+	got := []ID{snap.KeyboardPane()}
+	snap.Displays[0].Focused, snap.Displays[1].LastFocused = false, true
+	got = append(got, snap.KeyboardPane())
+	snap.Displays[1].LastFocused = false
+	got = append(got, snap.KeyboardPane())
+	if want := []ID{10, 30, 0}; !reflect.DeepEqual(got, want) {
+		t.Errorf("KeyboardPane = %v, want %v", got, want)
+	}
+}

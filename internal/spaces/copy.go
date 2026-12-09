@@ -169,7 +169,7 @@ func OpenCopy(cfg config.Config, host, session string, opts OpenOptions) error {
 	if err != nil {
 		return err
 	}
-	st, err := kitty.LoadState(kitty.SelfWindowID())
+	st, err := term.LoadState(term.Current().Self())
 	if err != nil {
 		return err
 	}

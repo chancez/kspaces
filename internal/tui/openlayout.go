@@ -14,6 +14,7 @@ import (
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -101,7 +102,7 @@ func (f *layoutForm) open() tea.Cmd {
 	cfg, space, wt := f.cfg, f.space, f.wt
 	return func() tea.Msg {
 		// Read again: the session may have gained or lost windows since the form opened.
-		st, err := kitty.LoadState(kitty.SelfWindowID())
+		st, err := term.LoadState(term.Current().Self())
 		if err != nil {
 			return layoutOpenedMsg{err}
 		}
@@ -276,7 +277,7 @@ func OpenLayoutForm(ctx context.Context, global config.Config, dir, name string,
 	if err != nil {
 		return err
 	}
-	st, err := kitty.LoadState(kitty.SelfWindowID())
+	st, err := term.LoadState(term.Current().Self())
 	if err != nil {
 		return err
 	}
@@ -325,7 +326,7 @@ func OpenLayoutNow(global config.Config, dir, name string, inputs map[string]str
 		return err
 	}
 	lr.Links = links
-	st, err := kitty.LoadState(kitty.SelfWindowID())
+	st, err := term.LoadState(term.Current().Self())
 	if err != nil {
 		return err
 	}

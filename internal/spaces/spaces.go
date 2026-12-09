@@ -14,6 +14,7 @@ import (
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Worktree is one checkout of a space's repository.
@@ -170,7 +171,7 @@ func LinkedWorktree(space Space, branch, path string) Worktree {
 // window that has the keyboard, its file read as cfg's, see ReadSpace.
 func Find(cfg config.Config, query string) (Space, error) {
 	if query == "" {
-		st, err := kitty.LoadState(kitty.FocusedWindow)
+		st, err := term.LoadState(term.FocusedPane)
 		if err != nil {
 			return Space{}, err
 		}

@@ -41,7 +41,7 @@ func (a *app) popupFor(from int, open func(config.Config, kitty.State) error) er
 		if err != nil {
 			return err
 		}
-		st, err := kitty.LoadState(from)
+		st, err := term.LoadState(from)
 		if err != nil {
 			return err
 		}

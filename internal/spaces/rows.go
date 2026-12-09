@@ -424,7 +424,7 @@ type Snapshot struct {
 // Load reads the config on every call, so edits show up without restarting every dock, and a broken
 // config is returned as the snapshot's error rather than ending the sidebar. kspaces_watcher.py would
 // otherwise keep replacing a dock that exits the moment it starts. kitty's state is seen from the window
-// self, or kitty.FocusedWindow.
+// self, or term.FocusedPane.
 func Load(self int) Snapshot {
 	return LoadShared().View(self)
 }

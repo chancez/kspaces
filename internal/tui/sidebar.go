@@ -861,7 +861,7 @@ func runSidebar(ctx context.Context) (bool, error) {
 	if cfg, err := config.Load(); err == nil && cfg.Sidebar.Trace != "" {
 		os.Setenv("TEA_TRACE", cfg.Sidebar.Trace)
 	}
-	m := newSidebar(kitty.SelfWindowID())
+	m := newSidebar(term.Current().Self())
 	prog := tea.NewProgram(m, tea.WithContext(ctx), tea.WithFilter(m.mouse.filter))
 	if cfg, err := config.Load(); err == nil && cfg.Sidebar.Menu == config.MenuFloat {
 		defer startFloatMenus(m.self, prog.Send)()

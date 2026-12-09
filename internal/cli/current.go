@@ -11,6 +11,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // currentFields are what current prints, in order.
@@ -55,7 +56,7 @@ KSPACES_SPACE_ID is the ID of the space a window kspaces opened was in when it o
 // currentSpace is what current prints of the window it runs in, by field. Its ID is the one the spaces
 // file holds for its session's space, else, for a copy, the one its window was given, see placeVars.
 func currentSpace() (map[string]string, error) {
-	id := kitty.ThisWindowID()
+	id := term.This()
 	if id == 0 {
 		return nil, errors.New("not in a kitty window")
 	}

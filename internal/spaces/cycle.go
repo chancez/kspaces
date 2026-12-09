@@ -5,14 +5,14 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Cycle switches to the session delta places from the focused window's session, in the sidebar's order,
 // wrapping around. Only sessions with windows open count, as with kitty's next_tab, so stepping through
 // never creates a session.
 func Cycle(delta int) error {
-	snap := Load(kitty.FocusedWindow)
+	snap := Load(term.FocusedPane)
 	if snap.Config == nil || snap.Err != nil {
 		return snap.Err
 	}

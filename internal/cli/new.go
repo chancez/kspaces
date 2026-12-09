@@ -10,6 +10,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui"
 )
 
@@ -161,7 +162,7 @@ func (a *app) newCopy(ctx context.Context, host, query string, now tui.NewWorktr
 	if now.Stay {
 		return nil
 	}
-	st, err := kitty.LoadState(kitty.SelfWindowID())
+	st, err := term.LoadState(term.Current().Self())
 	if err != nil {
 		return err
 	}

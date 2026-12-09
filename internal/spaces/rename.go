@@ -9,6 +9,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // RenameSpace renames host's space old, "" for this machine's, to new: its host renames it, moves the
@@ -23,7 +24,7 @@ func RenameSpace(cfg config.Config, host, old, new string) error {
 	if err != nil {
 		return err
 	}
-	st, err := kitty.LoadState(kitty.FocusedWindow)
+	st, err := term.LoadState(term.FocusedPane)
 	if err != nil {
 		return err
 	}

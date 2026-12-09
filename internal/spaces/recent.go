@@ -5,6 +5,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // recentSession is the open session other than st.Current that was focused most recently, false when there
@@ -30,7 +31,7 @@ func Recent() error {
 	if err != nil {
 		return err
 	}
-	st, err := kitty.LoadState(kitty.FocusedWindow)
+	st, err := term.LoadState(term.FocusedPane)
 	if err != nil {
 		return err
 	}

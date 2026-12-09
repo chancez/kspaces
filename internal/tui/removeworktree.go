@@ -236,7 +236,7 @@ func RunRemoveWorktree(ctx context.Context, cfg config.Config, path string, dele
 	if len(space.Worktrees) > 0 && space.Worktrees[0].Path == wt.Path {
 		return spaces.CanRemove(space, wt)
 	}
-	st, err := kitty.LoadState(kitty.SelfWindowID())
+	st, err := term.LoadState(term.Current().Self())
 	if err != nil {
 		return err
 	}

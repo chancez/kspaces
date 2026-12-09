@@ -14,7 +14,6 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gitstate"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/status"
 	"github.com/chancez/kspaces/internal/term"
@@ -595,7 +594,7 @@ func (m *picker) scopeStrip() []look.Span {
 // RunPicker runs the picker listing scope, meant for a kitty popup, until something is chosen or it is
 // left.
 func RunPicker(ctx context.Context, scope PickScope) error {
-	if err := runPopup(ctx, newPicker(kitty.SelfWindowID(), scope)); err != nil {
+	if err := runPopup(ctx, newPicker(term.Current().Self(), scope)); err != nil {
 		return fmt.Errorf("running the picker: %w", err)
 	}
 	return nil

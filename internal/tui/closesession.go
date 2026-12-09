@@ -10,9 +10,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -260,11 +260,11 @@ func RunCloseSession(ctx context.Context, cfg config.Config, sessions []string, 
 	case spaces.CanKeep(cfg):
 		mode = spaces.KeepClosed
 	}
-	self := kitty.SelfWindowID()
+	self := term.Current().Self()
 	if len(sessions) == 0 {
-		self = kitty.FocusedWindow
+		self = term.FocusedPane
 	}
-	st, err := kitty.LoadState(self)
+	st, err := term.LoadState(self)
 	if err != nil {
 		return err
 	}

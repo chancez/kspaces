@@ -214,7 +214,7 @@ func OpenKeptTab(cfg config.Config, st kitty.State, wt Worktree, index int) erro
 	if err := OpenWorktree(cfg, st, wt, OpenOptions{}); err != nil {
 		return err
 	}
-	now, err := kitty.LoadState(kitty.SelfWindowID())
+	now, err := term.LoadState(term.Current().Self())
 	if err != nil {
 		return err
 	}
@@ -228,7 +228,7 @@ func OpenKeptTab(cfg config.Config, st kitty.State, wt Worktree, index int) erro
 // worktree form. There is no window of the tab to hand back to: the tab's own window gets focus again
 // when the overlay closes.
 func OpenFromOverlay(cfg config.Config, wt Worktree, opts OpenOptions) error {
-	st, err := kitty.LoadState(kitty.SelfWindowID())
+	st, err := term.LoadState(term.Current().Self())
 	if err != nil {
 		return err
 	}
@@ -312,7 +312,7 @@ func OpenPath(cfg config.Config, path string, opts OpenOptions) error {
 	if err != nil {
 		return err
 	}
-	st, err := kitty.LoadState(kitty.SelfWindowID())
+	st, err := term.LoadState(term.Current().Self())
 	if err != nil {
 		return err
 	}
@@ -480,7 +480,7 @@ func CloseSession(session string) error {
 // WaitClosed waits until kitty has closed every window of session, as CloseSession and KeepSession ask.
 func WaitClosed(session string) error {
 	for deadline := time.Now().Add(closeWait); ; time.Sleep(100 * time.Millisecond) {
-		st, err := kitty.LoadState(0)
+		st, err := term.LoadState(0)
 		if err != nil {
 			return err
 		}

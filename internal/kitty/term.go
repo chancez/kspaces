@@ -56,3 +56,15 @@ func (Term) Background(args ...string) error { return LaunchBackground(args...) 
 func (Term) Switch(_, file string) error { return Action("goto_session", file) }
 
 func (Term) Save(sessions ...string) error { return SaveSessions(sessions...) }
+
+func (Term) Snapshot() (term.Snapshot, error) {
+	data, err := ListWindows()
+	if err != nil {
+		return term.Snapshot{}, err
+	}
+	return snapshotOf(data), nil
+}
+
+func (Term) Self() term.ID { return SelfWindowID() }
+func (Term) From() term.ID { return PanelFrom() }
+func (Term) Acted() bool   { return Acted() }

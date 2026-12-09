@@ -17,6 +17,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // An ad hoc space is one made as it is needed, with a name and a directory to start in, and no repository
@@ -453,7 +454,7 @@ func AdHocWorktree(host, name, dir string) Worktree {
 // OpenAdHoc switches to wt's kitty session from where kspaces runs, opening it if need be, as
 // OpenWorktree does: an ad hoc space's, this machine's or another host's.
 func OpenAdHoc(cfg config.Config, wt Worktree) error {
-	st, err := kitty.LoadState(kitty.SelfWindowID())
+	st, err := term.LoadState(term.Current().Self())
 	if err != nil {
 		return err
 	}
