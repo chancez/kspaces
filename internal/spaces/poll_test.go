@@ -108,6 +108,25 @@ func TestPollerHostData(t *testing.T) {
 	}
 }
 
+// On Rex, the server's config, and each space's, is read as for Rex: the server loads them as for kitty,
+// with the provider, which Rex has no use for.
+func TestPollerHostDataOnRex(t *testing.T) {
+	t.Setenv(config.TerminalEnv, config.TerminalRex)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	cfg := config.Config{Provider: []string{"kspaces-provider-cm"}, Launch: []string{"kitten", "launcher"}, Sidebar: config.Sidebar{Menu: config.MenuFloat}}
+	space := cfg
+	h := &fakeHost{data: HostData{Config: &cfg, Spaces: []sharedSpace{{Name: "gr", Root: "/src/gr", Config: &space}}}}
+	sh := loadShared(h, nil)
+	rex := cfg.ForRex()
+	got := []*config.Config{sh.Config, sh.Spaces[0].Config}
+	if want := []*config.Config{&rex, &rex}; !reflect.DeepEqual(got, want) {
+		t.Errorf("configs:\n got %+v\nwant %+v", got, want)
+	}
+	if !reflect.DeepEqual(cfg.Provider, []string{"kspaces-provider-cm"}) || space.Provider == nil {
+		t.Errorf("the host data's configs changed: %+v, %+v", cfg, space)
+	}
+}
+
 // fakeHost is a Host whose loads are data, or err.
 type fakeHost struct {
 	// Host is nil: what the tests do not ask of a host is not there.

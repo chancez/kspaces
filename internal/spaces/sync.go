@@ -123,7 +123,7 @@ func newLayoutSync(host func(name string) Host) *layoutSync {
 // one another kitty did, on this machine or another.
 func kittyID() string {
 	host, _ := os.Hostname()
-	key := cmp.Or(os.Getenv("KITTY_LISTEN_ON"), "pid:"+os.Getenv("KITTY_PID"))
+	key := cmp.Or(os.Getenv("KITTY_LISTEN_ON"), os.Getenv("REX_SERVER"), "pid:"+os.Getenv("KITTY_PID"))
 	sum := sha256.Sum256([]byte(host + "\x00" + key))
 	return hex.EncodeToString(sum[:8])
 }

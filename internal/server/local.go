@@ -11,6 +11,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -207,6 +209,7 @@ func start(exe string) error {
 	}
 	defer devnull.Close()
 	cmd := exec.Command(exe, "server")
+	cmd.Env = serverEnv(os.Environ())
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = devnull, devnull, devnull
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
@@ -215,6 +218,18 @@ func start(exe string) error {
 	// Reaped by whoever adopts it once this process exits; until then, in the background.
 	go cmd.Wait()
 	return nil
+}
+
+// terminalVars are what says which terminal a process runs in, and where in it: the server is every
+// terminal's, so it has none of them, whichever terminal's process starts it.
+var terminalVars = []string{"KSPACES_TERMINAL", "KSPACES_REX_FOCUS", "KSPACES_REX_NOSHOW", "REX_BLOCK", "REX_SESSION", "KITTY_WINDOW_ID"}
+
+// serverEnv is environ without terminalVars.
+func serverEnv(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		return slices.Contains(terminalVars, name)
+	})
 }
 
 // waitUnlocked waits until no server holds the lock beside the socket at path.

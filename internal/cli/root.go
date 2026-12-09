@@ -12,7 +12,9 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/git"
+	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/rexkitty"
 	"github.com/chancez/kspaces/internal/server"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/tui"
@@ -40,6 +42,17 @@ func Execute(ctx context.Context) int {
 	}
 	logs.Init(role)
 	logs.Debug("start", "args", os.Args[1:])
+	switch {
+	case role == "server" || role == "proxy":
+		// The server is every terminal's on this host, kitty's and Rex's alike, so it reads the config as
+		// neither's, whichever terminal's process started it.
+		os.Unsetenv(config.TerminalEnv)
+	case rexkitty.Active():
+		// In Rex, Rex stands in for kitty, see docs/rex/port.md.
+		kitty.UseTerminal(rexkitty.FromEnv())
+		// What this process starts runs on Rex too, and the config is read as for Rex, see config.ForRex.
+		os.Setenv(config.TerminalEnv, config.TerminalRex)
+	}
 	// Every command but the server's own asks it for the host data, starting it if need be.
 	if role != "server" {
 		if err := useServer(a.version); err != nil {
@@ -133,6 +146,7 @@ kspaces.ENV.toml beside it for each of $KSPACES_ENV, by default the host's name,
 		a.kittyCommand(),
 		a.serverCommand(),
 		a.newSpaceCommand(),
+		a.rexCommand(),
 	)
 	return root
 }

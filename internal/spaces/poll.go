@@ -1,6 +1,7 @@
 package spaces
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -84,8 +85,21 @@ func loadShared(h Host, pushed *HostData) Shared {
 			return Shared{Err: err.Error()}
 		}
 	}
-	sh := Shared{Config: hd.Config, Err: hd.Err, Spaces: hd.Spaces, Pending: hd.Pending, Git: hd.Git, AdHoc: hd.AdHoc, Groups: hd.Groups, Gone: hd.Gone}
+	sh := Shared{Config: forTerminal(hd.Config), Err: hd.Err, Spaces: slices.Clone(hd.Spaces), Pending: hd.Pending, Git: hd.Git, AdHoc: hd.AdHoc, Groups: hd.Groups, Gone: hd.Gone}
+	// The server loads its config as for kitty, whichever terminal asks: these are read for this one's.
+	for i := range sh.Spaces {
+		sh.Spaces[i].Config = forTerminal(sh.Spaces[i].Config)
+	}
 	return withSessionFiles(sh)
+}
+
+// forTerminal is cfg as this process's terminal reads it, see config.Config.ForTerminal, nil for nil.
+func forTerminal(cfg *config.Config) *config.Config {
+	if cfg == nil {
+		return nil
+	}
+	out := cfg.ForTerminal()
+	return &out
 }
 
 // withSessionFiles is sh with the session files of the sessions directory its config names, as they are
@@ -290,7 +304,8 @@ func newPoller(load func(pushed *HostData) Shared) *Poller {
 // directory, named after the kitty's remote control socket, which is what `kitten @` talks to, else its
 // process.
 func kittyPath() string {
-	key := os.Getenv("KITTY_LISTEN_ON")
+	// Rex's server, when kspaces runs on Rex, see rexkitty.
+	key := cmp.Or(os.Getenv("KITTY_LISTEN_ON"), os.Getenv("REX_SERVER"))
 	if key == "" {
 		key = "pid:" + os.Getenv("KITTY_PID")
 	}

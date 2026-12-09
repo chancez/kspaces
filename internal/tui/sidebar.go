@@ -20,6 +20,8 @@ import (
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/rex"
+	"github.com/chancez/kspaces/internal/rexkitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/status"
 	"github.com/chancez/kspaces/internal/tui/look"
@@ -843,6 +845,10 @@ func runSidebar(ctx context.Context) (bool, error) {
 	}
 	if path := os.Getenv(focusSocketEnv); path != "" {
 		defer listenFocus(path, func() { prog.Send(kittyFocusMsg{}) })()
+	}
+	// Rex's events tell the sidebar what kitty's watcher would.
+	if !kitty.Kitty() {
+		defer rexkitty.Watch(rex.Client{}, func() { prog.Send(kittyFocusMsg{}) })()
 	}
 	// What changes the host data elsewhere, a form or a command, shows at once, and so does what another
 	// host's server loads.
