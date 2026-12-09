@@ -501,6 +501,8 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.BlurMsg:
 		m.focused, m.focusScroll = false, false
+		// Rex says nothing of the mouse leaving, as kitty does, see mouseLeftMsg; the focus following it does.
+		m.unhover()
 	case tea.BackgroundColorMsg:
 		m.th.SetDark(msg.IsDark())
 	case hostMsg:

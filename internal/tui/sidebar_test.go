@@ -715,7 +715,7 @@ func TestFocusFindsTheCurrentSession(t *testing.T) {
 }
 
 // Resting the mouse on a status entry shows it in full over the entries below, until the mouse leaves for
-// a row that is not one, or 15 seconds after it last moved. Moving within the popup keeps it, and a click
+// a row that is not one or the sidebar loses focus, or 15 seconds after it last moved. Moving within the popup keeps it, and a click
 // on it is one on its entry.
 func TestHoverPopup(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -754,6 +754,14 @@ func TestHoverPopup(t *testing.T) {
 		e.m.render()
 		if e.m.hovered() >= 0 {
 			t.Error("the popup stayed with the mouse out of the window")
+		}
+
+		// Losing focus closes it, as the mouse leaving for a window focus follows it to does on Rex.
+		e.hover(fmt.Sprintf(entryZone, e.entry(20)))
+		e.m.Update(tea.BlurMsg{})
+		e.m.render()
+		if e.m.hovered() >= 0 {
+			t.Error("the popup stayed with the sidebar unfocused")
 		}
 
 		// An entry whose details its summary already shows has no popup: the failed one's message, the
