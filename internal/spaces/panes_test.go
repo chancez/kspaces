@@ -4,20 +4,20 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Every window but kspaces' own, the most recently focused first, with what runs in it: for a provider's
 // client, what the provider says.
 func TestPanesOf(t *testing.T) {
-	tabs := []kitty.FullTab{
-		{Title: "edit", Windows: []kitty.FullWindow{
-			{ID: 1, Title: "nvim", SessionName: "gr", Cwd: "/src/gr", LastFocusedAt: 5, LastReportedCmdline: "nvim main.go"},
-			{ID: 2, SessionName: "gr", Cwd: "/src/gr", LastFocusedAt: 9, Cmdline: []string{"mux", "attach", "busy"}},
-			{ID: 3, SessionName: "gr", LastFocusedAt: 10, UserVars: map[string]string{"kspaces_picker": "1"}},
+	tabs := []term.Tab{
+		{Title: "edit", Panes: []term.Pane{
+			{ID: 1, Title: "nvim", Session: "gr", Cwd: "/src/gr", FocusedAt: 5, LastCommand: "nvim main.go"},
+			{ID: 2, Session: "gr", Cwd: "/src/gr", FocusedAt: 9, Program: []string{"mux", "attach", "busy"}},
+			{ID: 3, Session: "gr", FocusedAt: 10, Vars: map[string]string{"kspaces_picker": "1"}, Own: true},
 		}},
-		{Title: "zsh", Windows: []kitty.FullWindow{
-			{ID: 4, Title: "~", Cwd: "/home", LastFocusedAt: 7, AtPrompt: true},
+		{Title: "zsh", Panes: []term.Pane{
+			{ID: 4, Title: "~", Cwd: "/home", FocusedAt: 7, AtPrompt: true},
 		}},
 	}
 	shows := map[int]ProviderSession{2: {Name: "busy", Command: "gr --watch", Cwd: "/src/gr/web"}}

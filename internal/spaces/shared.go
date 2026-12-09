@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A worktree's tabs are shared by every machine showing it, through the provider, as a multiplexer's windows
@@ -106,26 +106,26 @@ type sharedLocal struct {
 // captureShared is the layout of session's panes that show a provider session on host, in tabs, by shows,
 // the provider's sessions by the windows that show them, and where each is. A tab with none is left out, and
 // in splits the tree is the one the panes kept would have, as a layout saved from the tab is.
-func captureShared(tabs []kitty.FullTab, session, host string, shows map[int]ProviderSession) (SharedLayout, sharedLocal) {
+func captureShared(tabs []term.Tab, session, host string, shows map[int]ProviderSession) (SharedLayout, sharedLocal) {
 	l := SharedLayout{Version: sharedVersion, Sessions: []string{}, Tabs: []SharedTab{}}
 	at := sharedLocal{Window: map[string]int{}, Tab: map[string]int{}}
 	index := map[string]int{}
 	mine, _ := sessionTabs(tabs, session, 0)
 	for _, tab := range mine {
-		windows := map[int]kitty.FullWindow{}
-		for _, w := range tab.Windows {
+		windows := map[int]term.Pane{}
+		for _, w := range tab.Panes {
 			windows[w.ID] = w
 		}
 		// A group's window is its first that is not kspaces' own, as captureTab has it.
-		groups := map[int]kitty.FullWindow{}
+		groups := map[int]term.Pane{}
 		var order []int
-		for _, g := range tab.LayoutState.AllWindows.WindowGroups {
-			for _, id := range g.WindowIDs {
+		for _, g := range tab.Groups {
+			for _, id := range g.Panes {
 				w, ok := windows[id]
-				if !ok || w.Own() {
+				if !ok || w.Own {
 					continue
 				}
-				if s, shown := shows[w.ID]; shown && s.Host == host && w.SessionName == session {
+				if s, shown := shows[w.ID]; shown && s.Host == host && w.Session == session {
 					groups[g.ID] = w
 					order = append(order, g.ID)
 				}
@@ -138,8 +138,8 @@ func captureShared(tabs []kitty.FullTab, session, host string, shows map[int]Pro
 		var panes []config.Pane
 		var ids []int
 		out := SharedTab{}
-		if tab.Layout == config.SplitsLayout && tab.LayoutState.Pairs != nil {
-			root := prune(unmaximize(tab.LayoutState), func(g int) bool { _, ok := groups[g]; return ok })
+		if tab.Layout == config.SplitsLayout && tab.Tree != nil {
+			root := prune(unmaximize(tab), func(g int) bool { _, ok := groups[g]; return ok })
 			ids, panes = splitPanes(root)
 		} else {
 			if tab.Layout != config.SplitsLayout {
@@ -147,7 +147,7 @@ func captureShared(tabs []kitty.FullTab, session, host string, shows map[int]Pro
 			}
 			ids, panes = order, make([]config.Pane, len(order))
 		}
-		if tab.TitleOverridden {
+		if tab.TitleSet {
 			out.Title = tab.Title
 		}
 		for i, g := range ids {

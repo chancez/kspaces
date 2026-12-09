@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // fakeProvider puts a session provider on PATH, called prov, speaking the protocol from files: for each
@@ -145,7 +145,7 @@ func TestProviderShows(t *testing.T) {
 		"capabilities": `{"capabilities": ["list"]}`,
 		"list":         `{"sessions": [{"id": "a1", "name": "build", "command": "make", "windows": [1, 2]}, {"id": "b2", "name": "idle"}]}`,
 	}, nil)
-	tabs := []kitty.FullTab{{Windows: []kitty.FullWindow{{ID: 1, PID: 7}, {ID: 2}, {ID: 3, UserVars: map[string]string{"kspaces": "1"}}}}}
+	tabs := []term.Tab{{Panes: []term.Pane{{ID: 1, PID: 7}, {ID: 2}, {ID: 3, Vars: map[string]string{"kspaces": "1"}, Own: true}}}}
 	build := ProviderSession{ID: "a1", Name: "build", Command: "make", Windows: []int{1, 2}}
 	if got, want := providerShows([]string{"prov"}, tabs), map[int]ProviderSession{1: build, 2: build}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %#v, want %#v", got, want)

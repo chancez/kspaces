@@ -107,6 +107,9 @@ type Window struct {
 	ForegroundProcesses []Process `json:"foreground_processes,omitempty"`
 	// PID is the window's own process, which a session provider may match a window to its session by.
 	PID int `json:"pid,omitempty"`
+	// With shell integration, the last command line the shell ran, and whether it is at its prompt again.
+	LastReportedCmdline string `json:"last_reported_cmdline,omitempty"`
+	AtPrompt            bool   `json:"at_prompt,omitempty"`
 }
 
 // Process is a process in a window's terminal, as `kitten @ ls` lists it.
@@ -120,9 +123,14 @@ func Own(w Window) bool { return ownWindow(w) }
 
 // Tab is a tab in `kitten @ ls`.
 type Tab struct {
-	ID       int      `json:"id"`
-	IsActive bool     `json:"is_active"`
-	Windows  []Window `json:"windows"`
+	ID       int    `json:"id"`
+	IsActive bool   `json:"is_active"`
+	Title    string `json:"title,omitempty"`
+	// Whether the title was set, by --tab-title or set_tab_title, rather than taken from a window.
+	TitleOverridden bool        `json:"title_overridden,omitempty"`
+	Layout          string      `json:"layout,omitempty"`
+	LayoutState     LayoutState `json:"layout_state"`
+	Windows         []Window    `json:"windows"`
 	// The tab's window groups, kitty 0.51's docks among them.
 	Groups []Group `json:"groups,omitempty"`
 }
@@ -229,7 +237,7 @@ func SnapshotOf(data []OSWindow) term.Snapshot {
 	for _, osw := range data {
 		d := term.Display{Focused: osw.IsFocused, LastFocused: osw.LastFocused}
 		for _, tab := range osw.Tabs {
-			t := term.Tab{ID: tab.ID, Active: tab.IsActive}
+			t := tabOf(tab)
 			for _, w := range tab.Windows {
 				t.Panes = append(t.Panes, paneOf(w))
 			}
@@ -240,6 +248,31 @@ func SnapshotOf(data []OSWindow) term.Snapshot {
 	return snap
 }
 
+// tabOf is the tab as a term.Tab, but its panes.
+func tabOf(tab Tab) term.Tab {
+	t := term.Tab{ID: tab.ID, Active: tab.IsActive, Title: tab.Title, TitleSet: tab.TitleOverridden, Layout: tab.Layout, Tree: splitOf(tab.LayoutState.Pairs)}
+	for _, g := range tab.LayoutState.AllWindows.WindowGroups {
+		t.Groups = append(t.Groups, term.Group{ID: g.ID, Panes: g.WindowIDs})
+	}
+	t.ActiveGroup = tab.LayoutState.AllWindows.ActiveGroupIdx
+	for _, m := range tab.LayoutState.Maximized {
+		var r []term.Restore
+		for _, b := range m.SavedBiases {
+			r = append(r, term.Restore{Path: b.Path, Bias: b.Bias})
+		}
+		t.Maximized = append(t.Maximized, r)
+	}
+	return t
+}
+
+// splitOf is the splits layout's tree s, nil for none.
+func splitOf(s *Split) *term.Split {
+	if s == nil {
+		return nil
+	}
+	return &term.Split{Group: s.Group, Horizontal: s.Horizontal, Bias: s.Bias, One: splitOf(s.One), Two: splitOf(s.Two)}
+}
+
 // paneOf is the window w as a pane. The sidebar's dock and the menu float, which follow the active tab,
 // are aside.
 func paneOf(w Window) term.Pane {
@@ -248,7 +281,7 @@ func paneOf(w Window) term.Pane {
 	p := term.Pane{
 		ID: w.ID, Session: w.SessionName, Title: w.Title, Cwd: w.Cwd, Program: w.Cmdline, PID: w.PID,
 		Vars: w.UserVars, Own: ownWindow(w), Aside: isDock || isMenu, Active: w.IsActive,
-		FocusedAt: w.LastFocusedAt, Statuses: w.ProgramStatus,
+		FocusedAt: w.LastFocusedAt, Statuses: w.ProgramStatus, LastCommand: w.LastReportedCmdline, AtPrompt: w.AtPrompt,
 	}
 	for _, fg := range w.ForegroundProcesses {
 		p.Foreground = append(p.Foreground, fg.Cmdline)

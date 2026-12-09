@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Pane is a kitty window as the picker lists it: where it is and what runs in it.
@@ -24,7 +24,7 @@ type Pane struct {
 
 // Panes are kitty's windows but kspaces' own, the most recently focused first.
 func Panes(cfg config.Config) ([]Pane, error) {
-	tabs, err := kitty.ListTabs()
+	tabs, err := listTabs()
 	if err != nil {
 		return nil, err
 	}
@@ -32,11 +32,11 @@ func Panes(cfg config.Config) ([]Pane, error) {
 }
 
 // panesOf is Panes from tabs, with the provider's sessions by the windows that show them.
-func panesOf(tabs []kitty.FullTab, shows map[int]ProviderSession) []Pane {
+func panesOf(tabs []term.Tab, shows map[int]ProviderSession) []Pane {
 	var out []Pane
 	for _, tab := range tabs {
-		for _, w := range tab.Windows {
-			if w.Own() {
+		for _, w := range tab.Panes {
+			if w.Own {
 				continue
 			}
 			var shown *ProviderSession
@@ -44,7 +44,7 @@ func panesOf(tabs []kitty.FullTab, shows map[int]ProviderSession) []Pane {
 				shown = &s
 			}
 			prog, cwd := detect(w, shown)
-			out = append(out, Pane{Window: w.ID, Session: w.SessionName, Title: w.Title, Tab: tab.Title, Program: prog, Cwd: cwd, FocusedAt: w.LastFocusedAt})
+			out = append(out, Pane{Window: w.ID, Session: w.Session, Title: w.Title, Tab: tab.Title, Program: prog, Cwd: cwd, FocusedAt: w.FocusedAt})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Pane) int { return cmp.Compare(b.FocusedAt, a.FocusedAt) })

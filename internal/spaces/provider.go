@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -64,12 +63,12 @@ func providerWindow(id, pid int, cmdline []string, fg [][]string, vars map[strin
 }
 
 // sessionWindows are the windows of session in tabs, kspaces' own left out, as the provider is told of them.
-func sessionWindows(tabs []kitty.FullTab, session string) []ProviderWindow {
+func sessionWindows(tabs []term.Tab, session string) []ProviderWindow {
 	windows := []ProviderWindow{}
 	for _, tab := range tabs {
-		for _, w := range tab.Windows {
-			if w.SessionName == session && !w.Own() {
-				windows = append(windows, providerWindow(w.ID, w.PID, w.Cmdline, foreground(w.ForegroundProcesses), w.UserVars, w.Cwd))
+		for _, w := range tab.Panes {
+			if w.Session == session && !w.Own {
+				windows = append(windows, providerWindow(w.ID, w.PID, w.Program, w.Foreground, w.Vars, w.Cwd))
 			}
 		}
 	}
@@ -77,36 +76,21 @@ func sessionWindows(tabs []kitty.FullTab, session string) []ProviderWindow {
 }
 
 // allWindows are every pane of snap, kspaces' own left out, as the provider is told of them.
-func allWindows(snap term.Snapshot) []ProviderWindow {
-	windows := []ProviderWindow{}
-	for _, d := range snap.Displays {
-		for _, tab := range d.Tabs {
-			for _, p := range tab.Panes {
-				if !p.Own {
-					windows = append(windows, providerWindow(p.ID, p.PID, p.Program, p.Foreground, p.Vars, p.Cwd))
-				}
-			}
-		}
-	}
-	return windows
-}
+func allWindows(snap term.Snapshot) []ProviderWindow { return fullWindows(snap.Tabs()) }
 
-// foreground is what runs in the foreground of a terminal, each a command line.
-func foreground(ps []kitty.Process) [][]string {
-	var out [][]string
-	for _, p := range ps {
-		out = append(out, p.Cmdline)
-	}
-	return out
+// listTabs is every tab of the terminal, in order.
+func listTabs() ([]term.Tab, error) {
+	snap, err := term.Current().Snapshot()
+	return snap.Tabs(), err
 }
 
 // fullWindows are every window of tabs, kspaces' own left out, as the provider is told of them.
-func fullWindows(tabs []kitty.FullTab) []ProviderWindow {
+func fullWindows(tabs []term.Tab) []ProviderWindow {
 	windows := []ProviderWindow{}
 	for _, tab := range tabs {
-		for _, w := range tab.Windows {
-			if !w.Own() {
-				windows = append(windows, providerWindow(w.ID, w.PID, w.Cmdline, foreground(w.ForegroundProcesses), w.UserVars, w.Cwd))
+		for _, w := range tab.Panes {
+			if !w.Own {
+				windows = append(windows, providerWindow(w.ID, w.PID, w.Program, w.Foreground, w.Vars, w.Cwd))
 			}
 		}
 	}

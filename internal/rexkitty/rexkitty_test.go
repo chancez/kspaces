@@ -123,8 +123,8 @@ func TestListTabsRex(t *testing.T) {
 		t.Fatal(err)
 	}
 	var osws []struct {
-		IsFocused bool            `json:"is_focused"`
-		Tabs      []kitty.FullTab `json:"tabs"`
+		IsFocused bool        `json:"is_focused"`
+		Tabs      []kitty.Tab `json:"tabs"`
 	}
 	if err := json.Unmarshal(data, &osws); err != nil {
 		t.Fatal(err)

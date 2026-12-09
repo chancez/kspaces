@@ -31,7 +31,7 @@ const SidebarLabel = "kspaces"
 // dockVar is the user variable that marks kitty's sidebar dock, see kitty's dockVar.
 const dockVar = "kspaces"
 
-// The kitty `ls` JSON, as much of it as kitty.OSWindow and kitty.FullTab read.
+// The kitty `ls` JSON, as much of it as kitty.OSWindow reads.
 type (
 	lsOSWindow struct {
 		ID          int     `json:"id"`

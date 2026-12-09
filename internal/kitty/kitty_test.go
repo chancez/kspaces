@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 func TestStateFrom(t *testing.T) {
@@ -260,5 +261,44 @@ func TestOwnWindow(t *testing.T) {
 	}
 	if want := []bool{true, true, true, false, true, false, false}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// A tab of `kitten @ ls` is a term.Tab with its title, its layout, its splits tree and window groups, the
+// biases a maximized window's splits had, and its windows' commands.
+func TestSnapshotOfTab(t *testing.T) {
+	const data = `[{"is_focused": true, "tabs": [{
+	  "id": 1, "is_active": true, "title": "edit", "title_overridden": true, "layout": "splits",
+	  "layout_state": {
+	    "pairs": {"bias": 0.3, "one": 2, "two": 3},
+	    "maximized": [{"saved_biases": [{"path": ["one"], "bias": 0.4}]}],
+	    "all_windows": {"active_group_idx": 1, "window_groups": [{"id": 2, "window_ids": [2]}, {"id": 3, "window_ids": [3, 4]}]}
+	  },
+	  "windows": [
+	    {"id": 2, "session_name": "gr", "cmdline": ["/bin/zsh"], "foreground_processes": [{"cmdline": ["make"]}],
+	     "last_reported_cmdline": "make", "is_active": true},
+	    {"id": 3, "session_name": "gr", "at_prompt": true},
+	    {"id": 4, "session_name": "gr", "user_vars": {"kspaces_form": "1"}}
+	  ]
+	}]}]`
+	var osws []OSWindow
+	if err := json.Unmarshal([]byte(data), &osws); err != nil {
+		t.Fatal(err)
+	}
+	got := SnapshotOf(osws).Tabs()
+	want := []term.Tab{{
+		ID: 1, Active: true, Title: "edit", TitleSet: true, Layout: "splits",
+		Tree:        &term.Split{Horizontal: true, Bias: 0.3, One: &term.Split{Group: 2}, Two: &term.Split{Group: 3}},
+		Groups:      []term.Group{{ID: 2, Panes: []int{2}}, {ID: 3, Panes: []int{3, 4}}},
+		ActiveGroup: 1,
+		Maximized:   [][]term.Restore{{{Path: []string{"one"}, Bias: 0.4}}},
+		Panes: []term.Pane{
+			{ID: 2, Session: "gr", Program: []string{"/bin/zsh"}, Foreground: [][]string{{"make"}}, LastCommand: "make", Active: true},
+			{ID: 3, Session: "gr", AtPrompt: true},
+			{ID: 4, Session: "gr", Vars: map[string]string{"kspaces_form": "1"}, Own: true},
+		},
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%#v\nwant\n%#v", got, want)
 	}
 }

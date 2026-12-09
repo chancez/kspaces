@@ -46,20 +46,17 @@ func (k *fakeShareKitty) add(tab int, s string) int {
 }
 
 // fullTabs are k's tabs as `kitten @ ls` has them.
-func (k *fakeShareKitty) fullTabs() ([]kitty.FullTab, error) {
-	var out []kitty.FullTab
+func (k *fakeShareKitty) fullTabs() ([]term.Tab, error) {
+	var out []term.Tab
 	for i, t := range k.tabs {
 		if len(t) == 0 {
 			continue
 		}
-		tab := kitty.FullTab{ID: i + 1, Layout: "stack"}
+		tab := term.Tab{ID: i + 1, Layout: "stack"}
 		for _, s := range t {
 			id := k.ids[s]
-			tab.Windows = append(tab.Windows, kitty.FullWindow{ID: id, SessionName: k.session})
-			tab.LayoutState.AllWindows.WindowGroups = append(tab.LayoutState.AllWindows.WindowGroups, struct {
-				ID        int   `json:"id"`
-				WindowIDs []int `json:"window_ids"`
-			}{ID: id, WindowIDs: []int{id}})
+			tab.Panes = append(tab.Panes, term.Pane{ID: id, Session: k.session})
+			tab.Groups = append(tab.Groups, term.Group{ID: id, Panes: []int{id}})
 		}
 		out = append(out, tab)
 	}
@@ -396,18 +393,15 @@ func TestLayoutSyncWaitsForOpenedPanes(t *testing.T) {
 // machine's in another host's copy is not that host's, and a copy of a host the config does not name has
 // nowhere to be kept.
 func TestSharedCopies(t *testing.T) {
-	tab := func(id int, session string, windows ...int) kitty.FullTab {
-		ft := kitty.FullTab{ID: id, Layout: "stack"}
+	tab := func(id int, session string, windows ...int) term.Tab {
+		ft := term.Tab{ID: id, Layout: "stack"}
 		for _, w := range windows {
-			ft.Windows = append(ft.Windows, kitty.FullWindow{ID: w, SessionName: session})
-			ft.LayoutState.AllWindows.WindowGroups = append(ft.LayoutState.AllWindows.WindowGroups, struct {
-				ID        int   `json:"id"`
-				WindowIDs []int `json:"window_ids"`
-			}{ID: w, WindowIDs: []int{w}})
+			ft.Panes = append(ft.Panes, term.Pane{ID: w, Session: session})
+			ft.Groups = append(ft.Groups, term.Group{ID: w, Panes: []int{w}})
 		}
 		return ft
 	}
-	tabs := []kitty.FullTab{tab(1, "startup", 11), tab(2, "gr@dev", 21, 22), tab(3, "default", 31), tab(4, "white:homelab", 41, 42), tab(5, "nas:gr", 51)}
+	tabs := []term.Tab{tab(1, "startup", 11), tab(2, "gr@dev", 21, 22), tab(3, "default", 31), tab(4, "white:homelab", 41, 42), tab(5, "nas:gr", 51)}
 	sessions := []ProviderSession{
 		{ID: "@a", Windows: []int{11}},
 		{ID: "@b", Space: "gr", Windows: []int{21}},

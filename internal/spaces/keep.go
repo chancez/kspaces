@@ -263,7 +263,7 @@ func keepSession(cfg config.Config, session string, mode KeepMode, ask bool, the
 	if !CanKeep(cfg) {
 		return errors.New("keeping a session needs [kitty] save_sessions and a sessions directory")
 	}
-	all, err := kitty.ListTabs()
+	all, err := listTabs()
 	if err != nil {
 		return err
 	}
@@ -333,7 +333,7 @@ func setKept(dir, session string, k *Kept) error {
 
 // shownHandles are the ids and names of the provider's sessions windows show, of the windows of tabs, as
 // it lists them now, none from a provider that does not list or fails to.
-func shownHandles(provider []string, caps Capabilities, tabs []kitty.FullTab, windows []ProviderWindow) []string {
+func shownHandles(provider []string, caps Capabilities, tabs []term.Tab, windows []ProviderWindow) []string {
 	if !caps[CapList] {
 		return nil
 	}

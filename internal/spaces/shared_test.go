@@ -1,17 +1,16 @@
 package spaces
 
 import (
-	"encoding/json"
 	"reflect"
 	"testing"
 
-	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // sharedTabs are gr@dev's two tabs and one of another session's: a splits tab of windows 11, 12 and 13,
 // 13 below the pair 11|12, 12 showing nothing of the provider's; and a stack tab of window 21. Window 31 is
 // in gr@fix.
-func sharedTabs(t *testing.T) []kitty.FullTab {
+func sharedTabs(t *testing.T) []term.Tab {
 	t.Helper()
 	const data = `[
 	 {"id": 1, "layout": "splits", "windows": [
@@ -26,11 +25,7 @@ func sharedTabs(t *testing.T) []kitty.FullTab {
 	 {"id": 3, "layout": "splits", "windows": [{"id": 31, "session_name": "gr@fix"}],
 	  "layout_state": {"pairs": {"one": 5}, "all_windows": {"active_group_idx": 0, "window_groups": [{"id": 5, "window_ids": [31]}]}}}
 	]`
-	var tabs []kitty.FullTab
-	if err := json.Unmarshal([]byte(data), &tabs); err != nil {
-		t.Fatal(err)
-	}
-	return tabs
+	return kittyTabs(t, data)
 }
 
 // A worktree's shared layout is its panes that show the host's sessions, the splits tree as those panes

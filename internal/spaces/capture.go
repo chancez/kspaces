@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Saving a session as a layout reads its tabs from kitty and writes each as a layout's tab that builds
@@ -31,7 +31,7 @@ type CapturedTab struct {
 // in, when it is one of them, such as the sidebar's tab for a form for it, else the one the session
 // focused most recently. A session with no windows is an error.
 func CaptureSession(cfg config.Config, wt Worktree, self int) ([]CapturedTab, int, error) {
-	all, err := kitty.ListTabs()
+	all, err := listTabs()
 	if err != nil {
 		return nil, 0, err
 	}
@@ -49,23 +49,23 @@ func CaptureSession(cfg config.Config, wt Worktree, self int) ([]CapturedTab, in
 
 // sessionTabs are the tabs of tabs with a window of session's, not counting kspaces' own, and the index
 // among them of the one self is in, else of the one with the session's most recently focused window.
-func sessionTabs(tabs []kitty.FullTab, session string, self int) ([]kitty.FullTab, int) {
-	var out []kitty.FullTab
+func sessionTabs(tabs []term.Tab, session string, self int) ([]term.Tab, int) {
+	var out []term.Tab
 	this, recent, at := -1, 0, -1.0
 	for _, tab := range tabs {
 		mine := false
-		for _, w := range tab.Windows {
-			if w.SessionName == session && !w.Own() {
+		for _, w := range tab.Panes {
+			if w.Session == session && !w.Own {
 				mine = true
-				if w.LastFocusedAt > at {
-					recent, at = len(out), w.LastFocusedAt
+				if w.FocusedAt > at {
+					recent, at = len(out), w.FocusedAt
 				}
 			}
 		}
 		if !mine {
 			continue
 		}
-		if slices.ContainsFunc(tab.Windows, func(w kitty.FullWindow) bool { return w.ID == self }) {
+		if slices.ContainsFunc(tab.Panes, func(w term.Pane) bool { return w.ID == self }) {
 			this = len(out)
 		}
 		out = append(out, tab)
@@ -79,7 +79,7 @@ func sessionTabs(tabs []kitty.FullTab, session string, self int) ([]kitty.FullTa
 // providerShows are the provider's sessions by the windows that show them, for windows that are its
 // clients, such as a multiplexer's attach, whose own program says nothing of what runs. None when the
 // provider lists no sessions or cannot now, which saves the layout from what kitty knows alone.
-func providerShows(provider []string, tabs []kitty.FullTab) map[int]ProviderSession {
+func providerShows(provider []string, tabs []term.Tab) map[int]ProviderSession {
 	if !ProviderCapabilities(provider)[CapList] {
 		return nil
 	}
@@ -98,18 +98,18 @@ func providerShows(provider []string, tabs []kitty.FullTab) map[int]ProviderSess
 }
 
 // captureTab is tab as a layout's tab in wt, with the provider's sessions by the windows that show them.
-func captureTab(tab kitty.FullTab, wt Worktree, shows map[int]ProviderSession) CapturedTab {
-	windows := map[int]kitty.FullWindow{}
-	for _, w := range tab.Windows {
+func captureTab(tab term.Tab, wt Worktree, shows map[int]ProviderSession) CapturedTab {
+	windows := map[int]term.Pane{}
+	for _, w := range tab.Panes {
 		windows[w.ID] = w
 	}
 	// Each group's window is the first that is not kspaces' own: an overlay comes after the window it is
 	// over. A group of only kspaces' own, a form or a picker, is no pane.
-	groups := map[int]kitty.FullWindow{}
+	groups := map[int]term.Pane{}
 	var order []int
-	for _, g := range tab.LayoutState.AllWindows.WindowGroups {
-		for _, id := range g.WindowIDs {
-			if w, ok := windows[id]; ok && !w.Own() {
+	for _, g := range tab.Groups {
+		for _, id := range g.Panes {
+			if w, ok := windows[id]; ok && !w.Own {
 				groups[g.ID] = w
 				order = append(order, g.ID)
 				break
@@ -118,8 +118,8 @@ func captureTab(tab kitty.FullTab, wt Worktree, shows map[int]ProviderSession) C
 	}
 	var out CapturedTab
 	var panes []int
-	if tab.Layout == config.SplitsLayout && tab.LayoutState.Pairs != nil {
-		root := unmaximize(tab.LayoutState)
+	if tab.Layout == config.SplitsLayout && tab.Tree != nil {
+		root := unmaximize(tab)
 		root = prune(root, func(g int) bool { _, ok := groups[g]; return ok })
 		panes, out.Tab.Panes = splitPanes(root)
 	} else {
@@ -129,14 +129,14 @@ func captureTab(tab kitty.FullTab, wt Worktree, shows map[int]ProviderSession) C
 		panes = order
 		out.Tab.Panes = make([]config.Pane, len(order))
 	}
-	if tab.TitleOverridden {
+	if tab.TitleSet {
 		out.Tab.Title = escapeBraces(tab.Title)
 		if wt.Branch != "" {
 			out.Tab.Title = strings.ReplaceAll(out.Tab.Title, escapeBraces(wt.Branch), "{branch}")
 		}
 	}
-	if ag := tab.LayoutState.AllWindows.ActiveGroupIdx; ag >= 0 && ag < len(tab.LayoutState.AllWindows.WindowGroups) {
-		if i := slices.Index(panes, tab.LayoutState.AllWindows.WindowGroups[ag].ID); i > 0 {
+	if ag := tab.ActiveGroup; ag >= 0 && ag < len(tab.Groups) {
+		if i := slices.Index(panes, tab.Groups[ag].ID); i > 0 {
 			out.Tab.Panes[i].Focus = true
 		}
 	}
@@ -158,12 +158,12 @@ func captureTab(tab kitty.FullTab, wt Worktree, shows map[int]ProviderSession) C
 	return out
 }
 
-// unmaximize is st's splits tree with the biases a maximized window's splits had put back, as kitty puts
+// unmaximize is tab's splits tree with the biases a maximized window's splits had put back, as kitty puts
 // them back when it is unmaximized, so the tree is the arrangement rather than one window filling the tab.
-func unmaximize(st kitty.LayoutState) *kitty.Split {
-	root := clone(st.Pairs)
-	for _, m := range st.Maximized {
-		for _, sb := range m.SavedBiases {
+func unmaximize(tab term.Tab) *term.Split {
+	root := clone(tab.Tree)
+	for _, m := range tab.Maximized {
+		for _, sb := range m {
 			n := root
 			for _, step := range sb.Path {
 				switch {
@@ -182,7 +182,7 @@ func unmaximize(st kitty.LayoutState) *kitty.Split {
 	return root
 }
 
-func clone(s *kitty.Split) *kitty.Split {
+func clone(s *term.Split) *term.Split {
 	if s == nil {
 		return nil
 	}
@@ -192,7 +192,7 @@ func clone(s *kitty.Split) *kitty.Split {
 }
 
 // prune is s without the groups keep says no to, a pair left with one side being that side.
-func prune(s *kitty.Split, keep func(group int) bool) *kitty.Split {
+func prune(s *term.Split, keep func(group int) bool) *term.Split {
 	switch {
 	case s == nil:
 		return nil
@@ -218,19 +218,19 @@ func prune(s *kitty.Split, keep func(group int) bool) *kitty.Split {
 // first window is the first of its One, which the pane for the first window of its Two splits, right of
 // it when the pair is side by side, else below, taking 1-bias of the room; then each side is built the same
 // from its first window. kitty's --bias on a split sets the pair's bias, so the tree comes back as it was.
-func splitPanes(root *kitty.Split) ([]int, []config.Pane) {
+func splitPanes(root *term.Split) ([]int, []config.Pane) {
 	if root == nil {
 		return nil, nil
 	}
-	first := func(s *kitty.Split) int {
+	first := func(s *term.Split) int {
 		for !s.IsGroup() {
 			s = s.One
 		}
 		return s.Group
 	}
 	groups, panes := []int{first(root)}, []config.Pane{{}}
-	var build func(s *kitty.Split, at int)
-	build = func(s *kitty.Split, at int) {
+	var build func(s *term.Split, at int)
+	build = func(s *term.Split, at int) {
 		if s.IsGroup() {
 			return
 		}
@@ -265,21 +265,21 @@ func isShell(argv []string) bool {
 // shell reports running, with shell integration; else, for a window that shows one of the provider's
 // sessions, shown, what the provider says it runs, and where; else the program in its foreground, when
 // that is not a shell.
-func detect(w kitty.FullWindow, shown *ProviderSession) (string, string) {
+func detect(w term.Pane, shown *ProviderSession) (string, string) {
 	cwd := w.Cwd
 	if shown != nil {
 		cwd = cmp.Or(shown.Cwd, cwd)
-		if !w.AtPrompt && w.LastReportedCmdline != "" {
-			return w.LastReportedCmdline, cwd
+		if !w.AtPrompt && w.LastCommand != "" {
+			return w.LastCommand, cwd
 		}
 		return shown.Command, cwd
 	}
-	if !w.AtPrompt && w.LastReportedCmdline != "" {
-		return w.LastReportedCmdline, cwd
+	if !w.AtPrompt && w.LastCommand != "" {
+		return w.LastCommand, cwd
 	}
-	for _, p := range w.ForegroundProcesses {
-		if !isShell(p.Cmdline) {
-			return JoinWords(p.Cmdline), cwd
+	for _, p := range w.Foreground {
+		if !isShell(p) {
+			return JoinWords(p), cwd
 		}
 	}
 	return "", cwd

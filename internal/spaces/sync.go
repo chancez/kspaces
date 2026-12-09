@@ -96,7 +96,7 @@ type layoutSync struct {
 	kitty  string
 	writer string
 	now    func() time.Time
-	tabs   func() ([]kitty.FullTab, error)
+	tabs   func() ([]term.Tab, error)
 	// host is the server of the host a copy is of, "" for this machine, nil when there is none to ask.
 	host func(name string) Host
 	open func(provider []string, s ProviderSession) ([]string, string, error)
@@ -113,7 +113,7 @@ func newLayoutSync(host func(name string) Host) *layoutSync {
 		kitty:  kittyID(),
 		writer: name,
 		now:    time.Now,
-		tabs:   kitty.ListTabs,
+		tabs:   listTabs,
 		host:   host,
 		open:   openCommand,
 		k:      liveShared{},
@@ -221,7 +221,7 @@ func fromHost(host, id string) string {
 // shared, see docs/stories.md. This machine's default is left out, which kitty's startup session's windows
 // show; another host's default is a copy as any other. A copy of a host cfg does not name has nowhere to
 // save, and is left out.
-func sharedCopies(cfg config.Config, tabs []kitty.FullTab, sessions []ProviderSession) map[string]sharedCopy {
+func sharedCopies(cfg config.Config, tabs []term.Tab, sessions []ProviderSession) map[string]sharedCopy {
 	shows := map[int]ProviderSession{}
 	for _, s := range sessions {
 		for _, id := range s.Windows {
@@ -230,9 +230,9 @@ func sharedCopies(cfg config.Config, tabs []kitty.FullTab, sessions []ProviderSe
 	}
 	names := map[string]bool{}
 	for _, tab := range tabs {
-		for _, w := range tab.Windows {
-			if w.SessionName != "" && !w.Own() {
-				names[w.SessionName] = true
+		for _, w := range tab.Panes {
+			if w.Session != "" && !w.Own {
+				names[w.Session] = true
 			}
 		}
 	}
@@ -248,8 +248,8 @@ func sharedCopies(cfg config.Config, tabs []kitty.FullTab, sessions []ProviderSe
 		}
 		mine := map[int]ProviderSession{}
 		for _, tab := range tabs {
-			for _, w := range tab.Windows {
-				if s, ok := shows[w.ID]; ok && w.SessionName == name && !w.Own() && s.Host == host && s.SpaceName() == space {
+			for _, w := range tab.Panes {
+				if s, ok := shows[w.ID]; ok && w.Session == name && !w.Own && s.Host == host && s.SpaceName() == space {
 					mine[w.ID] = s
 				}
 			}
@@ -281,7 +281,7 @@ func (ls *layoutSync) pass(cfg config.Config, sessions []ProviderSession, cwd fu
 		} else {
 			st.LastPass = now
 		}
-		var tabs []kitty.FullTab
+		var tabs []term.Tab
 		if tabs, err = ls.tabs(); err != nil {
 			return
 		}

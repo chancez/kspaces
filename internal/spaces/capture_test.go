@@ -13,6 +13,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // node is a splits tree with its biases in whole percent, for comparing a tree with the one built back.
@@ -24,7 +25,7 @@ type node struct {
 }
 
 // normal is s as a node, its groups renamed by rename; a pair with one side is that side.
-func normal(s *kitty.Split, rename func(int) int) *node {
+func normal(s *term.Split, rename func(int) int) *node {
 	switch {
 	case s == nil:
 		return nil
@@ -42,16 +43,16 @@ func normal(s *kitty.Split, rename func(int) int) *node {
 // layout does: the tab's first window alone in a pair, then each split on window N's pair, filling the
 // pair when it has one window, else replacing N with a pair of N and the new window, whose bias is
 // 1-bias/100, the share of N.
-func splitKitty(t *testing.T, calls [][]string) *kitty.Split {
+func splitKitty(t *testing.T, calls [][]string) *term.Split {
 	t.Helper()
-	var root *kitty.Split
+	var root *term.Split
 	id := 10
-	var parent func(s *kitty.Split, win int) *kitty.Split
-	parent = func(s *kitty.Split, win int) *kitty.Split {
+	var parent func(s *term.Split, win int) *term.Split
+	parent = func(s *term.Split, win int) *term.Split {
 		if s == nil || s.IsGroup() {
 			return nil
 		}
-		for _, c := range []*kitty.Split{s.One, s.Two} {
+		for _, c := range []*term.Split{s.One, s.Two} {
 			if c != nil && c.IsGroup() && c.Group == win {
 				return s
 			}
@@ -73,7 +74,7 @@ func splitKitty(t *testing.T, calls [][]string) *kitty.Split {
 			}
 		}
 		if opts["type"] == "tab" {
-			root = &kitty.Split{Horizontal: true, Bias: 0.5, One: &kitty.Split{Group: id}}
+			root = &term.Split{Horizontal: true, Bias: 0.5, One: &term.Split{Group: id}}
 			continue
 		}
 		next, _ := strconv.Atoi(strings.TrimPrefix(opts["next-to"], "id:"))
@@ -85,9 +86,9 @@ func splitKitty(t *testing.T, calls [][]string) *kitty.Split {
 		h := opts["location"] == "vsplit"
 		final := p
 		if p.Two == nil {
-			p.Horizontal, p.Two = h, &kitty.Split{Group: id}
+			p.Horizontal, p.Two = h, &term.Split{Group: id}
 		} else {
-			final = &kitty.Split{Horizontal: h, One: &kitty.Split{Group: next}, Two: &kitty.Split{Group: id}}
+			final = &term.Split{Horizontal: h, One: &term.Split{Group: next}, Two: &term.Split{Group: id}}
 			if p.One.IsGroup() && p.One.Group == next {
 				p.One = final
 			} else {
@@ -99,13 +100,23 @@ func splitKitty(t *testing.T, calls [][]string) *kitty.Split {
 	return root
 }
 
-func decodeSplit(t *testing.T, s string) *kitty.Split {
+func decodeSplit(t *testing.T, s string) *term.Split {
 	t.Helper()
 	var out kitty.Split
 	if err := json.Unmarshal([]byte(s), &out); err != nil {
 		t.Fatal(err)
 	}
-	return &out
+	return kitty.SnapshotOf([]kitty.OSWindow{{Tabs: []kitty.Tab{{LayoutState: kitty.LayoutState{Pairs: &out}}}}}).Tabs()[0].Tree
+}
+
+// kittyTabs are the tabs data, as `kitten @ ls` lists them, as term has them.
+func kittyTabs(t *testing.T, data string) []term.Tab {
+	t.Helper()
+	var tabs []kitty.Tab
+	if err := json.Unmarshal([]byte(data), &tabs); err != nil {
+		t.Fatal(err)
+	}
+	return kitty.SnapshotOf([]kitty.OSWindow{{Tabs: tabs}}).Tabs()
 }
 
 // A splits tree becomes panes top down: a pair's first window, then the first of its second side split
@@ -220,13 +231,9 @@ const watchTab = `{
   ]
 }`
 
-func decodeTab(t *testing.T, s string) kitty.FullTab {
+func decodeTab(t *testing.T, s string) term.Tab {
 	t.Helper()
-	var tab kitty.FullTab
-	if err := json.Unmarshal([]byte(s), &tab); err != nil {
-		t.Fatal(err)
-	}
-	return tab
+	return kittyTabs(t, "["+s+"]")[0]
 }
 
 // A tab is captured as panes that build its arrangement back, leaving out kspaces' docks and forms, each
@@ -290,28 +297,28 @@ func TestDetect(t *testing.T) {
 	busy := &ProviderSession{Name: "busy", Command: "gr --watch", Cwd: "/src/gr/web"}
 	idle := &ProviderSession{Name: "idle", Cwd: "/src/gr/docs"}
 	nowhere := &ProviderSession{Name: "nowhere"}
-	type fg = []kitty.Process
+	type fg = [][]string
 	for _, c := range []struct {
 		name      string
-		w         kitty.FullWindow
+		w         term.Pane
 		shown     *ProviderSession
 		prog, cwd string
 	}{
-		{"a session, running a command", kitty.FullWindow{Cwd: "/x", Cmdline: []string{"mux", "attach", "busy"}}, busy, "gr --watch", "/src/gr/web"},
-		{"a session, at the prompt", kitty.FullWindow{Cwd: "/x", Cmdline: []string{"mux", "attach", "idle"}, AtPrompt: true}, idle, "", "/src/gr/docs"},
-		{"a session, the shell reporting", kitty.FullWindow{Cwd: "/x", Cmdline: []string{"mux", "attach", "idle"}, LastReportedCmdline: "claude --resume abc"},
+		{"a session, running a command", term.Pane{Cwd: "/x", Program: []string{"mux", "attach", "busy"}}, busy, "gr --watch", "/src/gr/web"},
+		{"a session, at the prompt", term.Pane{Cwd: "/x", Program: []string{"mux", "attach", "idle"}, AtPrompt: true}, idle, "", "/src/gr/docs"},
+		{"a session, the shell reporting", term.Pane{Cwd: "/x", Program: []string{"mux", "attach", "idle"}, LastCommand: "claude --resume abc"},
 			idle, "claude --resume abc", "/src/gr/docs"},
-		{"a session the provider says nothing of", kitty.FullWindow{Cwd: "/x", Cmdline: []string{"mux", "attach", "nowhere"},
-			ForegroundProcesses: fg{{Cmdline: []string{"mux", "attach", "nowhere"}}}}, nowhere, "", "/x"},
-		{"a plain shell", kitty.FullWindow{Cwd: "/x", Cmdline: []string{"-zsh"}, ForegroundProcesses: fg{{Cmdline: []string{"-zsh"}}}}, nil, "", "/x"},
-		{"at the prompt after a command", kitty.FullWindow{Cwd: "/x", Cmdline: []string{"/bin/zsh"}, LastReportedCmdline: "make", AtPrompt: true,
-			ForegroundProcesses: fg{{Cmdline: []string{"/bin/zsh"}}}}, nil, "", "/x"},
-		{"running a command, reported", kitty.FullWindow{Cwd: "/x", Cmdline: []string{"/bin/zsh"}, LastReportedCmdline: "make watch",
-			ForegroundProcesses: fg{{Cmdline: []string{"make", "watch"}}}}, nil, "make watch", "/x"},
-		{"running a program, no shell integration", kitty.FullWindow{Cwd: "/x", Cmdline: []string{"/bin/sh"},
-			ForegroundProcesses: fg{{Cmdline: []string{"/bin/sh"}}, {Cmdline: []string{"tail", "-f", "a log"}}}}, nil, "tail -f 'a log'", "/x"},
-		{"a held command", kitty.FullWindow{Cwd: "/x", Cmdline: []string{"htop"},
-			ForegroundProcesses: fg{{Cmdline: []string{"kitten", "run-shell", "htop"}}, {Cmdline: []string{"htop"}}}}, nil, "htop", "/x"},
+		{"a session the provider says nothing of", term.Pane{Cwd: "/x", Program: []string{"mux", "attach", "nowhere"},
+			Foreground: fg{[]string{"mux", "attach", "nowhere"}}}, nowhere, "", "/x"},
+		{"a plain shell", term.Pane{Cwd: "/x", Program: []string{"-zsh"}, Foreground: fg{{"-zsh"}}}, nil, "", "/x"},
+		{"at the prompt after a command", term.Pane{Cwd: "/x", Program: []string{"/bin/zsh"}, LastCommand: "make", AtPrompt: true,
+			Foreground: fg{[]string{"/bin/zsh"}}}, nil, "", "/x"},
+		{"running a command, reported", term.Pane{Cwd: "/x", Program: []string{"/bin/zsh"}, LastCommand: "make watch",
+			Foreground: fg{[]string{"make", "watch"}}}, nil, "make watch", "/x"},
+		{"running a program, no shell integration", term.Pane{Cwd: "/x", Program: []string{"/bin/sh"},
+			Foreground: fg{[]string{"/bin/sh"}, []string{"tail", "-f", "a log"}}}, nil, "tail -f 'a log'", "/x"},
+		{"a held command", term.Pane{Cwd: "/x", Program: []string{"htop"},
+			Foreground: fg{[]string{"kitten", "run-shell", "htop"}, []string{"htop"}}}, nil, "htop", "/x"},
 	} {
 		prog, cwd := detect(c.w, c.shown)
 		if prog != c.prog || cwd != c.cwd {
@@ -323,11 +330,11 @@ func TestDetect(t *testing.T) {
 // The session's tabs are those with a window of its own; this tab is the one the window asking is in,
 // even as kspaces' own, else the one focused most recently.
 func TestSessionTabs(t *testing.T) {
-	tabs := []kitty.FullTab{
-		{ID: 1, Windows: []kitty.FullWindow{{ID: 1, SessionName: "gr", LastFocusedAt: 5}}},
-		{ID: 2, Windows: []kitty.FullWindow{{ID: 2, SessionName: "kitty", LastFocusedAt: 9}}},
-		{ID: 3, Windows: []kitty.FullWindow{{ID: 3, SessionName: "gr", LastFocusedAt: 7}, {ID: 4, SessionName: "gr", UserVars: map[string]string{"kspaces": "1"}}}},
-		{ID: 4, Windows: []kitty.FullWindow{{ID: 5, SessionName: "gr", UserVars: map[string]string{"kspaces": "1"}}}},
+	tabs := []term.Tab{
+		{ID: 1, Panes: []term.Pane{{ID: 1, Session: "gr", FocusedAt: 5}}},
+		{ID: 2, Panes: []term.Pane{{ID: 2, Session: "kitty", FocusedAt: 9}}},
+		{ID: 3, Panes: []term.Pane{{ID: 3, Session: "gr", FocusedAt: 7}, {ID: 4, Session: "gr", Vars: map[string]string{"kspaces": "1"}, Own: true}}},
+		{ID: 4, Panes: []term.Pane{{ID: 5, Session: "gr", Vars: map[string]string{"kspaces": "1"}, Own: true}}},
 	}
 	type result struct {
 		IDs  []int

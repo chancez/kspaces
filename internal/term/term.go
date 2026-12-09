@@ -30,11 +30,51 @@ type Display struct {
 	Tabs        []Tab
 }
 
-// Tab is a tab of a display, and its panes.
+// Tab is a tab of a display, its panes, and how they are laid out.
 type Tab struct {
 	ID     ID
 	Active bool
 	Panes  []Pane
+	// Title is its title; TitleSet says it was set, rather than taken from a pane.
+	Title    string
+	TitleSet bool
+	// Layout is how its panes are laid out, its layout's name: splits for a tree of splits, Tree, or one
+	// of kitty's others, such as stack.
+	Layout string
+	Tree   *Split
+	// Groups are its panes as laid out, in order: a pane and the ones over it each, as an overlay is.
+	// ActiveGroup is the index of the one with focus.
+	Groups      []Group
+	ActiveGroup int
+	// Maximized are, for each pane filling the tab, the biases its splits had, which unmaximizing puts
+	// back.
+	Maximized [][]Restore
+}
+
+// Split is a node of a tab's tree of splits: a group, by its id, or a pair of nodes side by side when
+// Horizontal, else One above Two, One taking Bias of the room.
+type Split struct {
+	Group      ID
+	Horizontal bool
+	Bias       float64
+	// Nil for a group.
+	One, Two *Split
+}
+
+// IsGroup says whether s is a group rather than a pair.
+func (s *Split) IsGroup() bool { return s.One == nil && s.Two == nil }
+
+// Group is a group of a tab's panes, a pane and those over it.
+type Group struct {
+	ID    ID
+	Panes []ID
+}
+
+// Restore is a bias of a pair to put back: the pair, by the path to it from the tree's root, one or two at
+// each pair.
+type Restore struct {
+	Path []string
+	Bias float64
 }
 
 // Pane is a terminal of a tab.
@@ -61,6 +101,10 @@ type Pane struct {
 	// FocusedAt is when it last had focus, in seconds, zero when not known.
 	FocusedAt float64
 	Statuses  []status.Record
+	// LastCommand is the command line its shell ran last, with shell integration, and AtPrompt says the
+	// shell is at its prompt again.
+	LastCommand string
+	AtPrompt    bool
 }
 
 // ProgramName is the name of what runs in p's foreground, else of what p was started with; empty when
@@ -272,6 +316,15 @@ func (snap Snapshot) StateFor(self ID) State {
 		self = snap.KeyboardPane()
 	}
 	return StateOf(snap, self, current.From())
+}
+
+// Tabs are every tab of snap, in order.
+func (snap Snapshot) Tabs() []Tab {
+	var out []Tab
+	for _, d := range snap.Displays {
+		out = append(out, d.Tabs...)
+	}
+	return out
 }
 
 // Pane is the pane id of snap, false when it has none.
