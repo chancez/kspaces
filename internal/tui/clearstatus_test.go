@@ -77,3 +77,31 @@ func TestClearFinished(t *testing.T) {
 		t.Error("the STATUS title kept its clear button with nothing finished")
 	}
 }
+
+// Opening a status entry's window clears its done and failed records, as focusing it does in kitty; one
+// with neither is only opened.
+func TestOpenClearsStatus(t *testing.T) {
+	e := newSidebarEnv(t)
+	e.splitStatus(15)
+	snap := fixture(time.Now())
+	snap.Kitty.Statuses[0].Others = append(snap.Kitty.Statuses[0].Others, status.Record{ID: "lint", State: "done"})
+	e.m.Update(snap)
+	e.m.Update(tea.FocusMsg{})
+	calls := fakeKittenCalls(t)
+	for _, w := range []int{21, 22} {
+		e.m.cursor = e.entry(w)
+		e.m.render()
+		e.press("enter")()
+	}
+	// Each leaves the sidebar's tab for its own window first; 22 is in another session.
+	got := calls()
+	want := [][]string{
+		{"@", "focus-window", "--match", "id:11"}, {"@", "focus-window", "--match", "id:21"},
+		{"@", "action", "kspaces_clear_status", "--state", "done,error", "21"},
+		{"@", "focus-window", "--match", "id:11"}, {"@", "action", "goto_session", "docs@notes.kitty-session"},
+		{"@", "focus-window", "--match", "id:22"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("kitten\n%q\nwant\n%q", got, want)
+	}
+}

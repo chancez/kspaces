@@ -24,6 +24,7 @@ import (
 	"github.com/chancez/kspaces/internal/rexkitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -351,6 +352,13 @@ func (m *sidebar) openWindowCmd(s status.Status) tea.Cmd {
 	return func() tea.Msg {
 		if err := spaces.OpenWindow(cfg, st, s.Window, s.Session); err != nil {
 			return failedMsg{err}
+		}
+		// What it finished or failed at is seen. kitty clears it as the window gets focus; Rex's daemon
+		// sees focus move only within a session, not to the session switched to.
+		if hasFinished(s) {
+			if err := term.Current().ClearStatus([]int{s.Window}, finishedStates...); err != nil {
+				return failedMsg{err}
+			}
 		}
 		return p.Poll().View(self)
 	}

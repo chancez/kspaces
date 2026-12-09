@@ -39,7 +39,7 @@ func fakeKittenCalls(t *testing.T) func() [][]string {
 }
 
 // ! goes to the window that needs me most, through its session so the tab bar follows, wherever the
-// cursor is; with nothing blocked, failed or done it does nothing.
+// cursor is, clearing what it failed at; with nothing blocked, failed or done it does nothing.
 func TestAttendKey(t *testing.T) {
 	e := newSidebarEnv(t)
 	calls := fakeKittenCalls(t)
@@ -60,6 +60,7 @@ func TestAttendKey(t *testing.T) {
 		{"@", "focus-window", "--match", "id:11"},
 		{"@", "action", "goto_session", "gr.kitty-session"},
 		{"@", "focus-window", "--match", "id:21"},
+		{"@", "action", "kspaces_clear_status", "--state", "done,error", "21"},
 	}
 	if got := calls(); !reflect.DeepEqual(got, want) {
 		t.Errorf("! ran\n%q\nwant\n%q", got, want)
