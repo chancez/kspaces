@@ -123,6 +123,8 @@ func (m *sidebar) renderRow(i int) string {
 		icon = look.DimIf(!open, look.GoneMarker(open)...)
 	case state == "" && r.Worktree != nil && m.keeping[r.Worktree.Session] != "":
 		icon = look.KeepingMarker(m.keeping[r.Worktree.Session] == spaces.KeepSuspending)
+	case !open && r.Worktree != nil && m.elsewhere[r.Worktree.Session]:
+		icon = look.ElsewhereMarker()
 	case state == "" && background:
 		icon = look.RunningMarker()
 	case state == "" && !open && r.Worktree != nil && (m.suspended[r.Worktree.Session] || shelved > 0):

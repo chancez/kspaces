@@ -398,7 +398,9 @@ type Snapshot struct {
 	Suspended map[string]bool
 	// Sessions the provider is keeping, with the mode each is listed as, see KeepClosing.
 	Keeping map[string]KeepMode
-	Kitty   kitty.State
+	// Elsewhere are the sessions the other terminal has, which this one does not open, see package owners.
+	Elsewhere map[string]bool
+	Kitty     kitty.State
 	// What git and gh say of each worktree, by GitKey.
 	Git map[string]gitstate.State
 	// The other hosts the config names, by name, see RemoteView.

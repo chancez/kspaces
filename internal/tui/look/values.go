@@ -65,6 +65,9 @@ func GoneMarker(open bool) []Span {
 // SuspendedMarker marks a suspended session, muted as the rest of its row, which has no windows.
 func SuspendedMarker() []Span { return marker(elMuted, GlyphSuspended) }
 
+// ElsewhereMarker marks a session the other terminal has, muted as a row with no windows here.
+func ElsewhereMarker() []Span { return marker(elMuted, GlyphElsewhere) }
+
 // RunningMarker marks a session with no windows whose provider sessions still run: closed here, its work
 // going on.
 func RunningMarker() []Span { return marker(elMuted, GlyphRunning) }

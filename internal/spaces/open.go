@@ -33,12 +33,28 @@ func OpenWorktree(cfg config.Config, st kitty.State, wt Worktree, opts OpenOptio
 	if err == nil {
 		adoptAfter(cfg, st, wt)
 	}
+	// Rex claims a session once it has it, see package owners: kitty gives up its windows then.
+	if err == nil && !kitty.Kitty() {
+		err = claim(wt.Session)
+	}
 	return err
 }
 
 func openWorktree(cfg config.Config, st kitty.State, wt Worktree, opts OpenOptions) error {
 	if wt.Path != "" && wt.Host == "" {
 		if err := CheckPending(wt.Path); err != nil {
+			return err
+		}
+	}
+	// kitty claims a session before it opens it, and refuses one Rex has tabs of its own of.
+	if kitty.Kitty() {
+		if err := claim(wt.Session); err != nil {
+			return err
+		}
+	}
+	// On Rex, a session kitty has, open or saved, comes over in cm tabs of the cm sessions it shows.
+	if _, open := st.Sessions[wt.Session]; !open {
+		if took, err := takeOver(cfg, wt); took || err != nil {
 			return err
 		}
 	}

@@ -31,6 +31,8 @@ const (
 	GlyphSuspended
 	// GlyphRunning marks a session with no windows whose provider sessions still run.
 	GlyphRunning
+	// GlyphElsewhere marks a session the other terminal has, kitty's or Rex's, see package owners.
+	GlyphElsewhere
 	// GlyphCreating and GlyphRemoving mark a worktree being created or removed, see spaces.MarkPending.
 	GlyphCreating
 	GlyphRemoving
@@ -116,6 +118,7 @@ var glyphSets = map[Glyphs][numGlyphs]string{
 		GlyphGone:             "x",
 		GlyphSuspended:        "z",
 		GlyphRunning:          "&",
+		GlyphElsewhere:        "@",
 		GlyphCreating:         "+",
 		GlyphRemoving:         "~",
 		GlyphSpace:            "#",
@@ -172,6 +175,7 @@ var glyphSets = map[Glyphs][numGlyphs]string{
 		GlyphGone:             "\u2715", // multiplication x
 		GlyphSuspended:        "\u2016", // double vertical line
 		GlyphRunning:          "\u25c9", // fisheye
+		GlyphElsewhere:        "\u2197", // north east arrow
 		GlyphCreating:         "\u25cc", // dotted circle
 		GlyphRemoving:         "\u2296", // circled minus
 		GlyphSpace:            "\u25a0", // black square
@@ -231,6 +235,7 @@ var glyphSets = map[Glyphs][numGlyphs]string{
 		GlyphGone:        "\uf127", // chain-broken
 		GlyphSuspended:   "\uf04c", // pause
 		GlyphRunning:     "\uf192", // dot-circle-o
+		GlyphElsewhere:   "\uf08e", // external-link
 		GlyphCreating:    "\uf252", // hourglass-half
 		GlyphRemoving:    "\uf1f8", // trash
 		GlyphSpace:       "\uf401", // repo

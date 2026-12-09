@@ -87,6 +87,8 @@ type sidebar struct {
 	saved map[string]bool
 	// Saved sessions that were suspended, see spaces.Snapshot.
 	suspended map[string]bool
+	// elsewhere are the sessions the other terminal has, see spaces.Snapshot.Elsewhere.
+	elsewhere map[string]bool
 	// Sessions being suspended or closed, see spaces.Snapshot.
 	keeping map[string]spaces.KeepMode
 	// Worktrees being created or removed, by path, see spaces.Snapshot.
@@ -539,7 +541,7 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Where the cursor is goes by the rows and entries it was drawn on, before they change.
 			at := m.cursorAt()
 			m.cfg, m.spaces, m.others, m.folded, m.saved, m.suspended, m.keeping, m.kitty = *msg.Config, msg.Spaces, msg.Others, msg.Folded, msg.Saved, msg.Suspended, msg.Keeping, msg.Kitty
-			m.hidden, m.statuses, m.busy = msg.Hidden, msg.Kitty.Statuses, msg.Pending
+			m.hidden, m.statuses, m.busy, m.elsewhere = msg.Hidden, msg.Kitty.Statuses, msg.Pending, msg.Elsewhere
 			// Saying a worktree is being created or removed is over once it is not.
 			if e, ok := errors.AsType[*spaces.PendingError](m.failed); ok && m.busy[e.Pending.Path] == "" {
 				m.failed = nil
@@ -705,7 +707,7 @@ func (m *sidebar) leave() tea.Cmd {
 // view is what the sidebar knows as a snapshot, for what reads one, as the row actions do.
 func (m *sidebar) view() spaces.Snapshot {
 	return spaces.Snapshot{AdHoc: m.adHoc, Remotes: m.remotes, Config: &m.cfg, Git: m.git, Kitty: m.kitty, Saved: m.saved, Suspended: m.suspended, Keeping: m.keeping,
-		Pending: m.busy, Caps: m.caps, ProviderSpaces: m.providerSpaces}
+		Elsewhere: m.elsewhere, Pending: m.busy, Caps: m.caps, ProviderSpaces: m.providerSpaces}
 }
 
 func (m *sidebar) isOpen(wt *spaces.Worktree) bool {

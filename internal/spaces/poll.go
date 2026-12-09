@@ -164,6 +164,7 @@ func (sh Shared) View(self int) Snapshot {
 	kept := state.Load().Sidebar
 	snap := Snapshot{Config: sh.Config, Spaces: spaces, Others: placeSessions(spaces, local(sh.Config, st.Sessions), slices.DeleteFunc(slices.Clone(sh.Saved), func(name string) bool { return isCopy(sh.Config, name) }), topics), Folded: toSet(kept.Folded), Hidden: toSet(kept.Hidden), Saved: saved, Suspended: suspended, Keeping: sh.Keeping, Kitty: st}
 	snap.AdHoc = sh.AdHoc
+	snap.Elsewhere = elsewhere()
 	snap.Order = Order{Mode: sortMode(kept.Sort), Worktrees: worktreeOrder(kept.Order), Groups: sh.Groups, Focused: st.Focused, Statuses: st.Statuses}
 	if sh.KittyErr != "" {
 		snap.Err = errors.New(sh.KittyErr)
@@ -246,7 +247,10 @@ func NewPoller() *Poller {
 		}
 	}
 	watch, self := &spaceWatch{}, kitty.SelfWindowID()
-	p.follow = func(sh Shared) { followSpaces(watch, sh, self) }
+	p.follow = func(sh Shared) {
+		followSpaces(watch, sh, self)
+		releaseClaimed(sh, self)
+	}
 	ls := newLayoutSync(func(name string) Host {
 		if name == "" {
 			return h
