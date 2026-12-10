@@ -7,9 +7,12 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/chancez/kspaces/internal/rex"
@@ -41,13 +44,17 @@ const FocusEnv = "KSPACES_REX_FOCUS"
 
 // FromEnv is the Rex server this process runs under as kitty, seen from its block, REX_BLOCK.
 func FromEnv() *Terminal {
-	t := New(rex.Client{}, os.Getenv("REX_BLOCK"))
+	t := New(rex.Client{}, cmp.Or(os.Getenv("REX_BLOCK"), cmBlockOf()))
 	t.shown = os.Getenv(FocusEnv)
 	return t
 }
 
 // Active reports whether this process should run on Rex: KSPACES_TERMINAL says so, or, when it says
 // nothing, the process runs in a Rex terminal and not a kitty one.
+//
+// A program in a cm session has the environment the session started with, kitty's for one kitty started,
+// whichever terminal shows it now: one Rex shows runs on Rex, as from the block attached to it, see
+// cmBlockOf. So does one whose kitty is gone, kitty's socket with it, while Rex runs.
 func Active() bool {
 	switch os.Getenv("KSPACES_TERMINAL") {
 	case "rex":
@@ -55,7 +62,73 @@ func Active() bool {
 	case "kitty":
 		return false
 	}
-	return os.Getenv("REX_BLOCK") != "" && os.Getenv("KITTY_WINDOW_ID") == ""
+	if os.Getenv("REX_BLOCK") != "" && os.Getenv("KITTY_WINDOW_ID") == "" {
+		return true
+	}
+	if cmBlockOf() != "" {
+		return true
+	}
+	return os.Getenv("KITTY_WINDOW_ID") != "" && !socketExists(os.Getenv("KITTY_LISTEN_ON")) && socketExists(rexSocket())
+}
+
+// cmBlockOf is the Rex block attached to the cm session this process runs in, CM_SESSION, "" when it
+// runs in none, or Rex shows it in no block. Asked once.
+var cmBlockOf = sync.OnceValue(func() string {
+	id := strings.TrimPrefix(os.Getenv("CM_SESSION"), "@")
+	if id == "" {
+		return ""
+	}
+	st, err := loadStore()
+	if err != nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	live, err := listCM(ctx)
+	if err != nil {
+		return ""
+	}
+	return blockShowing(st, live, id)
+})
+
+// blockShowing is the block of st attached to the cm session whose ID is id, among the sessions live has
+// by name, "" for none.
+func blockShowing(st store, live map[string]cmSession, id string) string {
+	var blocks []string
+	for b, vars := range st.Vars {
+		if s, ok := live[vars[sessionVar]]; ok && s.ID == id {
+			blocks = append(blocks, b)
+		}
+	}
+	// The same each time, should more than one show it.
+	slices.Sort(blocks)
+	if len(blocks) == 0 {
+		return ""
+	}
+	return blocks[0]
+}
+
+// socketExists says whether addr, a unix:PATH address or a unix:// URL, names a socket that is there.
+// An address of another kind, or an abstract socket, unix:@NAME, is taken to be there.
+func socketExists(addr string) bool {
+	path, ok := strings.CutPrefix(addr, "unix:")
+	if !ok || strings.HasPrefix(path, "@") {
+		return addr != ""
+	}
+	if u, err := url.Parse(addr); err == nil && u.Scheme == "unix" && u.Path != "" {
+		path = u.Path
+	}
+	fi, err := os.Stat(path)
+	return err == nil && fi.Mode()&os.ModeSocket != 0
+}
+
+// rexSocket is the address of the Rex server, REX_SERVER, else where the Rex app runs it.
+func rexSocket() string {
+	if s := os.Getenv("REX_SERVER"); s != "" {
+		return s
+	}
+	home, _ := os.UserHomeDir()
+	return "unix:" + filepath.Join(home, "Library", "Application Support", "rex", "server.sock")
 }
 
 // Self is the kitty id of the block kspaces runs in.

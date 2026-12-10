@@ -156,6 +156,7 @@ func readKittySession(path string) ([]kittyTab, int, error) {
 
 // cmSession is a cm session as `cm list --json` lists it.
 type cmSession struct {
+	ID    string   `json:"id"`
 	Name  string   `json:"name"`
 	Names []string `json:"names"`
 	State string   `json:"state"`

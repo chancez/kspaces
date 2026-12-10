@@ -2,7 +2,9 @@ package rexkitty
 
 import (
 	"encoding/json"
+	"net"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -317,4 +319,41 @@ func statuses(l listing) int {
 		}
 	}
 	return n
+}
+
+// A cm session is shown in the block whose cm session has its ID, by any of its names.
+func TestBlockShowing(t *testing.T) {
+	st := store{Vars: map[string]map[string]string{
+		"block:b": {sessionVar: "kitty.2"},
+		"block:a": {sessionVar: "rex.a"},
+		"block:x": {"kspaces": "1"},
+	}}
+	live := map[string]cmSession{
+		"kitty.2": {ID: "qz75"}, "work": {ID: "qz75"}, "rex.a": {ID: "qz75"},
+		"kitty.3": {ID: "nb12"},
+	}
+	got := []string{blockShowing(st, live, "qz75"), blockShowing(st, live, "nb12"), blockShowing(st, live, "gone")}
+	if want := []string{"block:a", "", ""}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// A socket is there while something listens on it, by kitty's address or Rex's URL, and gone with it.
+func TestSocketExists(t *testing.T) {
+	dir, err := os.MkdirTemp("", "sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "a b.sock")
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []bool{socketExists("unix:" + path), socketExists("unix://" + strings.ReplaceAll(path, " ", "%20")), socketExists("unix:@kitty"), socketExists("tcp:localhost:1")}
+	ln.Close()
+	got = append(got, socketExists("unix:"+path), socketExists(""))
+	if want := []bool{true, true, true, true, false, false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
 }
