@@ -21,12 +21,15 @@ type LayoutState struct {
 		} `json:"saved_biases"`
 	} `json:"maximized"`
 	AllWindows struct {
-		ActiveGroupIdx int `json:"active_group_idx"`
-		WindowGroups   []struct {
-			ID        int   `json:"id"`
-			WindowIDs []int `json:"window_ids"`
-		} `json:"window_groups"`
+		ActiveGroupIdx int           `json:"active_group_idx"`
+		WindowGroups   []WindowGroup `json:"window_groups"`
 	} `json:"all_windows"`
+}
+
+// WindowGroup is a window and the overlays over it, by their ids.
+type WindowGroup struct {
+	ID        int   `json:"id"`
+	WindowIDs []int `json:"window_ids"`
 }
 
 // Split is a node of the splits layout's tree: a window group, by its id, or a pair of nodes side by side

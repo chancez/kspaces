@@ -56,21 +56,6 @@ func kittenPath() string {
 	return "kitten"
 }
 
-// Terminal stands in for kitty: it answers the remote control commands kspaces sends, as kitty would, for
-// a terminal that is not kitty, such as Rex.
-type Terminal interface {
-	// Remote answers the `kitten @` command args.
-	Remote(args ...string) ([]byte, error)
-	// Self is the window kspaces runs in, zero for none, as KITTY_WINDOW_ID is kitty's.
-	Self() int
-}
-
-// terminal is the Terminal UseTerminal set, nil for kitty itself.
-var terminal Terminal
-
-// UseTerminal has every remote control command go to t rather than kitty, for this process.
-func UseTerminal(t Terminal) { terminal = t }
-
 // Kitty reports whether kspaces drives kitty, rather than another terminal, see term.Use.
 func Kitty() bool {
 	_, ok := term.Current().(Term)
@@ -78,9 +63,6 @@ func Kitty() bool {
 }
 
 func kitten(args ...string) ([]byte, error) {
-	if terminal != nil {
-		return terminal.Remote(args...)
-	}
 	cmd := exec.Command(kittenPath(), append([]string{"@"}, args...)...)
 	out, err := logs.Output(cmd)
 	if err != nil {
@@ -294,9 +276,6 @@ func paneOf(w Window) term.Pane {
 
 // SelfWindowID is the kitty window kspaces runs in, zero when it runs in none.
 func SelfWindowID() int {
-	if terminal != nil {
-		return terminal.Self()
-	}
 	id, err := strconv.Atoi(os.Getenv("KITTY_WINDOW_ID"))
 	if err != nil {
 		return 0

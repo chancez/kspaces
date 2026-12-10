@@ -194,7 +194,7 @@ func savedNodeOf(n *rex.Node, blocks []rex.Block, st store, l listing, resume fu
 }
 
 // window is the kitty window of the block id in the listing, nil when it is not there.
-func (l listing) window(id string) *lsWindow {
+func (l listing) window(id string) *kitty.Window {
 	n := ID(id)
 	for i := range l.data {
 		for j := range l.data[i].Tabs {
@@ -414,4 +414,40 @@ func unkeep(dir, name string) error {
 		return os.Remove(path)
 	}
 	return os.WriteFile(path, []byte(strings.Join(keep, "")), 0o600)
+}
+
+// options splits a launch line's arguments into its options, by name, each value in order, and
+// the words after them. Options in values take the next word unless given as --name=value; bools take
+// none. -- ends the options.
+func options(args []string, values ...string) (map[string][]string, []string) {
+	opts := map[string][]string{}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			return opts, args[i+1:]
+		}
+		if !strings.HasPrefix(a, "--") {
+			return opts, args[i:]
+		}
+		name, value, eq := strings.Cut(strings.TrimPrefix(a, "--"), "=")
+		switch {
+		case eq:
+		case contains(values, name) && i+1 < len(args):
+			i++
+			value = args[i]
+		default:
+			value = "true"
+		}
+		opts[name] = append(opts[name], value)
+	}
+	return opts, nil
+}
+
+func contains(list []string, s string) bool {
+	for _, e := range list {
+		if e == s {
+			return true
+		}
+	}
+	return false
 }

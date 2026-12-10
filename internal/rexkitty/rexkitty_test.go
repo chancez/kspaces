@@ -82,15 +82,7 @@ func fixture() (snapshot, store, focusTimes) {
 func TestStateOfRex(t *testing.T) {
 	snap, st, focus := fixture()
 	l := toKitty(snap, st, focus, "block:side")
-	data, err := json.Marshal(l.data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var windows []kitty.OSWindow
-	if err := json.Unmarshal(data, &windows); err != nil {
-		t.Fatal(err)
-	}
-	got := kitty.StateOf(windows, ID("block:side"))
+	got := kitty.StateOf(l.data, ID("block:side"))
 	working := status.Status{Window: ID("block:sh"), Session: "gr@fix", WindowTitle: "claude", Record: status.Record{State: "working", App: "claude", Msg: "thinking", Since: time.Unix(100, 0)}}
 	want := kitty.State{
 		Sessions: map[string]int{"gr@fix": ID("block:vim"), "scratch": ID("block:x")},
@@ -117,18 +109,7 @@ func TestStateOfRex(t *testing.T) {
 
 func TestListTabsRex(t *testing.T) {
 	snap, st, focus := fixture()
-	l := toKitty(snap, st, focus, "")
-	data, err := json.Marshal(l.data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var osws []struct {
-		IsFocused bool        `json:"is_focused"`
-		Tabs      []kitty.Tab `json:"tabs"`
-	}
-	if err := json.Unmarshal(data, &osws); err != nil {
-		t.Fatal(err)
-	}
+	osws := toKitty(snap, st, focus, "").data
 	// Seen from no block, the session focused last is the focused OS window.
 	if !osws[0].IsFocused || osws[1].IsFocused {
 		t.Errorf("focused: %v, %v; want the first", osws[0].IsFocused, osws[1].IsFocused)
@@ -146,60 +127,14 @@ func TestListTabsRex(t *testing.T) {
 	}
 }
 
-func TestMatch(t *testing.T) {
+// A session's blocks are its tabs' terminals, in order, those in floating layers too.
+func TestSessionBlocks(t *testing.T) {
 	snap, st, focus := fixture()
 	l := toKitty(snap, st, focus, "")
-	tests := []struct {
-		expr string
-		want []ref
-	}{
-		{"id:" + itoa(ID("block:vim")), []ref{{Session: "session:gr", Window: "window:a", Block: "block:vim", Layer: "layer:a"}}},
-		{"window_id:" + itoa(ID("block:form")) + " and state:hidden", []ref{{Session: "session:gr", Window: "window:b", Block: "block:form", Floating: true, Layer: "layer:f"}}},
-		{`session:^scratch$`, []ref{{Session: "session:scratch", Window: "window:c", Block: "block:x", Layer: "layer:c"}}},
-		{"id:1", nil},
-	}
-	for _, tt := range tests {
-		got, err := l.match(tt.expr)
-		if err != nil || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("match(%q) = %+v, %v; want %+v", tt.expr, got, err, tt.want)
-		}
-	}
-	if _, err := l.match("title:x"); err == nil {
-		t.Error("match(title:x) did not fail")
-	}
-}
-
-func itoa(n int) string {
-	b, _ := json.Marshal(n)
-	return string(b)
-}
-
-func TestParseLaunch(t *testing.T) {
-	words, err := splitWords(`launch --type=window --location=hsplit '--next-to=id:7' --bias=30 '--cwd=/src/my repo' --var=kspaces_space=gr '--env=PRICE=$$$$5' --keep-focus --hold vim 'it'\''s'`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := parseLaunch(words[1:])
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := launchSpec{
-		Type: "window", Cwd: "/src/my repo", Env: []string{"PRICE=$5"}, Vars: map[string]string{"kspaces_space": "gr"},
-		NextTo: "id:7", Location: "hsplit", Bias: 30, KeepFocus: true, Hold: true, Argv: []string{"vim", "it's"},
-	}
+	got := [][]ref{l.sessionBlocks("scratch"), l.sessionBlocks("nowhere")}
+	want := [][]ref{{{Session: "session:scratch", Window: "window:c", Block: "block:x", Layer: "layer:c"}}, nil}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("parseLaunch:\n got %+v\nwant %+v", got, want)
-	}
-}
-
-func TestParsePanelLaunch(t *testing.T) {
-	got, err := parseLaunch([]string{"--type=os-panel", "--os-panel", "edge=center-sized", "--os-panel", "columns=90", "--os-panel", "lines=30", "--var=kspaces_form=1", "--env", "KSPACES_FROM=7", "/bin/kspaces", "new", "/src/gr"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := launchSpec{Type: "os-panel", Env: []string{"KSPACES_FROM=7"}, Vars: map[string]string{"kspaces_form": "1"}, Columns: 90, Lines: 30, Argv: []string{"/bin/kspaces", "new", "/src/gr"}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("parseLaunch:\n got %+v\nwant %+v", got, want)
+		t.Errorf("sessionBlocks = %+v, want %+v", got, want)
 	}
 }
 
@@ -211,12 +146,6 @@ func TestSplitWords(t *testing.T) {
 	}
 	if _, err := splitWords(`'open`); err == nil {
 		t.Error("an unterminated quote did not fail")
-	}
-}
-
-func TestUnescapeText(t *testing.T) {
-	if got, want := unescapeText(`a\\b\r`), "a\\b\r"; got != want {
-		t.Errorf("unescapeText = %q, want %q", got, want)
 	}
 }
 

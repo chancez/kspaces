@@ -20,7 +20,7 @@ func (a *app) rexCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "rex",
 		Short: "Run kspaces on the Rex terminal",
-		Long: `Run kspaces on the Rex terminal, where Rex stands in for kitty; see docs/rex/port.md.
+		Long: `Run kspaces on the Rex terminal, which kspaces drives as it does kitty; see docs/rex/port.md.
 
 kspaces runs on Rex in a Rex terminal (REX_BLOCK set), or with KSPACES_TERMINAL=rex, as from an init.lua
 action. docs/rex/init.lua starts the daemon and binds the picker and forms.`,

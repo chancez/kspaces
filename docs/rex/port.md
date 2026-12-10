@@ -5,13 +5,9 @@ terminal (`REX_BLOCK`) or `KSPACES_TERMINAL=rex`, else kitty.
 
 ## The seam
 
-Everything kspaces asks of kitty goes through `kitty.kitten`, a `kitten @` command line: `ls`, `action
-launch ...`, `action goto_session FILE`, `focus-window`, `close-window`, `set-user-vars`, `get-text`,
-`send-text`, and so on. The rest of kspaces (spaces, tui, cli) reads `kitty.State`, worked out from
-`ls`, and builds `launch` command lines.
-
-So Rex stands in for kitty at that one call. `internal/rexkitty` answers the `kitten @` commands kspaces
-sends, in kitty's terms, from Rex's sessions:
+kspaces drives its terminal through `term.Terminal` (see docs/term.md): it reads a `term.Snapshot` and
+asks the terminal to focus, close, mark, move and launch panes. `kitty.Term` does that with `kitten @`
+commands; `internal/rexkitty` does it with Rex's control API, and lists Rex's sessions in kitty's terms:
 
 | kitty | Rex |
 | --- | --- |
@@ -27,12 +23,13 @@ sends, in kitty's terms, from Rex's sessions:
 | overlay, os-panel, float | a floating layer over the tab |
 | background process | a detached process |
 
-`ls` is one `rex do` Lua script that reads every session's view and each terminal's pwd, title, process
-and program status inside the server: one call, tens of milliseconds.
+A snapshot is one `rex do` Lua script that reads every session's view and each terminal's pwd, title,
+process and program status inside the server: one call, tens of milliseconds. It attaches to every
+session, which a phone showing one reads its screen again for, so the daemon reads it once a change and
+publishes it, and the sidebars list and watch what it published.
 
-What the rest of kspaces needs to know of Rex is small: the sidebar listens to Rex's events rather than
-kitty's watcher, kitty's glue (kitty.conf, kittens) is not installed or checked, and the float menu and
-session files are kitty's alone.
+What the rest of kspaces needs to know of Rex is small: kitty's glue (kitty.conf, kittens) is not
+installed or checked, the float menu is kitty's alone, and a tab's layout is Rex's split tree.
 
 ## Trying it
 

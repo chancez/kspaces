@@ -2,7 +2,6 @@ package rexkitty
 
 import (
 	"encoding/json"
-	"fmt"
 	"hash/fnv"
 	"net/url"
 	"path/filepath"
@@ -31,49 +30,6 @@ const SidebarLabel = "kspaces"
 // dockVar is the user variable that marks kitty's sidebar dock, see kitty's dockVar.
 const dockVar = "kspaces"
 
-// The kitty `ls` JSON, as much of it as kitty.OSWindow reads.
-type (
-	lsOSWindow struct {
-		ID          int     `json:"id"`
-		IsFocused   bool    `json:"is_focused"`
-		LastFocused bool    `json:"last_focused"`
-		Tabs        []lsTab `json:"tabs"`
-	}
-	lsTab struct {
-		ID              int           `json:"id"`
-		IsActive        bool          `json:"is_active"`
-		Title           string        `json:"title"`
-		TitleOverridden bool          `json:"title_overridden"`
-		Layout          string        `json:"layout"`
-		LayoutState     lsLayoutState `json:"layout_state"`
-		Windows         []lsWindow    `json:"windows"`
-	}
-	lsLayoutState struct {
-		Pairs      any `json:"pairs"`
-		AllWindows struct {
-			ActiveGroupIdx int       `json:"active_group_idx"`
-			WindowGroups   []lsGroup `json:"window_groups"`
-		} `json:"all_windows"`
-	}
-	lsGroup struct {
-		ID        int   `json:"id"`
-		WindowIDs []int `json:"window_ids"`
-	}
-	lsWindow struct {
-		ID                  int               `json:"id"`
-		Title               string            `json:"title"`
-		IsActive            bool              `json:"is_active"`
-		SessionName         string            `json:"session_name"`
-		Cwd                 string            `json:"cwd"`
-		LastFocusedAt       float64           `json:"last_focused_at"`
-		UserVars            map[string]string `json:"user_vars"`
-		ProgramStatus       []status.Record   `json:"program_status"`
-		Cmdline             []string          `json:"cmdline,omitempty"`
-		ForegroundProcesses []kitty.Process   `json:"foreground_processes,omitempty"`
-		PID                 int               `json:"pid,omitempty"`
-	}
-)
-
 // ref is where a block is: its session and window, or for a window only those.
 type ref struct {
 	Session string
@@ -84,9 +40,9 @@ type ref struct {
 	Layer    string
 }
 
-// listing is a snapshot in kitty's terms, and where each id in it is in Rex.
+// listing is a snapshot as kitty would list it, and where each id in it is in Rex.
 type listing struct {
-	data   []lsOSWindow
+	data   []kitty.OSWindow
 	blocks map[int]ref
 	tabs   map[int]ref
 	// names are the session names of the sessions, by session ID.
@@ -110,9 +66,9 @@ func toKitty(snap snapshot, st store, focus focusTimes, self string) listing {
 		v := s.View
 		name := sessionName(st, v)
 		l.names[v.SessionID] = name
-		osw := lsOSWindow{ID: ID(v.SessionID)}
+		osw := kitty.OSWindow{}
 		for _, w := range v.Windows {
-			tab := lsTab{ID: ID(w.ID), IsActive: w.ID == v.ActiveWindowID, Layout: "splits"}
+			tab := kitty.Tab{ID: ID(w.ID), IsActive: w.ID == v.ActiveWindowID, Layout: "splits"}
 			l.tabs[tab.ID] = ref{Session: v.SessionID, Window: w.ID}
 			tab.Title, tab.TitleOverridden = w.Label, !defaultLabel(w)
 			for _, layer := range w.Layers {
@@ -138,7 +94,7 @@ func toKitty(snap snapshot, st store, focus focusTimes, self string) listing {
 					}
 					tab.Windows = append(tab.Windows, win)
 					if !floating {
-						tab.LayoutState.AllWindows.WindowGroups = append(tab.LayoutState.AllWindows.WindowGroups, lsGroup{ID: id, WindowIDs: []int{id}})
+						tab.LayoutState.AllWindows.WindowGroups = append(tab.LayoutState.AllWindows.WindowGroups, kitty.WindowGroup{ID: id, WindowIDs: []int{id}})
 						if w.FocusedID == b.ID {
 							tab.LayoutState.AllWindows.ActiveGroupIdx = len(tab.LayoutState.AllWindows.WindowGroups) - 1
 						}
@@ -161,8 +117,8 @@ func defaultLabel(w rex.Window) bool {
 }
 
 // window is the terminal block b, reporting r, as a kitty window of session.
-func window(r snapBlock, st store, focus focusTimes, b rex.Block, session string, active bool) lsWindow {
-	w := lsWindow{ID: ID(b.ID), IsActive: active, SessionName: session, LastFocusedAt: focus[b.ID], UserVars: map[string]string{}}
+func window(r snapBlock, st store, focus focusTimes, b rex.Block, session string, active bool) kitty.Window {
+	w := kitty.Window{ID: ID(b.ID), IsActive: active, SessionName: session, LastFocusedAt: focus[b.ID], UserVars: map[string]string{}}
 	for k, v := range st.Vars[b.ID] {
 		w.UserVars[k] = v
 	}
@@ -239,43 +195,14 @@ func localPath(p string) string {
 }
 
 // pairs is the tiled layout n as kitty's splits layout's tree: a window group, the block's id, or a pair.
-func pairs(n *rex.Node) any {
+func pairs(n *rex.Node) *kitty.Split {
 	switch {
 	case n == nil:
 		return nil
 	case n.Split == nil:
-		return ID(n.BlockID)
+		return &kitty.Split{Group: ID(n.BlockID)}
 	}
-	return map[string]any{
-		"horizontal": n.Split.Direction == "horizontal",
-		"bias":       n.Split.Ratio,
-		"one":        pairs(n.Split.Before),
-		"two":        pairs(n.Split.After),
-	}
-}
-
-// match is the blocks a kitty --match finds: id:N or window_id:N, a window; session:^NAME$, the windows of
-// a session. Anything else is an error.
-func (l listing) match(expr string) ([]ref, error) {
-	expr, _, _ = strings.Cut(expr, " and ")
-	key, value, ok := strings.Cut(expr, ":")
-	if !ok {
-		return nil, fmt.Errorf("rex: --match %s is not supported", expr)
-	}
-	switch key {
-	case "id", "window_id":
-		var n int
-		if _, err := fmt.Sscanf(value, "%d", &n); err != nil {
-			return nil, fmt.Errorf("rex: --match %s: %w", expr, err)
-		}
-		if r, ok := l.blocks[n]; ok {
-			return []ref{r}, nil
-		}
-		return nil, nil
-	case "session":
-		return l.sessionBlocks(unquoteMeta(strings.TrimSuffix(strings.TrimPrefix(value, "^"), "$"))), nil
-	}
-	return nil, fmt.Errorf("rex: --match %s is not supported", expr)
+	return &kitty.Split{Horizontal: n.Split.Direction == "horizontal", Bias: n.Split.Ratio, One: pairs(n.Split.Before), Two: pairs(n.Split.After)}
 }
 
 // sessionBlocks are the blocks of the session name, in order.
@@ -291,18 +218,6 @@ func (l listing) sessionBlocks(name string) []ref {
 		}
 	}
 	return out
-}
-
-// unquoteMeta undoes regexp.QuoteMeta, which kspaces quotes a session's name with in a match.
-func unquoteMeta(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' && i+1 < len(s) {
-			i++
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
 }
 
 // session is the ID of the session named name, "" for none.

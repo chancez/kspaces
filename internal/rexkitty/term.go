@@ -3,7 +3,6 @@ package rexkitty
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"strconv"
@@ -143,7 +142,7 @@ func (t *Terminal) SetLayout(term.ID, string) error { return nil }
 
 func (t *Terminal) ShowError(title, msg string) error {
 	t.acted.Store(true)
-	return do(func(ctx context.Context) error { return t.showError(ctx, []string{title, msg}) })
+	return do(func(ctx context.Context) error { return t.showError(ctx, title, msg) })
 }
 
 func (t *Terminal) Launch(l term.Launch) (term.ID, error) {
@@ -265,15 +264,7 @@ func (t *Terminal) Snapshot() (term.Snapshot, error) {
 	if err != nil {
 		return term.Snapshot{}, err
 	}
-	data, err := json.Marshal(l.data)
-	if err != nil {
-		return term.Snapshot{}, err
-	}
-	var osws []kitty.OSWindow
-	if err := json.Unmarshal(data, &osws); err != nil {
-		return term.Snapshot{}, err
-	}
-	return kitty.SnapshotOf(osws), nil
+	return kitty.SnapshotOf(l.data), nil
 }
 
 // From is the pane the popup kspaces runs in is for, as Popup's panel says.
