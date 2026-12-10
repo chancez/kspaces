@@ -26,6 +26,9 @@ func (c Client) cmd(ctx context.Context, args ...string) *exec.Cmd {
 	if c.Server != "" {
 		args = append([]string{"-S", c.Server}, args...)
 	}
+	// rex starts a server when none runs, which a daemon outliving its server would do with whatever
+	// rex it found, an older one than the app's after an update.
+	args = append([]string{"--autostart=false"}, args...)
 	bin := c.Bin
 	if bin == "" {
 		bin = "rex"
