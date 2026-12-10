@@ -80,7 +80,7 @@ func (t *Terminal) Remote(args ...string) ([]byte, error) {
 		if len(rest) > 0 {
 			return nil, fmt.Errorf("rex: ls %s is not supported", strings.Join(rest, " "))
 		}
-		l, err := t.list(ctx)
+		l, err := t.listLatest(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -120,6 +120,21 @@ func (t *Terminal) list(ctx context.Context) (listing, error) {
 	if err != nil {
 		return listing{}, err
 	}
+	return t.listOf(snap)
+}
+
+// listLatest is every session in kitty's terms as the daemon published them last, see latestSnapshot:
+// what a poll lists.
+func (t *Terminal) listLatest(ctx context.Context) (listing, error) {
+	snap, err := latestSnapshot(ctx, t.c)
+	if err != nil {
+		return listing{}, err
+	}
+	return t.listOf(snap)
+}
+
+// listOf is snap in kitty's terms.
+func (t *Terminal) listOf(snap snapshot) (listing, error) {
 	st, err := loadStore()
 	if err != nil {
 		return listing{}, err

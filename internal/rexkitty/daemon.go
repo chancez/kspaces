@@ -78,6 +78,7 @@ func (d Daemon) Run(ctx context.Context) error {
 		pending[s.ID] = true
 	}
 	settle.Reset(0)
+	go publishSnapshots(ctx, d.Client)
 	for {
 		events, err := d.Client.Events(ctx)
 		if err != nil {
@@ -317,7 +318,7 @@ type sharing struct {
 // has of each session, gives kitty back the cm tabs of a session kitty claimed after they were taken, and
 // labels each cm pane with its cm session's title, which cm keeps and Rex does not see.
 func (d Daemon) share(ctx context.Context, sh *sharing) error {
-	snap, err := readSnapshot(ctx, d.Client)
+	snap, err := latestSnapshot(ctx, d.Client)
 	if err != nil {
 		return err
 	}
@@ -629,43 +630,98 @@ func (d Daemon) prune(ctx context.Context) error {
 }
 
 // Watch calls changed after Rex's sessions change in a way the sidebar shows, until the returned stop: as
-// kitty's watcher tells the sidebar its focus moved.
+// kitty's watcher tells the sidebar its focus moved. While the daemon publishes snapshots, a change is a
+// new one, which is what the sidebar lists; else it is Rex's events.
 func Watch(c rex.Client, changed func()) (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
 		for ctx.Err() == nil {
-			if events, err := c.Events(ctx); err == nil {
-				var settle <-chan time.Time
-			stream:
-				for {
-					select {
-					case <-ctx.Done():
-						return
-					case <-settle:
-						settle = nil
-						changed()
-					case ev, ok := <-events:
-						if !ok {
-							break stream
-						}
-						switch ev.Name() {
-						case "client_joined", "client_left", "client_connected", "client_disconnected", "client_connection_changed", "client_changed":
-							continue
-						}
-						if settle == nil {
-							settle = time.After(50 * time.Millisecond)
-						}
-					}
-				}
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(2 * time.Second):
+			if publishing() {
+				watchPublished(ctx, changed)
+			} else {
+				watchEvents(ctx, c, changed, publishing)
 			}
 		}
 	}()
 	return cancel
+}
+
+// publishing says whether a daemon that runs publishes snapshots.
+func publishing() bool {
+	var p published
+	return readJSON(snapshotFile, &p) == nil && p.PID > 0 && alive(p.PID)
+}
+
+// watchPublished calls changed after each snapshot the daemon publishes, until ctx is done or the daemon
+// stops publishing.
+func watchPublished(ctx context.Context, changed func()) {
+	dir, err := storeDir()
+	if err != nil {
+		return
+	}
+	path := filepath.Join(dir, snapshotFile)
+	var at time.Time
+	if fi, err := os.Stat(path); err == nil {
+		at = fi.ModTime()
+	}
+	poll := time.NewTicker(100 * time.Millisecond)
+	defer poll.Stop()
+	for n := 1; ; n++ {
+		select {
+		case <-ctx.Done():
+			return
+		case <-poll.C:
+		}
+		if fi, err := os.Stat(path); err == nil && !fi.ModTime().Equal(at) {
+			at = fi.ModTime()
+			changed()
+		}
+		if n%20 == 0 && !publishing() {
+			return
+		}
+	}
+}
+
+// watchEvents calls changed after Rex's sessions change, but for clients coming and going, until ctx is
+// done, or quit, asked every little while, says to.
+func watchEvents(ctx context.Context, c rex.Client, changed func(), quit func() bool) {
+	check := time.NewTicker(2 * time.Second)
+	defer check.Stop()
+	for ctx.Err() == nil {
+		if events, err := c.Events(ctx); err == nil {
+			var settle <-chan time.Time
+		stream:
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-check.C:
+					if quit != nil && quit() {
+						return
+					}
+				case <-settle:
+					settle = nil
+					changed()
+				case ev, ok := <-events:
+					if !ok {
+						break stream
+					}
+					switch ev.Name() {
+					case "client_joined", "client_left", "client_connected", "client_disconnected", "client_connection_changed", "client_changed":
+						continue
+					}
+					if settle == nil {
+						settle = time.After(50 * time.Millisecond)
+					}
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(2 * time.Second):
+		}
+	}
 }
 
 func rawPayload(ev rex.Event, v any) error {
