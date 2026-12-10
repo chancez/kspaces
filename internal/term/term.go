@@ -260,6 +260,9 @@ type Terminal interface {
 	ScreenText(pane ID) (string, error)
 	// ClearStatus removes the program status records of panes in states, or in any state with none.
 	ClearStatus(panes []ID, states ...string) error
+	// SetLayout lays out the tab of the pane as the layout named, one of kitty's, such as splits or
+	// stack. A terminal that lays out by splits alone, as Rex does, leaves it as it is.
+	SetLayout(pane ID, layout string) error
 	// ShowError shows an error, for a process with no pane of its own to show it in.
 	ShowError(title, msg string) error
 	// Launch opens a pane as l says, and is its ID, 0 when the terminal cannot say, as kitty cannot of a

@@ -138,6 +138,9 @@ func (t *Terminal) ClearStatus(panes []term.ID, states ...string) error {
 	return do(func(ctx context.Context) error { return t.clearStatuses(ctx, panes, states) })
 }
 
+// SetLayout does nothing: Rex lays out by splits alone, which is kitty's splits layout.
+func (t *Terminal) SetLayout(term.ID, string) error { return nil }
+
 func (t *Terminal) ShowError(title, msg string) error {
 	t.acted.Store(true)
 	return do(func(ctx context.Context) error { return t.showError(ctx, []string{title, msg}) })

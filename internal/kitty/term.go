@@ -36,6 +36,8 @@ func (Term) ClearStatus(panes []term.ID, states ...string) error {
 }
 func (Term) ShowError(title, msg string) error { return ShowError(title, msg) }
 
+func (Term) SetLayout(pane term.ID, layout string) error { return GotoLayout(pane, layout) }
+
 func (Term) Popup(p term.Popup, from term.ID, mark string, args ...string) error {
 	return LaunchPopup(p, from, mark, args...)
 }

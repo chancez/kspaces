@@ -303,11 +303,11 @@ func TestPollerSessionsUsesPushed(t *testing.T) {
 	}
 }
 
-// stubTerminal stands in for kitty as another terminal would, answering nothing.
-type stubTerminal struct{}
+// stubTerminal is a terminal other than kitty, kspaces running in none of its panes.
+type stubTerminal struct{ term.Terminal }
 
-func (stubTerminal) Remote(...string) ([]byte, error) { return []byte("[]"), nil }
-func (stubTerminal) Self() int                        { return 0 }
+func (stubTerminal) Self() term.ID { return 0 }
+func (stubTerminal) From() term.ID { return 0 }
 
 // On a terminal other than kitty, which always has its default session, the default session is there to
 // open.
@@ -322,8 +322,9 @@ func TestViewDefaultOffKitty(t *testing.T) {
 		return out
 	}
 	got := [][]string{names(sh.View(0).Others)}
-	kitty.UseTerminal(stubTerminal{})
-	defer kitty.UseTerminal(nil)
+	prev := term.Current()
+	term.Use(stubTerminal{})
+	defer term.Use(prev)
 	got = append(got, names(sh.View(0).Others))
 	if want := [][]string{nil, {"default"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("others %q, want %q", got, want)

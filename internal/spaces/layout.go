@@ -95,8 +95,10 @@ func (k *liveKitty) Launch(l term.Launch) (int, error) {
 	return opened[0], nil
 }
 
-func (*liveKitty) GotoLayout(id int, layout string) error { return kitty.GotoLayout(id, layout) }
-func (*liveKitty) FocusWindow(id int) error               { return term.Current().Focus(id) }
+func (*liveKitty) GotoLayout(id int, layout string) error {
+	return term.Current().SetLayout(id, layout)
+}
+func (*liveKitty) FocusWindow(id int) error { return term.Current().Focus(id) }
 func (*liveKitty) Switch(session, file string) error {
 	return term.Current().Switch(session, file)
 }

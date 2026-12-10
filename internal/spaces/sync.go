@@ -136,7 +136,9 @@ func (liveShared) Launch(session string, l term.Launch) (int, error) {
 	return (&liveKitty{session: session}).Launch(l)
 }
 
-func (liveShared) GotoLayout(id int, layout string) error { return kitty.GotoLayout(id, layout) }
+func (liveShared) GotoLayout(id int, layout string) error {
+	return term.Current().SetLayout(id, layout)
+}
 
 func (liveShared) Close(id int) error {
 	if err := term.Current().MarkPane(id, kitty.KeepVar+"="+string(KeepClosed)); err != nil {

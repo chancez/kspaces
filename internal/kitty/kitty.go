@@ -71,8 +71,11 @@ var terminal Terminal
 // UseTerminal has every remote control command go to t rather than kitty, for this process.
 func UseTerminal(t Terminal) { terminal = t }
 
-// Kitty reports whether kspaces runs on kitty itself, rather than a Terminal standing in for it.
-func Kitty() bool { return terminal == nil }
+// Kitty reports whether kspaces drives kitty, rather than another terminal, see term.Use.
+func Kitty() bool {
+	_, ok := term.Current().(Term)
+	return ok
+}
 
 func kitten(args ...string) ([]byte, error) {
 	if terminal != nil {
