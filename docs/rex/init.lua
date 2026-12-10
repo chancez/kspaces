@@ -12,6 +12,8 @@
 -- server's environment names another kspaces.
 local SHELL = os.getenv("SHELL") or "/bin/zsh"
 local KSPACES = os.getenv("KSPACES_BIN") or "kspaces"
+-- KSPACES_FILE is the file kspaces runs from, as the sidebar reports it to resume, see below.
+local KSPACES_FILE = KSPACES:sub(1, 1) == "/" and KSPACES or (os.getenv("HOME") .. "/.local/bin/kspaces")
 
 -- kspaces is the command line that runs kspaces with args.
 local function kspaces(args)
@@ -111,9 +113,13 @@ rex.action {
 }
 
 -- What comes back after Rex's server restarts, in the panes it restores (see Rex's resume rules). The
--- sidebar runs kspaces again, rather than the shell Rex starts in a pane by default. A cm tab's panes
--- attach to their cm sessions again, which outlive the server; cm tabs are those kitty handed over.
-rex.set("resume.trust.kspaces-sidebar", { command = { "kspaces", "sidebar" }, detect = true })
+-- sidebar runs kspaces again, rather than the shell Rex starts in a pane by default: it reports its own
+-- file, which a rule naming the program does not trust, so the rule names the file; one that does not
+-- report is detected. A report wins over detection, so a kspaces installed elsewhere needs KSPACES_BIN
+-- to name its file. A cm tab's panes attach to their cm sessions again, which outlive the server; cm tabs
+-- are those kitty handed over.
+rex.set("resume.trust.kspaces-sidebar", { command = { KSPACES_FILE, "sidebar" } })
+rex.set("resume.trust.kspaces-sidebar-detected", { command = { "kspaces", "sidebar" }, detect = true })
 rex.set("resume.trust.cm-attach", {
   command = { "cm", "attach", rex.match.name },
   flags = {
