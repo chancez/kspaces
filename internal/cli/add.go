@@ -6,7 +6,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -33,7 +32,7 @@ as new-space --dir PATH.`,
 				return errors.New("--from makes the space of the window's directory; give no PATH")
 			}
 			if window != "" {
-				return a.popupFor(window, func(cfg config.Config, st kitty.State) error { return spaces.AskAdd(cfg, st, group, host) })
+				return a.popupFor(window, func(cfg config.Config, st term.State) error { return spaces.AskAdd(cfg, st, group, host) })
 			}
 			return makeSpace(cmd.Context(), host, "", path, group, stay, !yes || path == "")
 		},

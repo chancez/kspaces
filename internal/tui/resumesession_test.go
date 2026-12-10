@@ -13,8 +13,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -61,7 +61,7 @@ func TestResumeSessionForm(t *testing.T) {
 	wt := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
 	var opened []spaces.Worktree
 	f := &resumeSessionForm{th: look.New(true), wt: wt,
-		open: func(_ config.Config, _ kitty.State, wt spaces.Worktree, _ spaces.OpenOptions) error {
+		open: func(_ config.Config, _ term.State, wt spaces.Worktree, _ spaces.OpenOptions) error {
 			opened = append(opened, wt)
 			return nil
 		}}

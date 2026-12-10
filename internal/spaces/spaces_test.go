@@ -13,7 +13,6 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/gittest"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/status"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -317,7 +316,7 @@ func TestOpenActions(t *testing.T) {
 		}
 	}
 	cfg := config.Config{Launch: []string{"launch"}, SessionsDir: dir}
-	st := kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}
+	st := term.State{Sessions: map[string]term.ID{"gr@fix": "7"}}
 	file := func(name string) string { return filepath.Join(dir, name+".kitty-session") }
 	newTab := func(cwd, session string, vars ...string) []string {
 		return append([]string{"launch", "--type=tab", "--cwd=" + cwd, "--add-to-session=" + session}, vars...)
@@ -367,7 +366,7 @@ func TestOpenInOrder(t *testing.T) {
 	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}, "nas": {}}}
 	snap := Snapshot{Config: &cfg,
 		Spaces: []Space{{Name: "gr", Root: "/src/gr", Worktrees: []Worktree{{Path: "/src/gr", Session: "gr"}, {Path: "/src/gr/.worktrees/dev", Session: "gr@dev"}}}},
-		Kitty:  kitty.State{Sessions: map[string]term.ID{"gr@dev": "1", "white:x@y": "1", "nas:a": "2", "white:b": "1"}}}
+		Kitty:  term.State{Sessions: map[string]term.ID{"gr@dev": "1", "white:x@y": "1", "nas:a": "2", "white:b": "1"}}}
 	want := []Worktree{
 		{Path: "/src/gr/.worktrees/dev", Session: "gr@dev"},
 		{Session: "nas:a", Host: "nas"},
@@ -489,10 +488,10 @@ func TestWithTabs(t *testing.T) {
 		{Name: "docs", Root: "/src/docs", Worktrees: []Worktree{{Session: "docs", Path: "/src/docs"}, {Session: "docs@x", Path: "/w/x"}}},
 		{Name: "kitty", Root: "/src/kitty", Worktrees: []Worktree{{Session: "kitty", Path: "/src/kitty"}}},
 	}
-	two := func(id int) []kitty.SessionTab {
-		return []kitty.SessionTab{{ID: strconv.Itoa(id), Title: "a"}, {ID: strconv.Itoa(id + 1), Title: "b"}}
+	two := func(id int) []term.SessionTab {
+		return []term.SessionTab{{ID: strconv.Itoa(id), Title: "a"}, {ID: strconv.Itoa(id + 1), Title: "b"}}
 	}
-	tabs := map[string][]kitty.SessionTab{"gr": two(1), "gr@dev": two(3), "gr@gone": two(5), "docs": two(7), "kitty": {{ID: "9"}}}
+	tabs := map[string][]term.SessionTab{"gr": two(1), "gr@dev": two(3), "gr@gone": two(5), "docs": two(7), "kitty": {{ID: "9"}}}
 	rows := WithTabs(BuildRows(nil, spaces, map[string]bool{"/src/docs": true}, nil, Order{}), tabs, nil, func(s string) bool { return s == "gr@dev" })
 	var got []string
 	for _, r := range rows {
@@ -522,12 +521,12 @@ func TestKeptTabs(t *testing.T) {
 		{ID: "white:@b", State: "running", Command: "nvim main.go", Cwd: "/home/me"},
 		{ID: "white:@c", State: "shelved", Command: "zsh"},
 	}
-	got := [][]kitty.SessionTab{
+	got := [][]term.SessionTab{
 		KeptTabs(v, "white", "white:homelab", sessions),
 		KeptTabs(v, "white", "white:media", sessions),
 		KeptTabs(v, "nas", "white:homelab", sessions),
 	}
-	want := [][]kitty.SessionTab{
+	want := [][]term.SessionTab{
 		{{ID: "0", Index: 0, Title: "logs", Program: "tail", Cwd: "/srv"}, {ID: "1", Index: 1, Title: "nvim main.go", Program: "nvim", Cwd: "/home/me"}, {ID: "2", Index: 2, Title: "tab 3"}},
 		nil,
 		nil,
@@ -537,12 +536,12 @@ func TestKeptTabs(t *testing.T) {
 	}
 	// Under the copy's row, kitty's own tabs taking their place once it has windows here.
 	space := []Space{{Name: "homelab", Worktrees: []Worktree{{Session: "white:homelab", Host: "white"}}}}
-	kept := func(session string) []kitty.SessionTab { return KeptTabs(v, "white", session, sessions) }
+	kept := func(session string) []term.SessionTab { return KeptTabs(v, "white", session, sessions) }
 	var rows []string
 	for _, r := range WithTabs(BuildRows(nil, space, nil, nil, Order{}), nil, kept, func(string) bool { return false }) {
 		rows = append(rows, fmt.Sprint(r.Worktree.Session, " kept=", r.Kept, " tab=", r.Tab != nil))
 	}
-	open := WithTabs(BuildRows(nil, space, nil, nil, Order{}), map[string][]kitty.SessionTab{"white:homelab": {{ID: "9"}}}, kept, func(string) bool { return false })
+	open := WithTabs(BuildRows(nil, space, nil, nil, Order{}), map[string][]term.SessionTab{"white:homelab": {{ID: "9"}}}, kept, func(string) bool { return false })
 	if want := []string{"white:homelab kept=false tab=false", "white:homelab kept=true tab=true", "white:homelab kept=true tab=true", "white:homelab kept=true tab=true"}; !reflect.DeepEqual(rows, want) || len(open) != 2 || open[1].Kept {
 		t.Errorf("rows %q, open %+v", rows, open)
 	}

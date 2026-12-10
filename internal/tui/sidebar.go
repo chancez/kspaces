@@ -94,7 +94,7 @@ type sidebar struct {
 	keeping map[string]spaces.KeepMode
 	// Worktrees being created or removed, by path, see spaces.Snapshot.
 	busy  map[string]spaces.PendingOp
-	kitty kitty.State
+	kitty term.State
 	// kitty's statuses, hidden groups' too, which kitty.Statuses leaves out, see spaces.Shown.
 	statuses []status.Status
 	rows     []spaces.Row

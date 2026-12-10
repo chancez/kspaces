@@ -55,13 +55,13 @@ func TestLaunchPopup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	panel := Popup{Panel: true, Columns: 90, Lines: 24}
+	panel := term.Popup{Panel: true, Columns: 90, Lines: 24}
 	panelLaunch := []string{
 		"@", "launch", "--type=os-panel", "--os-panel", "edge=center-sized", "--os-panel", "columns=90",
 		"--os-panel", "lines=24", "--os-panel", "focus-policy=exclusive", "--os-panel", "layer=overlay",
 		"--var=kspaces_form=1", "--var=kspaces_popup=1", "--env", "KSPACES_FROM=11", exe, "new", "/src/gr",
 	}
-	float := Popup{Float: true, Size: "60%x70%"}
+	float := term.Popup{Float: true, Size: "60%x70%"}
 	floatLaunch := []string{
 		"@", "launch", "--type=float-tab", "--match", "window_id:11", "--float-spec", "size=60%x70% " + floatSpec,
 		"--var=kspaces_form=1", exe, "new", "/src/gr",
@@ -69,14 +69,14 @@ func TestLaunchPopup(t *testing.T) {
 	overlayLaunch := []string{"@", "launch", "--type=overlay", "--var=kspaces_form=1", "--next-to", "id:11", exe, "new", "/src/gr"}
 	for _, c := range []struct {
 		name   string
-		p      Popup
+		p      term.Popup
 		from   term.ID
 		refuse string
 		kind   string
 		want   [][]string
 	}{
-		{"overlay", Popup{}, "11", "", "", [][]string{overlayLaunch}},
-		{"overlay over the active window", Popup{}, "", "", "", [][]string{{"@", "launch", "--type=overlay", "--var=kspaces_form=1", exe, "new", "/src/gr"}}},
+		{"overlay", term.Popup{}, "11", "", "", [][]string{overlayLaunch}},
+		{"overlay over the active window", term.Popup{}, "", "", "", [][]string{{"@", "launch", "--type=overlay", "--var=kspaces_form=1", exe, "new", "/src/gr"}}},
 		{"panel", panel, "11", "", "", [][]string{panelLaunch}},
 		// With no window to be for, it would be for no session.
 		{"panel for no window", panel, "", "", "", [][]string{{"@", "launch", "--type=overlay", "--var=kspaces_form=1", exe, "new", "/src/gr"}}},
@@ -94,7 +94,7 @@ func TestLaunchPopup(t *testing.T) {
 		if got := calls(); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: launched %q, want %q", c.name, got, c.want)
 		}
-		var refused *PopupRefused
+		var refused *term.PopupRefused
 		switch {
 		case c.refuse == "" && err != nil:
 			t.Errorf("%s: %v", c.name, err)

@@ -15,7 +15,6 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gittest"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/spacestest"
 	"github.com/chancez/kspaces/internal/state"
@@ -132,7 +131,7 @@ func TestRunForm(t *testing.T) {
 	cfg.Launch = []string{"launch"}
 	space := spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
 	wt := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
-	open := kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}
+	open := term.State{Sessions: map[string]term.ID{"gr@fix": "7"}}
 	screen := func(fields []string, says ...string) []string {
 		lines := append([]string{"", "  Run in gr@fix", ""}, fields...)
 		lines = append(lines, "")
@@ -178,7 +177,7 @@ func TestRunForm(t *testing.T) {
 		[]string{"  command    < claude >  left/right change  space list", "  Prompt     hi", "", "  Runs claude", "  Opens over gr@fix's window, closing back to it"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("prefilled:\n%q\nwant\n%q", got, want)
 	}
-	if got, want := formScreen(sized(newRunForm([]runTarget{{cfg, space, wt}}, kitty.State{}, "gr", nil, "")))[6], "  Opens as the first tab of gr@fix, which has no windows"; got != want {
+	if got, want := formScreen(sized(newRunForm([]runTarget{{cfg, space, wt}}, term.State{}, "gr", nil, "")))[6], "  Opens as the first tab of gr@fix, which has no windows"; got != want {
 		t.Errorf("closed: %q, want %q", got, want)
 	}
 	// With one command there is nothing to choose.
@@ -300,7 +299,7 @@ func TestRunSeveral(t *testing.T) {
 	if _, _, err := findRun(cfg, []string{wts[0].Path, wts[1].Path}, "nope", nil, "", false); errString(err) != "not every worktree has command nope" {
 		t.Errorf("--yes with nope: %v", err)
 	}
-	f := newRunForm(targets, kitty.State{}, "gr", nil, "")
+	f := newRunForm(targets, term.State{}, "gr", nil, "")
 	f.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	want := []string{"", "  Run in 2 worktrees", "", "  " + wts[0].Session, "  " + wts[1].Session, "",
 		"  command    < gr >  left/right change  space list", "",
@@ -377,7 +376,7 @@ inputs = [{ name = "msg", default = "on {branch}" }]
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := newRunForm(targets, kitty.State{}, "note", nil, "")
+	f := newRunForm(targets, term.State{}, "note", nil, "")
 	f.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	shown := f.cmds.values()["msg"]
 	_, run := f.Update(keyMsg("enter"))
@@ -404,7 +403,7 @@ func TestRunFormDraft(t *testing.T) {
 	space := spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
 	wt := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
 	open := func(name string) *runForm {
-		f := openRunForm([]runTarget{{cfg, space, wt}}, kitty.State{}, name, "claude", nil, "")
+		f := openRunForm([]runTarget{{cfg, space, wt}}, term.State{}, name, "claude", nil, "")
 		f.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
 		return f
 	}

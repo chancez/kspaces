@@ -4,14 +4,13 @@ import (
 	"errors"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
 // recentSession is the open session other than st.Current that was focused most recently, false when there
 // is none. Of equal times, as from a kitty that gives none, the first by name, so the choice is stable.
 // Docks are no session's windows, so they neither make a session open nor count as focusing it.
-func recentSession(st kitty.State) (string, bool) {
+func recentSession(st term.State) (string, bool) {
 	best, bestAt := "", 0.0
 	for session, at := range st.Focused {
 		if session == st.Current {

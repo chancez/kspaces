@@ -12,7 +12,6 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/git"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -193,7 +192,7 @@ var ErrOtherHost = errors.New("another host's worktree, which this does not supp
 
 // Current is the space and worktree of st's current session, the space's file read as cfg's; ErrOtherHost
 // for another host's copy.
-func Current(cfg config.Config, st kitty.State) (Space, Worktree, error) {
+func Current(cfg config.Config, st term.State) (Space, Worktree, error) {
 	if isCopy(&cfg, st.Current) {
 		return Space{}, Worktree{}, fmt.Errorf("%s is %w", st.Current, ErrOtherHost)
 	}

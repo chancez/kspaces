@@ -10,8 +10,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/interact"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
@@ -151,7 +151,7 @@ func sessionsOf(rows []spaces.Row) []string {
 
 // launch opens a form with ask, and ends the select mode once done says the rows show the form confirmed:
 // the form runs in a popup of its own, and cancelled it changes nothing, so the ticks stay for another go.
-func (m *sidebar) launch(ask func(cfg config.Config, st kitty.State) error, done func(m *sidebar) bool) tea.Cmd {
+func (m *sidebar) launch(ask func(cfg config.Config, st term.State) error, done func(m *sidebar) bool) tea.Cmd {
 	m.remote, m.pending = false, done
 	cfg, st := m.cfg, m.kitty
 	return func() tea.Msg {
@@ -187,7 +187,7 @@ func (m *sidebar) removeSelected() tea.Cmd {
 		return m.refuse(noneToRemove)
 	}
 	all := sessionsOf(m.selected())
-	return m.launch(func(cfg config.Config, st kitty.State) error { return spaces.AskRemoveSessions(cfg, st, all) },
+	return m.launch(func(cfg config.Config, st term.State) error { return spaces.AskRemoveSessions(cfg, st, all) },
 		func(m *sidebar) bool {
 			listed := map[string]bool{}
 			for _, r := range m.allRows() {
@@ -211,7 +211,7 @@ func (m *sidebar) closeSelected() tea.Cmd {
 	if len(sessions) == 0 {
 		return m.refuse(noneToClose)
 	}
-	return m.launch(func(cfg config.Config, st kitty.State) error { return spaces.AskCloseSession(cfg, st, sessions...) },
+	return m.launch(func(cfg config.Config, st term.State) error { return spaces.AskCloseSession(cfg, st, sessions...) },
 		func(m *sidebar) bool {
 			for _, s := range sessions {
 				if m.kitty.Windows[s] == 0 {
@@ -229,7 +229,7 @@ func (m *sidebar) suspendSelected() tea.Cmd {
 	if len(sessions) == 0 {
 		return m.refuse(noneToClose)
 	}
-	return m.launch(func(cfg config.Config, st kitty.State) error { return spaces.AskSuspendSession(cfg, st, sessions...) },
+	return m.launch(func(cfg config.Config, st term.State) error { return spaces.AskSuspendSession(cfg, st, sessions...) },
 		func(m *sidebar) bool {
 			for _, s := range sessions {
 				if m.kitty.Windows[s] == 0 {
@@ -247,7 +247,7 @@ func (m *sidebar) forgetSelected() tea.Cmd {
 	if len(sessions) == 0 {
 		return m.refuse(noneToForget)
 	}
-	return m.launch(func(cfg config.Config, st kitty.State) error { return spaces.AskForgetSession(cfg, st, sessions...) },
+	return m.launch(func(cfg config.Config, st term.State) error { return spaces.AskForgetSession(cfg, st, sessions...) },
 		func(m *sidebar) bool {
 			for _, s := range sessions {
 				if !m.saved[s] {
@@ -271,7 +271,7 @@ func (m *sidebar) runSelected() tea.Cmd {
 		paths[i] = r.Worktree.Path
 	}
 	before := maps.Clone(m.kitty.Windows)
-	return m.launch(func(cfg config.Config, st kitty.State) error { return spaces.AskRunCommand(cfg, st, name, paths...) },
+	return m.launch(func(cfg config.Config, st term.State) error { return spaces.AskRunCommand(cfg, st, name, paths...) },
 		func(m *sidebar) bool {
 			for _, r := range rows {
 				if m.kitty.Windows[r.Worktree.Session] > before[r.Worktree.Session] {

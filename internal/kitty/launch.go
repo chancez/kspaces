@@ -13,7 +13,7 @@ import (
 func LaunchArgs(l term.Launch) []string {
 	var args []string
 	if l.Anchor != "" {
-		args = append(args, "--match=id:" + l.Anchor)
+		args = append(args, "--match=id:"+l.Anchor)
 	}
 	via := l.Via
 	if len(via) == 0 {

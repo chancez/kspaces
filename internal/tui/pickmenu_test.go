@@ -9,7 +9,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -116,8 +115,8 @@ func TestPickMenuStatus(t *testing.T) {
 // A form from the picker is for the window it covers: an overlay picker is the most recently focused
 // window of its tab, so Home, and the form goes over the window of its session focused before it.
 func TestFormHome(t *testing.T) {
-	st := kitty.State{Home: "30", Current: "gr", Screens: map[string]term.ID{"gr": "11"}}
-	got := []term.ID{formHome(st, "30"), formHome(st, ""), formHome(kitty.State{Home: "30"}, "30")}
+	st := term.State{Home: "30", Current: "gr", Screens: map[string]term.ID{"gr": "11"}}
+	got := []term.ID{formHome(st, "30"), formHome(st, ""), formHome(term.State{Home: "30"}, "30")}
 	if want := []term.ID{"11", "30", "30"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}

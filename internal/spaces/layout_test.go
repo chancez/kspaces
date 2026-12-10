@@ -131,12 +131,12 @@ func TestBuildLayout(t *testing.T) {
 			}
 		}
 		k := &fakeLayoutKitty{}
-		if err := buildLayout(cfg, kitty.State{}, space, wt, lr, k); err != nil {
+		if err := buildLayout(cfg, term.State{}, space, wt, lr, k); err != nil {
 			t.Fatal(err)
 		}
 		got := map[string]result{"closed": {k.calls}}
 		k = &fakeLayoutKitty{}
-		if err := buildLayout(cfg, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, space, wt, lr, k); err != nil {
+		if err := buildLayout(cfg, term.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, space, wt, lr, k); err != nil {
 			t.Fatal(err)
 		}
 		got["open"] = result{k.calls}
@@ -172,7 +172,7 @@ panes = [{}]
 	}
 	lr.Stay = true
 	k := &fakeLayoutKitty{}
-	if err := buildLayout(cfg, kitty.State{}, space, wt, lr, k); err != nil {
+	if err := buildLayout(cfg, term.State{}, space, wt, lr, k); err != nil {
 		t.Fatal(err)
 	}
 	at := []string{"--cwd=/src/gr/.worktrees/fix", "--add-to-session=gr@fix", "--var=kspaces_space=gr", "--var=kspaces_worktree=fix", "--keep-focus"}
@@ -233,7 +233,7 @@ panes = [
 	var got []result
 	for _, disabled := range [][]string{nil, {"tall"}} {
 		k := &fakeLayoutKitty{disabled: disabled}
-		err := buildLayout(cfg, kitty.State{}, space, space.Worktrees[0], lr, k)
+		err := buildLayout(cfg, term.State{}, space, space.Worktrees[0], lr, k)
 		got = append(got, result{k.calls, errString(err)})
 	}
 	first := []string{"action", "launch", "--type=tab", "--cwd=/src/gr/docs", "--add-to-session=gr", "--var=kspaces_space=gr"}

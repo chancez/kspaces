@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -40,7 +39,7 @@ func TestPopups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := kitty.State{Current: "gr", Home: "11"}
+	st := term.State{Current: "gr", Home: "11"}
 	panel := func(columns, lines, v string, args []string) []string {
 		return append([]string{
 			"@", "launch", "--type=os-panel", "--os-panel", "edge=center-sized", "--os-panel", "columns=" + columns,
@@ -122,8 +121,8 @@ func TestPopupSizes(t *testing.T) {
 		Picker: config.PopupSize{Columns: 60, ColumnsPercent: true, Lines: 70, LinesPercent: true},
 	}
 	cfg := config.Config{Sidebar: config.Sidebar{Popup: config.PopupPanel, PopupSize: sizes}}
-	got := []kitty.Popup{popup(cfg, formPanel, "11"), popup(cfg, listPanel, "11"), popup(cfg, pickerPanel, "11"), popup(cfg, pickerPanel, "12")}
-	want := []kitty.Popup{
+	got := []term.Popup{popup(cfg, formPanel, "11"), popup(cfg, listPanel, "11"), popup(cfg, pickerPanel, "11"), popup(cfg, pickerPanel, "12")}
+	want := []term.Popup{
 		{Panel: true, Columns: 80, Lines: 20},
 		{Panel: true, Columns: 100, Lines: 32},
 		{Panel: true, Columns: 258, Lines: 61},
@@ -135,8 +134,8 @@ func TestPopupSizes(t *testing.T) {
 
 	// A float's size goes to kitty as it is written, a percentage of its tab, which kitty knows.
 	cfg.Sidebar.Popup = config.PopupFloat
-	got = []kitty.Popup{popup(cfg, formPanel, "11"), popup(cfg, listPanel, "11"), popup(cfg, pickerPanel, "12")}
-	want = []kitty.Popup{
+	got = []term.Popup{popup(cfg, formPanel, "11"), popup(cfg, listPanel, "11"), popup(cfg, pickerPanel, "12")}
+	want = []term.Popup{
 		{Float: true, Size: "80x20"},
 		{Float: true, Size: "100x32"},
 		{Float: true, Size: "60%x70%"},

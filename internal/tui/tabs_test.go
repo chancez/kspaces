@@ -9,15 +9,15 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // tabsFixture is fixture with gr@dev, the sidebar's own session, in two tabs, its own the first, and
 // default in one.
 func tabsFixture() spaces.Snapshot {
 	snap := fixture(time.Now())
-	snap.Kitty.Tabs = map[string][]kitty.SessionTab{
+	snap.Kitty.Tabs = map[string][]term.SessionTab{
 		"gr@dev":  {{ID: "1", Window: "11", Title: "nvim main.go", Program: "nvim"}, {ID: "2", Window: "25", Title: "~/src/gr", Program: "zsh"}},
 		"default": {{ID: "3", Window: "12", Title: "make", Program: "make"}},
 	}
@@ -105,7 +105,7 @@ func TestSessionTabsEverywhere(t *testing.T) {
 	e := newSidebarEnv(t)
 	fakeKittenCalls(t)
 	snap := tabsFixture()
-	snap.Kitty.Tabs["gr"] = []kitty.SessionTab{{ID: "4", Window: "10", Program: "claude"}, {ID: "5", Window: "26"}}
+	snap.Kitty.Tabs["gr"] = []term.SessionTab{{ID: "4", Window: "10", Program: "claude"}, {ID: "5", Window: "26"}}
 	e.m.Update(snap)
 	e.m.render()
 	e.m.Update(tea.FocusMsg{})
@@ -180,7 +180,7 @@ func TestRemoteNewTab(t *testing.T) {
 	snap := remoteFixture()
 	snap.Kitty.Windows["white:homelab@dns"] = 1
 	snap.Kitty.Sessions["white:homelab@dns"] = "40"
-	snap.Kitty.Tabs = map[string][]kitty.SessionTab{"white:homelab@dns": {{ID: "7", Window: "40", Title: "zsh", Program: "zsh"}}}
+	snap.Kitty.Tabs = map[string][]term.SessionTab{"white:homelab@dns": {{ID: "7", Window: "40", Title: "zsh", Program: "zsh"}}}
 	e.m.Update(snap)
 	e.m.Update(tea.FocusMsg{})
 	e.m.render()

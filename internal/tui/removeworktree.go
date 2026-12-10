@@ -12,7 +12,6 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/git"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/interact"
@@ -214,7 +213,7 @@ func plural(n int, what string) string {
 // the branch's PR, nil for none or not known. Deleting the branch, if it is offered, starts ticked with
 // deleteBranch, or with the space's worktrees.delete_branch when deleting loses nothing, so the option
 // never drops commits unasked.
-func newRemoveForm(cfg config.Config, space spaces.Space, wt spaces.Worktree, st kitty.State, pr *gh.PR, deleteBranch bool) (*removeWorktreeForm, error) {
+func newRemoveForm(cfg config.Config, space spaces.Space, wt spaces.Worktree, st term.State, pr *gh.PR, deleteBranch bool) (*removeWorktreeForm, error) {
 	changes, err := git.Changes(wt.Path)
 	if err != nil {
 		return nil, fmt.Errorf("checking %s for changes: %w", wt.Path, err)

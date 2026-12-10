@@ -12,7 +12,6 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/git"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
@@ -57,7 +56,7 @@ type ranMsg struct{ err error }
 // newRunForm is the form for running the command called name in targets, its inputs filled in from
 // inputs, opening where open says, or where configured when empty. It offers the commands every target's
 // config has, in the first's order. st says whether the session has windows.
-func newRunForm(targets []runTarget, st kitty.State, name string, inputs map[string]string, open string) *runForm {
+func newRunForm(targets []runTarget, st term.State, name string, inputs map[string]string, open string) *runForm {
 	th := look.New(true)
 	_, windows := st.Sessions[targets[0].wt.Session]
 	first := targets[0]
@@ -207,7 +206,7 @@ func runEach(targets []runTarget, command func(runTarget) (config.Command, error
 
 // run runs the command command gives for t with the inputs of values it has, the rest at their defaults
 // with t's built-ins, see runIn.
-func (t runTarget) run(st kitty.State, command func(runTarget) (config.Command, error), values map[string]string, open string, stay bool) error {
+func (t runTarget) run(st term.State, command func(runTarget) (config.Command, error), values map[string]string, open string, stay bool) error {
 	cmd, err := command(t)
 	if err != nil {
 		return err
@@ -410,7 +409,7 @@ func RunCommandForm(ctx context.Context, global config.Config, dirs []string, na
 
 // openRunForm is newRunForm for the command chosen, its draft restored: the one kept for the targets'
 // worktrees and how the form was asked for, name, empty for none, and inputs.
-func openRunForm(targets []runTarget, st kitty.State, name, chosen string, inputs map[string]string, open string) *runForm {
+func openRunForm(targets []runTarget, st term.State, name, chosen string, inputs map[string]string, open string) *runForm {
 	var paths []string
 	for _, t := range targets {
 		paths = append(paths, t.wt.Path)

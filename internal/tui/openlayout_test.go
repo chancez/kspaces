@@ -14,7 +14,6 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gittest"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/spacestest"
 	"github.com/chancez/kspaces/internal/term"
@@ -205,7 +204,7 @@ func TestLayoutForm(t *testing.T) {
 	cfg := testLayouts(t)
 	space := spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
 	wt := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
-	open := kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}
+	open := term.State{Sessions: map[string]term.ID{"gr@fix": "7"}}
 	screen := func(fields []string, says ...string) []string {
 		lines := append([]string{"", "  Open a layout in gr@fix", ""}, fields...)
 		lines = append(lines, "")
@@ -254,7 +253,7 @@ func TestLayoutForm(t *testing.T) {
 	f.Update(tea.KeyPressMsg{Code: tea.KeyLeft})
 
 	// Prefilled, and with the session closed.
-	if got, want := formScreen(sized(newLayoutForm(cfg, space, wt, kitty.State{}, "agent", map[string]string{"prompt": "hi"})))[3:9],
+	if got, want := formScreen(sized(newLayoutForm(cfg, space, wt, term.State{}, "agent", map[string]string{"prompt": "hi"})))[3:9],
 		[]string{focused, "  Prompt     hi", "", "  A tab of claude, review, a shell", "  Opens gr@fix with its tabs, as it has no windows", ""}; !reflect.DeepEqual(got, want) {
 		t.Errorf("prefilled:\n%q\nwant\n%q", got, want)
 	}
@@ -297,7 +296,7 @@ func TestLayoutFormShell(t *testing.T) {
 	var got []result
 	for _, ids := range [][]int{{7}, nil} {
 		calls := fakeKittenWindows(t, "gr@fix", ids...)
-		st := kitty.State{}
+		st := term.State{}
 		if ids != nil {
 			st.Sessions = map[string]term.ID{"gr@fix": "7"}
 		}
@@ -353,7 +352,7 @@ func TestLayoutFormList(t *testing.T) {
 	}})
 	space := spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
 	wt := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
-	f := newLayoutForm(cfg, space, wt, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, "plain", nil)
+	f := newLayoutForm(cfg, space, wt, term.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, "plain", nil)
 	f.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
 	open := func(field string, rows ...string) []string {
 		lines := append([]string{"", "  Open a layout in gr@fix", "", "  layout     < " + field + " >  left/right change  space list"}, rows...)
@@ -434,7 +433,7 @@ func TestLayoutFormListScrolls(t *testing.T) {
 	}
 	space := spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
 	wt := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
-	f := newLayoutForm(cfg, space, wt, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, "l1", nil)
+	f := newLayoutForm(cfg, space, wt, term.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, "l1", nil)
 	f.Update(tea.WindowSizeMsg{Width: 70, Height: 12})
 	f.Update(keyMsg("space"))
 	screen := func(rows ...string) []string {
@@ -823,7 +822,7 @@ func TestSpaceFileLayouts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f := newLayoutForm(cfg, space, wt, kitty.State{}, "plain", nil)
+		f := newLayoutForm(cfg, space, wt, term.State{}, "plain", nil)
 		f.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
 		f.Update(keyMsg("space"))
 		return formScreen(f)
@@ -907,11 +906,11 @@ func TestLayoutFormDraft(t *testing.T) {
 	cfg := testLayouts(t)
 	space := spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
 	wt := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
-	f := openLayoutForm(cfg, space, wt, kitty.State{}, "", nil)
+	f := openLayoutForm(cfg, space, wt, term.State{}, "", nil)
 	f.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 	keepDraft(f)
 
-	f = openLayoutForm(cfg, space, wt, kitty.State{}, "", nil)
+	f = openLayoutForm(cfg, space, wt, term.State{}, "", nil)
 	if got, want := f.draft(), map[string]string{"layout": "plain", "layout/agent/prompt": ""}; !reflect.DeepEqual(got, want) {
 		t.Errorf("reopened with %v, want %v", got, want)
 	}

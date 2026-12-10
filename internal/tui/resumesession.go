@@ -9,8 +9,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -19,10 +19,10 @@ import (
 type resumeSessionForm struct {
 	th  *look.Theme
 	cfg config.Config
-	st  kitty.State
+	st  term.State
 	wt  spaces.Worktree
 	// open is spaces.OpenWorktree, but in tests.
-	open  func(cfg config.Config, st kitty.State, wt spaces.Worktree, opts spaces.OpenOptions) error
+	open  func(cfg config.Config, st term.State, wt spaces.Worktree, opts spaces.OpenOptions) error
 	busy  bool
 	err   error
 	width int

@@ -9,7 +9,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/git"
-	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // NewSpaceRoot is the root to add as a space for path, as typed: the top of the work tree it is in, with
@@ -47,7 +47,7 @@ func NewSpaceRoot(roots []string, path string) (string, error) {
 // AskAdd opens the new space form, see the add command, in a popup as NewWorktree's, with the directory of
 // the window the sidebar is beside filled in, and group, when not empty; on host, another host's, with no
 // directory filled in, as that window's is this machine's.
-func AskAdd(cfg config.Config, st kitty.State, group, host string) error {
+func AskAdd(cfg config.Config, st term.State, group, host string) error {
 	args := []string{"add"}
 	if group != "" {
 		args = append(args, "--group", group)

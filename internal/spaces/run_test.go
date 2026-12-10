@@ -61,8 +61,8 @@ func TestRunActions(t *testing.T) {
 		for _, open := range config.Opens {
 			r := Run{Command: cmd, Inputs: map[string]string{"prompt": "fix it's $HOME"}, Open: open, Links: Links{PR: 12, Issue: 4}}
 			got[open] = result{
-				Open:   mustRunActions(t, cfg, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, space, wt, r),
-				Closed: mustRunActions(t, cfg, kitty.State{}, space, wt, r),
+				Open:   mustRunActions(t, cfg, term.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, space, wt, r),
+				Closed: mustRunActions(t, cfg, term.State{}, space, wt, r),
 			}
 		}
 		if !reflect.DeepEqual(got, want) {
@@ -74,8 +74,8 @@ func TestRunActions(t *testing.T) {
 	r := Run{Command: cmd, Inputs: map[string]string{"prompt": "fix it's $HOME"}, Open: "split", Links: Links{PR: 12, Issue: 4}, Stay: true}
 	cfg := config.Config{Launch: []string{"launch"}}
 	got := result{
-		Open:   mustRunActions(t, cfg, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, space, wt, r),
-		Closed: mustRunActions(t, cfg, kitty.State{}, space, wt, r),
+		Open:   mustRunActions(t, cfg, term.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, space, wt, r),
+		Closed: mustRunActions(t, cfg, term.State{}, space, wt, r),
 	}
 	at = append(at, "--keep-focus")
 	want := result{
@@ -87,7 +87,7 @@ func TestRunActions(t *testing.T) {
 	}
 }
 
-func mustRunActions(t *testing.T, cfg config.Config, st kitty.State, space Space, wt Worktree, r Run) [][]string {
+func mustRunActions(t *testing.T, cfg config.Config, st term.State, space Space, wt Worktree, r Run) [][]string {
 	t.Helper()
 	actions, err := stepArgsOf(runActions(cfg, st, space, wt, r))
 	if err != nil {
@@ -112,8 +112,8 @@ func TestRunActionsFile(t *testing.T) {
 	prompt := "fix it's $HOME\nthen test"
 	r := Run{Command: cmd, Inputs: map[string]string{"prompt": prompt}, Open: "tab", Stay: true}
 	cfg := config.Config{Launch: []string{"launch"}}
-	first := mustRunActions(t, cfg, kitty.State{}, space, wt, r)
-	again := mustRunActions(t, cfg, kitty.State{}, space, wt, r)
+	first := mustRunActions(t, cfg, term.State{}, space, wt, r)
+	again := mustRunActions(t, cfg, term.State{}, space, wt, r)
 
 	sum := sha256.Sum256([]byte(prompt))
 	path := filepath.Join(stateHome, "kspaces", "inputs", hex.EncodeToString(sum[:])+".txt")

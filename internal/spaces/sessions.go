@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -92,7 +91,7 @@ func topicSpaces(st *ProviderState, spaces []Space) []string {
 // before tagging; else the current session, when it is the space's; else the space's main worktree, or a
 // session in no space's own. A missing worktree is never one, as opening its session with no windows would
 // make it in a directory that is gone, unless it is the current session, which has windows.
-func OpenTarget(st kitty.State, space Space, s ProviderSession) Worktree {
+func OpenTarget(st term.State, space Space, s ProviderSession) Worktree {
 	if wt, ok := homeOf(Space{Name: space.Name, Worktrees: space.Worktrees}, s); ok {
 		return wt
 	}
@@ -112,7 +111,7 @@ func OpenTarget(st kitty.State, space Space, s ProviderSession) Worktree {
 // session with no windows is restored from its saved file first, if that opens any, and gets the tab after;
 // else the tab is its first, without the session's default layout, which is for starting work rather than
 // going back to it. When the command ends, as at a detach, the tab closes.
-func OpenSession(cfg config.Config, st kitty.State, wt Worktree, s ProviderSession) error {
+func OpenSession(cfg config.Config, st term.State, wt Worktree, s ProviderSession) error {
 	argv, cwd, err := openCommand(cfg.Provider, s)
 	if err != nil {
 		return err
@@ -131,7 +130,7 @@ func OpenSession(cfg config.Config, st kitty.State, wt Worktree, s ProviderSessi
 
 // openSessionActions are the steps OpenSession takes for argv, starting in cwd, else the worktree's or
 // the home directory, so a split from it opens there.
-func openSessionActions(cfg config.Config, st kitty.State, wt Worktree, argv []string, cwd string) []step {
+func openSessionActions(cfg config.Config, st term.State, wt Worktree, argv []string, cwd string) []step {
 	goTo := goToStep(cfg, wt.Session)
 	cwd = cmp.Or(cwd, wt.Path)
 	if cwd == "" {

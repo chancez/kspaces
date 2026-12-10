@@ -65,7 +65,7 @@ func sessionSpace(session string) string {
 // planMoves are the moves for the sessions whose space changed, of their windows in the OS window of self:
 // that sidebar's, so each window has one sidebar to move it when several run. A window already in its
 // session's space stays, as does one of kspaces' own.
-func planMoves(changed []ProviderSession, spaces []Space, st kitty.State, data term.Snapshot, self term.ID) []spaceMove {
+func planMoves(changed []ProviderSession, spaces []Space, st term.State, data term.Snapshot, self term.ID) []spaceMove {
 	mine := data.DisplayOf(self)
 	keyboard := data.KeyboardPane()
 	var out []spaceMove
@@ -105,7 +105,7 @@ var errLeftForRestore = errors.New("its space's session is not open and is resto
 // placeVars, which a split opened from it goes by. Where kitty has no set-session, or the session would be
 // restored from its file, which a tab moved there now would keep from restoring, it reopens it there, see
 // reopenWindow.
-func moveWindow(cfg config.Config, st kitty.State, m spaceMove) error {
+func moveWindow(cfg config.Config, st term.State, m spaceMove) error {
 	_, open := st.Sessions[m.Target.Session]
 	if !open && !opensAfresh(cfg, st, m.Target) || term.Current().MovePane(m.Window, m.Target.Session) != nil {
 		return reopenWindow(cfg, st, m)
@@ -122,7 +122,7 @@ func moveWindow(cfg config.Config, st kitty.State, m spaceMove) error {
 // tab only when the old window had it, as opening a detached row switches there; otherwise the tab opens
 // behind, and nothing moves under the user. The old window is marked kept before it closes, so a watcher
 // ending a window's multiplexer session on close leaves this one, which the new tab shows.
-func reopenWindow(cfg config.Config, st kitty.State, m spaceMove) error {
+func reopenWindow(cfg config.Config, st term.State, m spaceMove) error {
 	if m.Focused {
 		if err := OpenSession(cfg, st, m.Target, m.Session); err != nil {
 			return err
@@ -145,7 +145,7 @@ func reopenWindow(cfg config.Config, st kitty.State, m spaceMove) error {
 // behindActions is the launch that opens s in wt's session without switching to it: a tab with --keep-focus,
 // by the session's window when it has windows, else on its own. A session not open but restored from its
 // file is errLeftForRestore.
-func behindActions(cfg config.Config, st kitty.State, wt Worktree, s ProviderSession) (term.Launch, error) {
+func behindActions(cfg config.Config, st term.State, wt Worktree, s ProviderSession) (term.Launch, error) {
 	anchor, open := st.Sessions[wt.Session]
 	if !open && !opensAfresh(cfg, st, wt) {
 		return term.Launch{}, errLeftForRestore

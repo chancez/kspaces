@@ -14,8 +14,8 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/gittest"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -45,7 +45,7 @@ func TestRemoveFormDeleteBranch(t *testing.T) {
 	formWith := func(cfg config.Config, space spaces.Space, name string, pr *gh.PR) *removeWorktreeForm {
 		for _, w := range space.Worktrees {
 			if w.Path == wt(name) {
-				f, err := newRemoveForm(cfg, space, w, kitty.State{}, pr, false)
+				f, err := newRemoveForm(cfg, space, w, term.State{}, pr, false)
 				if err != nil {
 					t.Fatal(err)
 				}

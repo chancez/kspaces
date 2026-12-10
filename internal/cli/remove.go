@@ -7,7 +7,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui"
@@ -38,7 +37,7 @@ host's worktree, closing its copy here first. HOST is one of [hosts] in the conf
 			case window != "" && len(args) > 0:
 				return fmt.Errorf("--from removes the window's worktree; give no PATH")
 			case window != "":
-				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
+				return a.popupFor(window, func(cfg config.Config, st term.State) error {
 					if h, session, ok := spaces.HostCopy(cfg, st.Current); ok {
 						return spaces.AskRemoveCopyWorktree(cfg, st, h, session)
 					}

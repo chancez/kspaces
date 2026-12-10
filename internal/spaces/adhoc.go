@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -405,7 +404,7 @@ func AdHocDir(dir string) (string, error) {
 
 // AskNewSpace opens the form that makes an ad hoc space on host, empty for this machine, in group, empty
 // for none, in a popup as NewWorktree's.
-func AskNewSpace(cfg config.Config, st kitty.State, host, group string) error {
+func AskNewSpace(cfg config.Config, st term.State, host, group string) error {
 	args := []string{"new-space"}
 	if group != "" {
 		args = append(args, "--group", group)

@@ -11,7 +11,6 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gitstate"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -38,7 +37,7 @@ type Row struct {
 	// Tab is one of the kitty tabs of the row's worktree's session, see WithTabs, on a row of its own
 	// under the worktree's. With Kept it is one of the tabs its host keeps of another host's copy with no
 	// windows here, see KeptTabs, by its place among them in ID, with no window.
-	Tab  *kitty.SessionTab
+	Tab  *term.SessionTab
 	Kept bool
 	// A group's header, which has no Space, heading its spaces' rows.
 	Group *Group
@@ -190,7 +189,7 @@ func TabsKey(session string) string {
 // WithTabs is rows with, under each worktree's row whose session has windows, a row for each of its tabs,
 // from tabs, kitty's, else for one with none here kept's, see KeptTabs, but for a session folded says is:
 // a folded space's row, which stands for its worktrees, has none, nor a missing worktree's.
-func WithTabs(rows []Row, tabs map[string][]kitty.SessionTab, kept func(session string) []kitty.SessionTab, folded func(session string) bool) []Row {
+func WithTabs(rows []Row, tabs map[string][]term.SessionTab, kept func(session string) []term.SessionTab, folded func(session string) bool) []Row {
 	var out []Row
 	for _, r := range rows {
 		out = append(out, r)
@@ -215,7 +214,7 @@ func WithTabs(rows []Row, tabs map[string][]kitty.SessionTab, kept func(session 
 // one shows them, when any of their sessions still runs there by sessions, the provider's: each by its
 // title, else its first session's title, command or directory, else its place, what runs in it, and its
 // place among them as its ID. None for a copy whose sessions all ended or were shelved, which nothing is left to resume.
-func KeptTabs(v RemoteView, host, session string, sessions []ProviderSession) []kitty.SessionTab {
+func KeptTabs(v RemoteView, host, session string, sessions []ProviderSession) []term.SessionTab {
 	h, key := SplitCopy(session)
 	if h != host || host == "" {
 		return nil
@@ -224,10 +223,10 @@ func KeptTabs(v RemoteView, host, session string, sessions []ProviderSession) []
 	for _, s := range sessions {
 		byID[s.ID] = s
 	}
-	var out []kitty.SessionTab
+	var out []term.SessionTab
 	running := false
 	for i, t := range v.Layouts[key] {
-		tab := kitty.SessionTab{ID: strconv.Itoa(i), Index: i, Title: t.Title}
+		tab := term.SessionTab{ID: strconv.Itoa(i), Index: i, Title: t.Title}
 		for j, id := range t.Sessions {
 			s, ok := byID[fromHost(host, id)]
 			running = running || ok && s.State == "running"
@@ -402,7 +401,7 @@ type Snapshot struct {
 	Keeping map[string]KeepMode
 	// Elsewhere are the sessions the other terminal has, which this one does not open, see package owners.
 	Elsewhere map[string]bool
-	Kitty     kitty.State
+	Kitty     term.State
 	// What git and gh say of each worktree, by GitKey.
 	Git map[string]gitstate.State
 	// The other hosts the config names, by name, see RemoteView.

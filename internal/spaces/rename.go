@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -88,7 +87,7 @@ func EditSpace(cfg config.Config, host, name, to, dir, newDir string) error {
 
 // AskEditSpace opens the form that changes the ad hoc space whose kitty session is session, another
 // host's copy's too, in a popup as NewWorktree's.
-func AskEditSpace(cfg config.Config, st kitty.State, session string) error {
+func AskEditSpace(cfg config.Config, st term.State, session string) error {
 	return launchForm(cfg, st, formPanel, "edit-space", session)
 }
 

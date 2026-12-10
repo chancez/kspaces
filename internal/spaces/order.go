@@ -79,7 +79,7 @@ type Order struct {
 	// Groups is the order of the groups, kspaces.toml's groups: those it does not list follow, by name.
 	// Spaces in no group come before them all, and each group's spaces are in the mode's order.
 	Groups []string
-	// Focused is when each session was last focused, see kitty.State.Focused.
+	// Focused is when each session was last focused, see term.State.Focused.
 	Focused map[string]float64
 	// Statuses are kitty's, for SortStatus.
 	Statuses []status.Status

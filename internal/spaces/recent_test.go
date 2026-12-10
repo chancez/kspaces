@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // The session to go back to is the one focused most recently other than the focused window's, docks left
@@ -25,22 +26,22 @@ func TestRecentSession(t *testing.T) {
 		tb.Windows = append(tb.Windows, kitty.Window{ID: id*10 + 9, SessionName: "notes", LastFocusedAt: 100, UserVars: dock})
 		return tb
 	}
-	state := func(focused int, times map[int]float64) kitty.State {
+	state := func(focused int, times map[int]float64) term.State {
 		data := []kitty.OSWindow{{IsFocused: true, Tabs: []kitty.Tab{
 			tab(focused, times, 1, kitty.Window{ID: 10, SessionName: "gr"}),
 			tab(focused, times, 2, kitty.Window{ID: 20, SessionName: "gr@dev"}, kitty.Window{ID: 21, SessionName: "gr@dev"}),
 			tab(focused, times, 3, kitty.Window{ID: 30, SessionName: "default"}),
 			tab(focused, times, 4, kitty.Window{ID: 40}),
 		}}}
-		return kitty.StateOf(data, kitty.FocusedWindow)
+		return kitty.StateOf(data, term.FocusedPane)
 	}
-	choose := func(st kitty.State) []any {
+	choose := func(st term.State) []any {
 		s, ok := recentSession(st)
 		return []any{s, ok}
 	}
 	alone := kitty.StateOf([]kitty.OSWindow{{IsFocused: true, Tabs: []kitty.Tab{
 		tab(10, map[int]float64{10: 9}, 1, kitty.Window{ID: 10, SessionName: "gr"}),
-	}}}, kitty.FocusedWindow)
+	}}}, term.FocusedPane)
 	got := [][]any{
 		// From gr, gr@dev's latest window is the most recent.
 		choose(state(10, map[int]float64{10: 9, 20: 3, 21: 7, 30: 5, 40: 8})),

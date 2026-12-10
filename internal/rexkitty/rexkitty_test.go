@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/status"
 	"github.com/chancez/kspaces/internal/term"
@@ -87,7 +86,7 @@ func TestStateOfRex(t *testing.T) {
 	l := listingOf(snap, st, focus, "block:side")
 	got := term.StateOf(l.snap, "block:side", "")
 	working := status.Status{Window: "block:sh", Session: "gr@fix", WindowTitle: "claude", Record: status.Record{State: "working", App: "claude", Msg: "thinking", Since: time.Unix(100, 0)}}
-	want := kitty.State{
+	want := term.State{
 		Sessions: map[string]term.ID{"gr@fix": "block:vim", "scratch": "block:x"},
 		Windows:  map[string]int{"gr@fix": 4, "scratch": 1},
 		Focused:  map[string]float64{"gr@fix": 50, "scratch": 30},
@@ -97,7 +96,7 @@ func TestStateOfRex(t *testing.T) {
 		Statuses: []status.Status{working},
 		Screens:  map[string]term.ID{"gr@fix": "block:vim", "scratch": "block:x"},
 		Own:      map[term.ID]bool{"block:side": true, "block:form": true},
-		Tabs: map[string][]kitty.SessionTab{
+		Tabs: map[string][]term.SessionTab{
 			"gr@fix": {
 				{ID: "window:a", Window: "block:vim", Title: "main.go", Program: "nvim", Cwd: "/src/gr/.worktrees/fix"},
 				{ID: "window:b", Window: "block:test", Title: ""},

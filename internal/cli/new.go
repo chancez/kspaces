@@ -8,7 +8,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui"
@@ -59,7 +58,7 @@ func (a *app) newCommand() *cobra.Command {
 				return fmt.Errorf("--branch, --dir, --layout, --command, --input and --background need --yes")
 			}
 			if window != "" {
-				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
+				return a.popupFor(window, func(cfg config.Config, st term.State) error {
 					var space spaces.Space
 					var err error
 					from := spaces.FromBranch

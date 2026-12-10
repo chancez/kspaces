@@ -13,7 +13,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/cells"
@@ -43,7 +42,7 @@ func missingFixture(sessionsDir string) spaces.Snapshot {
 		},
 		Folded: map[string]bool{},
 		Saved:  map[string]bool{"gr@saved": true, "default": true},
-		Kitty: kitty.State{
+		Kitty: term.State{
 			Sessions: map[string]term.ID{"gr": "10", "gr@open": "11", "default": "12", "nope@x": "13"},
 			Windows:  map[string]int{"gr": 1, "gr@open": 2, "default": 1, "nope@x": 1},
 			Current:  "gr",

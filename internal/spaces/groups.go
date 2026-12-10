@@ -2,8 +2,8 @@ package spaces
 
 import (
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/state"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // EditOn has host's server, "" for this machine's, do e to the spaces and groups it keeps, see SpaceEdit.
@@ -42,12 +42,12 @@ func EditOn(cfg config.Config, host string, e SpaceEdit) error {
 
 // AskNewGroup opens the form that makes a group on host, "" for this machine, in a popup as
 // NewWorktree's.
-func AskNewGroup(cfg config.Config, st kitty.State, host string) error {
+func AskNewGroup(cfg config.Config, st term.State, host string) error {
 	return launchForm(cfg, st, formPanel, append([]string{"group", "new"}, hostFlag(host)...)...)
 }
 
 // AskRenameGroup opens the form that renames host's group, in a popup as NewWorktree's.
-func AskRenameGroup(cfg config.Config, st kitty.State, host, group string) error {
+func AskRenameGroup(cfg config.Config, st term.State, host, group string) error {
 	return launchForm(cfg, st, formPanel, append(append([]string{"group", "rename"}, hostFlag(host)...), "--", group)...)
 }
 

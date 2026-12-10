@@ -2,7 +2,6 @@ package spaces
 
 import (
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -62,7 +61,7 @@ func popup(cfg config.Config, size panelSize, from term.ID) term.Popup {
 var screenCells = func(window term.ID) (int, int, error) { return term.Current().ScreenSize(window) }
 
 // launchForm opens the form args run, such as `new ROOT`, in a popup of size for the window of st's tab.
-func launchForm(cfg config.Config, st kitty.State, size panelSize, args ...string) error {
+func launchForm(cfg config.Config, st term.State, size panelSize, args ...string) error {
 	return term.Current().Popup(popup(cfg, size, st.Home), st.Home, "kspaces_form", args...)
 }
 

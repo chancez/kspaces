@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // pendingEnv gives the test a state directory of its own and a directory to mark worktrees in, symlinks
@@ -141,7 +141,7 @@ func TestPendingRefused(t *testing.T) {
 	markOther(t, dir, Pending{Op: PendingCreate, Root: root, Path: path, PID: os.Getppid(), Since: time.Now()})
 	wt := Worktree{Path: path, Branch: "fix", Session: "gr@fix"}
 	want := path + " is being created"
-	if err := OpenWorktree(config.Config{}, kitty.State{}, wt, OpenOptions{}); err == nil || err.Error() != want {
+	if err := OpenWorktree(config.Config{}, term.State{}, wt, OpenOptions{}); err == nil || err.Error() != want {
 		t.Fatalf("OpenWorktree() = %v, want %s", err, want)
 	}
 	space := Space{Name: "gr", Root: root, Worktrees: []Worktree{{Path: root}, wt}}

@@ -28,7 +28,7 @@ type OpenOptions struct {
 // default layout that needs inputs is not opened: the tab is, and the error says so. A worktree another
 // process is creating or removing is refused, see MarkPending. Opened from no windows, its provider
 // sessions no window shows then open in tabs of their own, see AdoptOrphans.
-func OpenWorktree(cfg config.Config, st kitty.State, wt Worktree, opts OpenOptions) error {
+func OpenWorktree(cfg config.Config, st term.State, wt Worktree, opts OpenOptions) error {
 	err := openWorktree(cfg, st, wt, opts)
 	if err == nil {
 		adoptAfter(cfg, st, wt)
@@ -40,7 +40,7 @@ func OpenWorktree(cfg config.Config, st kitty.State, wt Worktree, opts OpenOptio
 	return err
 }
 
-func openWorktree(cfg config.Config, st kitty.State, wt Worktree, opts OpenOptions) error {
+func openWorktree(cfg config.Config, st term.State, wt Worktree, opts OpenOptions) error {
 	if wt.Path != "" && wt.Host == "" {
 		if err := CheckPending(wt.Path); err != nil {
 			return err
@@ -96,7 +96,7 @@ func openWorktree(cfg config.Config, st kitty.State, wt Worktree, opts OpenOptio
 
 // openActions are the steps that switch to wt's session, see OpenWorktree. Another host's copy opens
 // afresh with a tab on that host, see remoteTab.
-func openActions(cfg config.Config, st kitty.State, wt Worktree) ([]step, error) {
+func openActions(cfg config.Config, st term.State, wt Worktree) ([]step, error) {
 	goTo := goToStep(cfg, wt.Session)
 	if !opensAfresh(cfg, st, wt) {
 		return []step{goTo}, nil
@@ -126,7 +126,7 @@ func openActions(cfg config.Config, st kitty.State, wt Worktree) ([]step, error)
 
 // opensAfresh says whether wt's session has neither windows nor a saved file that opens any, so opening it
 // makes its first tab, or its default layout.
-func opensAfresh(cfg config.Config, st kitty.State, wt Worktree) bool {
+func opensAfresh(cfg config.Config, st term.State, wt Worktree) bool {
 	if _, open := st.Sessions[wt.Session]; open {
 		return false
 	}
@@ -137,7 +137,7 @@ func opensAfresh(cfg config.Config, st kitty.State, wt Worktree) bool {
 // default layout, so that OpenOptions.NoLayout changes what it opens. A default that needs inputs is not
 // opened anyway. Its inputs' defaults are filled in without the worktree's PR, which git is not asked
 // for here, as a menu asks this as it is drawn.
-func OpensDefaultLayout(cfg config.Config, st kitty.State, space Space, wt Worktree) bool {
+func OpensDefaultLayout(cfg config.Config, st term.State, space Space, wt Worktree) bool {
 	if wt.Path == "" || len(space.Worktrees) == 0 || !opensAfresh(cfg, st, wt) {
 		return false
 	}
@@ -192,7 +192,7 @@ func gotoSession(cfg config.Config, session string) error {
 // OpenWindow focuses one window, handing this tab's focus back to its own window first, as OpenWorktree
 // does, so coming back to the tab does not land in the sidebar. A window in a session is reached through
 // its session first, for the same reason as gotoSession.
-func OpenWindow(cfg config.Config, st kitty.State, id term.ID, session string) error {
+func OpenWindow(cfg config.Config, st term.State, id term.ID, session string) error {
 	if st.Home != "" && st.Home != id {
 		if err := term.Current().Focus(st.Home); err != nil {
 			return err
@@ -209,7 +209,7 @@ func OpenWindow(cfg config.Config, st kitty.State, id term.ID, session string) e
 // OpenKeptTab opens wt, another host's copy with no windows here, with all the tabs its host keeps of it,
 // as opening it does, and focuses its tab at index among them, see KeptTabs: they open in their order. A
 // tab it could not open leaves the copy as opened.
-func OpenKeptTab(cfg config.Config, st kitty.State, wt Worktree, index int) error {
+func OpenKeptTab(cfg config.Config, st term.State, wt Worktree, index int) error {
 	if err := OpenWorktree(cfg, st, wt, OpenOptions{}); err != nil {
 		return err
 	}
@@ -319,7 +319,7 @@ func OpenPath(cfg config.Config, path string, opts OpenOptions) error {
 }
 
 // Leave gives keyboard focus back to the window of the tab the sidebar took it from, if it is known.
-func Leave(st kitty.State) error {
+func Leave(st term.State) error {
 	if st.Home == "" {
 		return nil
 	}
@@ -340,7 +340,7 @@ const (
 // branch starting from base when not empty, in a popup for the sidebar's tab, as cfg says: the dock is too
 // narrow to type a name in and read back where it goes. A panel is a list form's size, for the list of open
 // PRs or issues.
-func NewWorktree(cfg config.Config, st kitty.State, root string, from From, base string) error {
+func NewWorktree(cfg config.Config, st term.State, root string, from From, base string) error {
 	args := []string{"new"}
 	if from != FromBranch {
 		args = append(args, "--from-"+string(from))
@@ -353,38 +353,38 @@ func NewWorktree(cfg config.Config, st kitty.State, root string, from From, base
 
 // AskRemoveWorktree opens the form that confirms removing the worktree at path, in a popup as
 // NewWorktree's.
-func AskRemoveWorktree(cfg config.Config, st kitty.State, path string) error {
+func AskRemoveWorktree(cfg config.Config, st term.State, path string) error {
 	return launchForm(cfg, st, formPanel, "remove", path)
 }
 
 // AskRunCommand opens the form that runs the command called name in the worktrees at paths, in a popup
 // sized as AskCloseSession's. For several it offers the commands they all have, name or else the first.
-func AskRunCommand(cfg config.Config, st kitty.State, name string, paths ...string) error {
+func AskRunCommand(cfg config.Config, st term.State, name string, paths ...string) error {
 	return launchForm(cfg, st, panelFor(len(paths)), append([]string{"run", name}, paths...)...)
 }
 
 // AskOpenLayout opens the form that opens the layout called name in the worktree at path, in a popup as
 // NewWorktree's.
-func AskOpenLayout(cfg config.Config, st kitty.State, name, path string) error {
+func AskOpenLayout(cfg config.Config, st term.State, name, path string) error {
 	return launchForm(cfg, st, formPanel, "layout", name, path)
 }
 
 // AskSaveLayout opens the form that saves the session of the worktree at path as a layout, its name left
 // to fill in, in a popup as NewWorktree's. The form is for the window of the tab st is seen from, the
 // sidebar's, so that is this tab when the session is the sidebar's.
-func AskSaveLayout(cfg config.Config, st kitty.State, path string) error {
+func AskSaveLayout(cfg config.Config, st term.State, path string) error {
 	return launchForm(cfg, st, listPanel, "layout", "save", "", path)
 }
 
 // AskSaveLayoutCopy opens the save layout form of host's copy of the worktree at path there, or whose
 // session there path is, in a popup as AskSaveLayout's.
-func AskSaveLayoutCopy(cfg config.Config, st kitty.State, host, path string) error {
+func AskSaveLayoutCopy(cfg config.Config, st term.State, host, path string) error {
 	return launchForm(cfg, st, listPanel, "layout", "save", "--host", host, "", path)
 }
 
 // AskCloseSession opens the form that confirms closing sessions, in a popup as NewWorktree's, or as
 // AskCleanup's for several, which the form lists.
-func AskCloseSession(cfg config.Config, st kitty.State, sessions ...string) error {
+func AskCloseSession(cfg config.Config, st term.State, sessions ...string) error {
 	return launchForm(cfg, st, panelFor(len(sessions)), append([]string{"close"}, sessions...)...)
 }
 
@@ -397,34 +397,34 @@ func panelFor(n int) panelSize {
 }
 
 // AskSuspendSession opens the form that confirms suspending sessions, in a popup sized as AskCloseSession's.
-func AskSuspendSession(cfg config.Config, st kitty.State, sessions ...string) error {
+func AskSuspendSession(cfg config.Config, st term.State, sessions ...string) error {
 	return launchForm(cfg, st, panelFor(len(sessions)), append([]string{"suspend"}, sessions...)...)
 }
 
 // AskForgetSession opens the form that confirms forgetting sessions, in a popup sized as AskCloseSession's.
-func AskForgetSession(cfg config.Config, st kitty.State, sessions ...string) error {
+func AskForgetSession(cfg config.Config, st term.State, sessions ...string) error {
 	return launchForm(cfg, st, panelFor(len(sessions)), append([]string{"forget"}, sessions...)...)
 }
 
 // AskResumeSession opens the form that confirms resuming a suspended session, in a popup of a question's size.
-func AskResumeSession(cfg config.Config, st kitty.State, session string) error {
+func AskResumeSession(cfg config.Config, st term.State, session string) error {
 	return launchForm(cfg, st, formPanel, "resume", session)
 }
 
 // AskTrust opens the form that trusts the own config of the space at root, in a popup as NewWorktree's.
-func AskTrust(cfg config.Config, st kitty.State, root string) error {
+func AskTrust(cfg config.Config, st term.State, root string) error {
 	return launchForm(cfg, st, listPanel, "trust", root)
 }
 
 // AskTrustCopy opens the trust form of host's copy of the space at root, or of that name, there, in a
 // popup as AskTrust's.
-func AskTrustCopy(cfg config.Config, st kitty.State, host, root string) error {
+func AskTrustCopy(cfg config.Config, st term.State, host, root string) error {
 	return launchForm(cfg, st, listPanel, "trust", "--host", host, root)
 }
 
 // AskReply opens the form that replies to window, in a popup as NewWorktree's, of a list's size, as it
 // shows the window's screen.
-func AskReply(cfg config.Config, st kitty.State, window term.ID) error {
+func AskReply(cfg config.Config, st term.State, window term.ID) error {
 	return launchForm(cfg, st, listPanel, "reply", window)
 }
 
@@ -432,7 +432,7 @@ func AskReply(cfg config.Config, st kitty.State, window term.ID) error {
 // size, as the text can be long. The text goes in a temporary file the form reads and deletes, rather than
 // on its command line, as an error can be long and run over several lines. A form kitty launched but that
 // never started leaves the file to the temporary directory's cleaning.
-func AskShowError(cfg config.Config, st kitty.State, text string) error {
+func AskShowError(cfg config.Config, st term.State, text string) error {
 	f, err := os.CreateTemp("", "kspaces-error-*.txt")
 	if err != nil {
 		return err

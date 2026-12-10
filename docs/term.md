@@ -171,7 +171,7 @@ Each step builds, passes the tests and can merge on its own.
 6. String IDs everywhere: statuses, the sidebar's zones and menus, the provider's window list. Done:
    kitty's ids are their numbers, Rex's its blocks' and windows' IDs, and Rex builds its Snapshot
    itself. The provider protocol keeps numbers for kitty's windows, see spaces.PaneID.
-7. `kitty.State` callers say `term.State`, and the alias goes.
+7. `kitty.State` callers say `term.State`, and the alias goes. Done.
 
 ## Tests
 

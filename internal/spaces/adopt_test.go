@@ -121,7 +121,7 @@ func TestOpenAdopts(t *testing.T) {
 		t.Setenv("PATH", dir+":/usr/bin:/bin")
 		calls := fakeKittenLs(t, dir, "[]")
 		cfg := config.Config{Provider: c.provider, SessionsDir: t.TempDir()}
-		st := kitty.State{Windows: map[string]int{"notes": c.windows}, Sessions: map[string]term.ID{}}
+		st := term.State{Windows: map[string]int{"notes": c.windows}, Sessions: map[string]term.ID{}}
 		if c.windows > 0 {
 			st.Sessions["notes"] = "5"
 		}

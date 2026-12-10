@@ -6,7 +6,6 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/git"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -100,7 +99,7 @@ func WorktreePR(space Space, wt Worktree) int {
 
 // RunCommand runs r in wt, a worktree of space, and switches to its session, see runActions; st says
 // which sessions have windows. r's links are looked up when not given.
-func RunCommand(cfg config.Config, st kitty.State, space Space, wt Worktree, r Run) error {
+func RunCommand(cfg config.Config, st term.State, space Space, wt Worktree, r Run) error {
 	r.Links = r.Links.fill(space, wt)
 	actions, err := runActions(cfg, st, space, wt, r)
 	if err != nil {
@@ -149,7 +148,7 @@ func BuiltinVars(space Space, wt Worktree, links Links) map[string]string {
 // first tab, as OpenWorktree would open one. In a session with windows it opens where r.Open says, by the
 // session's window that switching to it focuses. With r.Stay there is no switch, and the keyboard stays
 // where it is. An error is a value of {NAME@file} that could not be written.
-func runActions(cfg config.Config, st kitty.State, space Space, wt Worktree, r Run) ([]step, error) {
+func runActions(cfg config.Config, st term.State, space Space, wt Worktree, r Run) ([]step, error) {
 	vars := commandVars(space, wt, r)
 	env, argv, err := commandWords(r.Command, vars)
 	if err != nil {

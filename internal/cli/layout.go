@@ -7,7 +7,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui"
@@ -28,7 +27,7 @@ func (a *app) layoutCommand() *cobra.Command {
 				return errors.New("--from opens the layout in the window's worktree; give no PATH")
 			}
 			if window != "" {
-				return a.popupForWorktree(window, func(cfg config.Config, st kitty.State, s spaces.Space, wt spaces.Worktree) error {
+				return a.popupForWorktree(window, func(cfg config.Config, st term.State, s spaces.Space, wt spaces.Worktree) error {
 					if _, ok := s.ConfigOf(cfg).Layout(args[0]); !ok {
 						return fmt.Errorf("no layout %s in the config", args[0])
 					}
@@ -75,7 +74,7 @@ func (a *app) layoutSaveCommand() *cobra.Command {
 				return errors.New("--from saves the session of the window's worktree, named in the form; give no NAME or PATH")
 			}
 			if window != "" {
-				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
+				return a.popupFor(window, func(cfg config.Config, st term.State) error {
 					if h, session, ok := spaces.HostCopy(cfg, st.Current); ok {
 						return spaces.AskSaveLayoutCopy(cfg, st, h, session)
 					}

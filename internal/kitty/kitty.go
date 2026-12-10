@@ -144,22 +144,12 @@ type OSWindow struct {
 	Tabs        []Tab `json:"tabs"`
 }
 
-// State is the part of `kitten @ ls` kspaces needs, see term.State.
-type State = term.State
-
-// SessionTab is a tab of a session, see term.SessionTab.
-type SessionTab = term.SessionTab
-
-// FocusedWindow stands for the window with keyboard focus, for a command run from a kitty mapping rather
-// than from a window of its own.
-const FocusedWindow = term.FocusedPane
-
 // LoadState reads kitty's state as seen from the window selfWindowID, or from the focused window when that
-// is FocusedWindow.
-func LoadState(selfWindowID term.ID) (State, error) {
+// is term.FocusedPane.
+func LoadState(selfWindowID term.ID) (term.State, error) {
 	data, err := ListWindows()
 	if err != nil {
-		return State{}, err
+		return term.State{}, err
 	}
 	return StateOf(data, selfWindowID), nil
 }
@@ -179,10 +169,10 @@ func ListWindows() ([]OSWindow, error) {
 }
 
 // StateOf is kitty's state in data as seen from the window selfWindowID, or from the focused window when
-// that is FocusedWindow. In a panel its tab is the one of the window the panel was opened from, see
+// that is term.FocusedPane. In a panel its tab is the one of the window the panel was opened from, see
 // PanelFrom: the panel's own is in no session.
-func StateOf(data []OSWindow, selfWindowID term.ID) State {
-	if selfWindowID == FocusedWindow {
+func StateOf(data []OSWindow, selfWindowID term.ID) term.State {
+	if selfWindowID == term.FocusedPane {
 		selfWindowID = keyboardWindow(data)
 	}
 	return stateFrom(data, selfWindowID, PanelFrom())
@@ -232,7 +222,7 @@ func idsOf(ids []int) []term.ID {
 
 // stateFrom is StateOf for the window self, its tab the one of the window from, or self's when from is
 // zero.
-func stateFrom(data []OSWindow, self, from term.ID) State {
+func stateFrom(data []OSWindow, self, from term.ID) term.State {
 	return term.StateOf(SnapshotOf(data), self, from)
 }
 
@@ -326,16 +316,13 @@ func ThisWindowID() term.ID {
 	return SelfWindowID()
 }
 
-// Popup is where a form or the picker opens, see term.Popup.
-type Popup = term.Popup
-
 // LaunchPopup runs this kspaces with args, such as `new ROOT`, in a popup for the window from, marked
 // with the user variable v, kspaces_form or kspaces_picker, which keeps it out of saved sessions, whose
 // match leaves out kspaces' own variables. An overlay goes over from, or over the active window when from is zero.
 // A panel is told from in FromEnv; a float is in from's tab, as an overlay is. When kitty cannot open a
 // panel, as on GNOME's Wayland or before kitty had them, or a float, before kitty had them, it opens as an
 // overlay, and the error says so. The popup takes the keyboard, which counts as acting, see Acted.
-func LaunchPopup(p Popup, from term.ID, v string, args ...string) error {
+func LaunchPopup(p term.Popup, from term.ID, v string, args ...string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -354,7 +341,7 @@ func LaunchPopup(p Popup, from term.ID, v string, args ...string) error {
 			return err
 		}
 		acted.Store(true)
-		return &PopupRefused{Kind: kind, Err: perr}
+		return &term.PopupRefused{Kind: kind, Err: perr}
 	}
 	if _, err = kitten(append(append(overlayLaunch(from, v), exe), args...)...); err != nil {
 		return err
@@ -362,9 +349,6 @@ func LaunchPopup(p Popup, from term.ID, v string, args ...string) error {
 	acted.Store(true)
 	return nil
 }
-
-// PopupRefused is LaunchPopup's error when kitty could not open a panel or a float, see term.PopupRefused.
-type PopupRefused = term.PopupRefused
 
 // overlayLaunch is the launch command of an overlay over from, see LaunchPopup.
 func overlayLaunch(from term.ID, v string) []string {
@@ -378,7 +362,7 @@ func overlayLaunch(from term.ID, v string) []string {
 // panelLaunch is the launch command of p's panel for from, see LaunchPopup. It takes the keyboard while
 // it is open, and sits above other windows, over a full screen one too on Wayland. Nothing puts it in a
 // session, so the watcher docks no sidebar in it, and it saves with none.
-func panelLaunch(p Popup, from term.ID, v string) []string {
+func panelLaunch(p term.Popup, from term.ID, v string) []string {
 	return []string{
 		"launch", "--type=os-panel",
 		"--os-panel", "edge=center-sized",
@@ -398,7 +382,7 @@ const floatSpec = "modal=yes border-width=1pt border-radius=8pt shadow=24px shad
 // floatLaunch is the launch command of p's float over from's tab, see LaunchPopup: a tab --match finds,
 // as --next-to does not choose a float's. It is modal, so it keeps the keyboard until it closes, which
 // gives it back to the window below. A modal window is never saved in a session.
-func floatLaunch(p Popup, from term.ID, v string) []string {
+func floatLaunch(p term.Popup, from term.ID, v string) []string {
 	return []string{
 		"launch", "--type=float-tab", "--match", "window_id:" + from,
 		"--float-spec", "size=" + p.Size + " " + floatSpec,
@@ -440,7 +424,7 @@ func LaunchMenuFloat(sidebar term.ID, args ...string) (term.ID, error) {
 
 // LaunchForm runs this kspaces with args, such as `new ROOT`, in a popup for the window of the sidebar's
 // tab, for a form the sidebar is too narrow for, see LaunchPopup.
-func LaunchForm(p Popup, st State, args ...string) error {
+func LaunchForm(p term.Popup, st term.State, args ...string) error {
 	return LaunchPopup(p, st.Home, "kspaces_form", args...)
 }
 

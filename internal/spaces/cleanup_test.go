@@ -13,8 +13,8 @@ import (
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/gittest"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spacestest"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A linked worktree looks done with when its PR is merged, its upstream is gone, or its branch is merged
@@ -75,7 +75,7 @@ func TestCleanups(t *testing.T) {
 
 	// Sessions given are listed in their order whether they look done with or not: the main worktree and
 	// a session in no space refused.
-	snap := Snapshot{Spaces: []Space{space}, Kitty: kitty.State{Windows: windows}}
+	snap := Snapshot{Spaces: []Space{space}, Kitty: term.State{Windows: windows}}
 	got = SessionCleanups(snap, []string{n + "@lost", n + "@fresh", n, "kitty", n + "@gone"}, pr)
 	want = []Cleanup{
 		lost,

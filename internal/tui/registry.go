@@ -4,7 +4,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/status"
 	"github.com/chancez/kspaces/internal/term"
@@ -353,7 +352,7 @@ var (
 		Section: "Group",
 		Applies: func(m *sidebar, s groupSubject) bool { return m.reaches(s.host) },
 		Run: func(m *sidebar, s groupSubject) tea.Cmd {
-			return m.ask(func(cfg config.Config, st kitty.State) error { return spaces.AskRenameGroup(cfg, st, s.host, s.name) })
+			return m.ask(func(cfg config.Config, st term.State) error { return spaces.AskRenameGroup(cfg, st, s.host, s.name) })
 		},
 	}
 	actRemoveGroup = &interact.Action[*sidebar, groupSubject]{
@@ -745,7 +744,7 @@ var actNewGroup = &interact.Action[*sidebar, newGroupSubject]{
 	Section: "Groups",
 	Applies: func(m *sidebar, s newGroupSubject) bool { return m.reaches(s.host) },
 	Run: func(m *sidebar, s newGroupSubject) tea.Cmd {
-		return m.ask(func(cfg config.Config, st kitty.State) error { return spaces.AskNewGroup(cfg, st, s.host) })
+		return m.ask(func(cfg config.Config, st term.State) error { return spaces.AskNewGroup(cfg, st, s.host) })
 	},
 }
 

@@ -203,7 +203,7 @@ func RemoveSpace(cfg config.Config, ref string, fate Fate) error {
 
 // AskRemoveSpace opens the form that confirms removing the space name, in a popup sized as
 // AskCloseSession's.
-func AskRemoveSpace(cfg config.Config, st kitty.State, name string) error {
+func AskRemoveSpace(cfg config.Config, st term.State, name string) error {
 	return launchForm(cfg, st, formPanel, "remove-space", name)
 }
 

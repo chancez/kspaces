@@ -12,7 +12,6 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/git"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
@@ -46,7 +45,7 @@ type layoutOpenedMsg struct{ err error }
 
 // newLayoutForm is the form for opening the layout called name in wt, a worktree of space, its inputs
 // filled in from inputs. st says whether the session has windows.
-func newLayoutForm(cfg config.Config, space spaces.Space, wt spaces.Worktree, st kitty.State, name string, inputs map[string]string) *layoutForm {
+func newLayoutForm(cfg config.Config, space spaces.Space, wt spaces.Worktree, st term.State, name string, inputs map[string]string) *layoutForm {
 	th := look.New(true)
 	_, windows := st.Sessions[wt.Session]
 	vars := spaces.BuiltinVars(space, wt, spaces.WorktreeLinks(space, wt))
@@ -288,7 +287,7 @@ func OpenLayoutForm(ctx context.Context, global config.Config, dir, name string,
 }
 
 // openLayoutForm is newLayoutForm with the draft kept for wt and how the form was asked for restored.
-func openLayoutForm(cfg config.Config, space spaces.Space, wt spaces.Worktree, st kitty.State, name string, inputs map[string]string) *layoutForm {
+func openLayoutForm(cfg config.Config, space spaces.Space, wt spaces.Worktree, st term.State, name string, inputs map[string]string) *layoutForm {
 	f, _ := withDraft(draftKey("layout "+name, []string{wt.Path}, inputs), func(saved map[string]string) (*layoutForm, error) {
 		f := newLayoutForm(cfg, space, wt, st, name, inputs)
 		f.restore(saved)

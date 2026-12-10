@@ -10,9 +10,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/interact"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
@@ -579,7 +579,7 @@ func (m *sidebar) openPicker() tea.Cmd {
 }
 
 // ask opens the form open opens, in a popup as newWorktree's; the next poll shows what it did.
-func (m *sidebar) ask(open func(cfg config.Config, st kitty.State) error) tea.Cmd {
+func (m *sidebar) ask(open func(cfg config.Config, st term.State) error) tea.Cmd {
 	m.remote = false
 	cfg, st := m.cfg, m.kitty
 	return func() tea.Msg {

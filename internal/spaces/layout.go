@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -105,7 +104,7 @@ func (*liveKitty) Switch(session, file string) error {
 
 // OpenLayout adds lr's tabs to wt's session, a worktree of space, and switches to it, see buildLayout; st
 // says which sessions have windows. lr's links are looked up when not given.
-func OpenLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr LayoutRun) error {
+func OpenLayout(cfg config.Config, st term.State, space Space, wt Worktree, lr LayoutRun) error {
 	lr.Links = lr.Links.fill(space, wt)
 	return buildLayout(cfg, st, space, wt, lr, &liveKitty{session: wt.Session})
 }
@@ -114,7 +113,7 @@ func OpenLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr 
 // plain tab would but in kitty's layout for a new tab: in a session with windows by the window switching
 // to it focuses; in one with none as OpenWorktree's first tab, see OpenOptions.NoLayout. Another host's
 // copy's shell is on that host, see remoteTab.
-func OpenShell(cfg config.Config, st kitty.State, wt Worktree) error {
+func OpenShell(cfg config.Config, st term.State, wt Worktree) error {
 	tab := firstTab(cfg, wt.Path, wt.Session)
 	if wt.Host != "" {
 		var caps Capabilities
@@ -144,7 +143,7 @@ func OpenShell(cfg config.Config, st kitty.State, wt Worktree) error {
 // switching to it focuses, as a command's do; in one with none the first opens as OpenWorktree's first tab
 // would, and the rest by its window. Each tab's focus pane is focused, the first tab's last, so the session
 // is left on it, unless lr.Stay.
-func buildLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr LayoutRun, k layoutKitty) error {
+func buildLayout(cfg config.Config, st term.State, space Space, wt Worktree, lr LayoutRun, k layoutKitty) error {
 	vars := commandVars(space, wt, Run{Inputs: lr.Inputs, Links: lr.Links})
 	anchor, open := st.Sessions[wt.Session]
 	if open && !lr.Stay {
@@ -246,15 +245,15 @@ func OpenNew(cfg config.Config, space Space, wt Worktree, lr *LayoutRun, r *Run,
 	switch {
 	case lr != nil:
 		lr.Links, lr.Stay = lr.Links.fill(space, wt), background
-		return buildLayout(cfg, kitty.State{}, space, wt, *lr, &liveKitty{session: wt.Session})
+		return buildLayout(cfg, term.State{}, space, wt, *lr, &liveKitty{session: wt.Session})
 	case r != nil:
 		r.Stay = background
-		return RunCommand(cfg, kitty.State{}, space, wt, *r)
+		return RunCommand(cfg, term.State{}, space, wt, *r)
 	case background:
 		l := firstTab(cfg, wt.Path, wt.Session)
 		l.KeepFocus = true
 		_, err := term.Current().Launch(l)
 		return err
 	}
-	return OpenShell(cfg, kitty.State{}, wt)
+	return OpenShell(cfg, term.State{}, wt)
 }

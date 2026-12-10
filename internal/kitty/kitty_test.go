@@ -32,13 +32,13 @@ func TestStateFrom(t *testing.T) {
 	got := stateFrom(data, "12", "")
 	// Home is the tab's most recently focused window that is not a dock, and HomeDir its directory.
 	// Windows counts each session's windows, docks left out, and Focused is when one was last focused.
-	want := State{
+	want := term.State{
 		Sessions: map[string]term.ID{"gr": "11", "kitty@docks": "21"}, Windows: map[string]int{"gr": 3, "kitty@docks": 1},
 		Focused: map[string]float64{"gr": 9, "kitty@docks": 1},
 		Current: "gr", Home: "11", HomeDir: "/src/gr",
 		Screens: map[string]term.ID{"gr": "11", "kitty@docks": "21"}, Own: map[term.ID]bool{"12": true, "13": true, "22": true},
 		// Each tab of a session, as the window kitty would focus in it shows it, else its first.
-		Tabs: map[string][]SessionTab{"gr": {{ID: "1", Window: "10", Cwd: "/src/gr/docs"}, {ID: "2", Window: "20"}}},
+		Tabs: map[string][]term.SessionTab{"gr": {{ID: "1", Window: "10", Cwd: "/src/gr/docs"}, {ID: "2", Window: "20"}}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v\nwant %#v", got, want)
@@ -65,14 +65,14 @@ func TestStateInPanel(t *testing.T) {
 			{ID: 20, LastFocusedAt: 50, IsActive: true, UserVars: map[string]string{"kspaces_form": "1"}},
 		}}}},
 	}
-	inPanel := State{
+	inPanel := term.State{
 		Sessions: map[string]term.ID{"gr": "11"}, Windows: map[string]int{"gr": 2}, Focused: map[string]float64{"gr": 9},
 		Current: "gr", Home: "11", HomeDir: "/src/gr",
 		Screens: map[string]term.ID{"gr": "11"}, Own: map[term.ID]bool{"12": true, "20": true},
-		Tabs: map[string][]SessionTab{"gr": {{ID: "1", Window: "11", Cwd: "/src/gr"}}},
+		Tabs: map[string][]term.SessionTab{"gr": {{ID: "1", Window: "11", Cwd: "/src/gr"}}},
 	}
 	t.Setenv(FromEnv, "11")
-	for _, self := range []term.ID{"20", FocusedWindow} {
+	for _, self := range []term.ID{"20", term.FocusedPane} {
 		if got := StateOf(data, self); !reflect.DeepEqual(got, inPanel) {
 			t.Errorf("from 11 in %s: got %#v\nwant %#v", self, got, inPanel)
 		}
@@ -109,7 +109,7 @@ func TestScreens(t *testing.T) {
 	}}}
 
 	got := stateFrom(data, "50", "")
-	want := State{
+	want := term.State{
 		Sessions: map[string]term.ID{"gr": "14", "kitty": "20", "docs": "40", "notes": "50"},
 		Windows:  map[string]int{"gr": 4, "kitty": 4, "docs": 2, "notes": 1},
 		// The picker's focus counts: it is over the session's tab.
@@ -118,7 +118,7 @@ func TestScreens(t *testing.T) {
 		Screens: map[string]term.ID{"gr": "11", "kitty": "31", "docs": "40"},
 		Own:     map[term.ID]bool{"12": true, "13": true, "14": true},
 		// The picker's tab shows the window under it; the sidebar's, its own, shows none.
-		Tabs: map[string][]SessionTab{"gr": {{ID: "1", Window: "10"}}, "kitty": {{ID: "2", Window: "21"}, {ID: "3", Window: "31"}}, "docs": {{ID: "4", Window: "40"}}},
+		Tabs: map[string][]term.SessionTab{"gr": {{ID: "1", Window: "10"}}, "kitty": {{ID: "2", Window: "21"}, {ID: "3", Window: "31"}}, "docs": {{ID: "4", Window: "40"}}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v\nwant %#v", got, want)
@@ -137,7 +137,7 @@ func TestSessionTabs(t *testing.T) {
 		{ID: 2, Windows: []Window{{ID: 20, SessionName: "gr", Title: "~/src/gr", IsActive: true, Cmdline: []string{"-zsh"}}}},
 	}}}
 	got := stateFrom(data, "99", "").Tabs
-	want := map[string][]SessionTab{"gr": {
+	want := map[string][]term.SessionTab{"gr": {
 		{ID: "1", Window: "11", Title: "nvim main.go", Program: "nvim", Cwd: "/src/gr"},
 		{ID: "2", Window: "20", Title: "~/src/gr", Program: "zsh"},
 	}}

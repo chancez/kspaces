@@ -17,7 +17,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/state"
 	"github.com/chancez/kspaces/internal/status"
@@ -49,7 +48,7 @@ func fixture(now time.Time) spaces.Snapshot {
 		},
 		Others: []spaces.Space{{Name: "default", Worktrees: []spaces.Worktree{{Session: "default"}}}},
 		Folded: map[string]bool{"/src/docs": true},
-		Kitty: kitty.State{
+		Kitty: term.State{
 			Sessions: map[string]term.ID{"gr": "10", "gr@dev": "11", "default": "12", "docs@notes": "13"},
 			Windows:  map[string]int{"gr": 1, "gr@dev": 2, "default": 1, "docs@notes": 1},
 			Current:  "gr@dev",

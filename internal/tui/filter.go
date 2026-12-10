@@ -8,9 +8,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/state"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -284,11 +284,11 @@ func (m *sidebar) listRows(host string, others, list []spaces.Space, detached ma
 
 // keptTabs are the tabs host keeps of its copy whose kitty session is session, which has no windows here,
 // see spaces.KeptTabs; nil for this machine, whose own sessions' closed tabs are not listed.
-func (m *sidebar) keptTabs(host string) func(session string) []kitty.SessionTab {
+func (m *sidebar) keptTabs(host string) func(session string) []term.SessionTab {
 	if host == "" {
 		return nil
 	}
-	return func(session string) []kitty.SessionTab {
+	return func(session string) []term.SessionTab {
 		if m.kitty.Windows[session] > 0 {
 			return nil
 		}

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -24,15 +23,15 @@ func TestOpenTarget(t *testing.T) {
 	inRoot := ProviderSession{ID: "c3", Cwd: "/src/gr/docs"}
 	elsewhere := ProviderSession{ID: "d4", Cwd: "/tmp", Tags: map[string]string{"worktree": "nope"}}
 	got := []Worktree{
-		OpenTarget(kitty.State{Current: "gr@dev"}, gr, tagged),
-		OpenTarget(kitty.State{Current: "gr@fix"}, gr, inDev),
-		OpenTarget(kitty.State{Current: "gr@fix"}, gr, inRoot),
-		OpenTarget(kitty.State{Current: "gr@dev"}, gr, elsewhere),
-		OpenTarget(kitty.State{Current: "gr@gone"}, gr, elsewhere),
-		OpenTarget(kitty.State{Current: "kitty"}, gr, elsewhere),
-		OpenTarget(kitty.State{Current: "kitty"}, gr, ProviderSession{Tags: map[string]string{"worktree": "gone"}}),
-		OpenTarget(kitty.State{Current: "gr"}, notes, tagged),
-		OpenTarget(kitty.State{}, Space{Name: "broken"}, ProviderSession{}),
+		OpenTarget(term.State{Current: "gr@dev"}, gr, tagged),
+		OpenTarget(term.State{Current: "gr@fix"}, gr, inDev),
+		OpenTarget(term.State{Current: "gr@fix"}, gr, inRoot),
+		OpenTarget(term.State{Current: "gr@dev"}, gr, elsewhere),
+		OpenTarget(term.State{Current: "gr@gone"}, gr, elsewhere),
+		OpenTarget(term.State{Current: "kitty"}, gr, elsewhere),
+		OpenTarget(term.State{Current: "kitty"}, gr, ProviderSession{Tags: map[string]string{"worktree": "gone"}}),
+		OpenTarget(term.State{Current: "gr"}, notes, tagged),
+		OpenTarget(term.State{}, Space{Name: "broken"}, ProviderSession{}),
 	}
 	want := []Worktree{
 		gr.Worktrees[1], // its tag, over its cwd and the current session
@@ -65,10 +64,10 @@ func TestOpenSessionActions(t *testing.T) {
 	fix := Worktree{Path: "/src/gr/.worktrees/fix", Session: "gr@fix"}
 	argv := []string{"mux", "attach", "a b"}
 	got := [][][]string{
-		stepArgs(openSessionActions(cfg, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, fix, argv, "/src/gr/web dir")),
-		stepArgs(openSessionActions(cfg, kitty.State{}, fix, argv, "")),
-		stepArgs(openSessionActions(cfg, kitty.State{}, Worktree{Path: "/src/gr", Session: "gr"}, argv, "")),
-		stepArgs(openSessionActions(cfg, kitty.State{}, Worktree{Session: "notes"}, argv, "")),
+		stepArgs(openSessionActions(cfg, term.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, fix, argv, "/src/gr/web dir")),
+		stepArgs(openSessionActions(cfg, term.State{}, fix, argv, "")),
+		stepArgs(openSessionActions(cfg, term.State{}, Worktree{Path: "/src/gr", Session: "gr"}, argv, "")),
+		stepArgs(openSessionActions(cfg, term.State{}, Worktree{Session: "notes"}, argv, "")),
 	}
 	want := [][][]string{
 		{{"goto_session", file("gr@fix")}, {"--match=id:7", "launch", "--type=tab", "'--cwd=/src/gr/web dir'", "--add-to-session=gr@fix",

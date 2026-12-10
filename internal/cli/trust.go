@@ -7,7 +7,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui"
@@ -26,7 +25,7 @@ func (a *app) trustCommand() *cobra.Command {
 				return errors.New("--from trusts the window's space; give no PATH")
 			}
 			if window != "" {
-				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
+				return a.popupFor(window, func(cfg config.Config, st term.State) error {
 					if h, session, ok := spaces.HostCopy(cfg, st.Current); ok {
 						// The copy's space, by its name there.
 						name, _, _ := strings.Cut(session, "@")

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -196,7 +195,7 @@ func AdoptOrphans(cfg config.Config, session string) error {
 
 // adoptAfter has a background kspaces adopt the orphans of wt, opened now from no windows, see
 // AdoptOrphans: the windows opening attach after this returns.
-func adoptAfter(cfg config.Config, st kitty.State, wt Worktree) {
+func adoptAfter(cfg config.Config, st term.State, wt Worktree) {
 	if st.Windows[wt.Session] > 0 || len(cfg.Provider) == 0 {
 		return
 	}

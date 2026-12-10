@@ -7,7 +7,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui"
@@ -33,7 +32,7 @@ func (a *app) runCommand() *cobra.Command {
 				return fmt.Errorf("--from runs the command in the window's worktree; give no PATH")
 			}
 			if window != "" {
-				return a.popupForWorktree(window, func(cfg config.Config, st kitty.State, s spaces.Space, wt spaces.Worktree) error {
+				return a.popupForWorktree(window, func(cfg config.Config, st term.State, s spaces.Space, wt spaces.Worktree) error {
 					if _, ok := s.ConfigOf(cfg).Command(args[0]); !ok {
 						return fmt.Errorf("no command %s in the config", args[0])
 					}

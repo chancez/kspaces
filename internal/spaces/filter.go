@@ -84,7 +84,7 @@ func AttentionRows(rows []Row, statuses []status.Status) []Row {
 	return sessionRows(rows, false, func(session string) bool { return stirring[session] })
 }
 
-// OpenRows keeps the rows whose session has windows, open being kitty.State.Sessions, with their spaces'
+// OpenRows keeps the rows whose session has windows, open being term.State.Sessions, with their spaces'
 // rows for context, as AttentionRows does.
 func OpenRows(rows []Row, open map[string]term.ID) []Row {
 	return sessionRows(rows, false, func(session string) bool {
