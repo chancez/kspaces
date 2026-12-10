@@ -127,7 +127,7 @@ func (m *picker) keys() ([]interact.Section, bool) {
 type popup struct {
 	inner popupModel
 	// from is the window the panel was opened from, zero in an overlay.
-	from int
+	from term.ID
 	// focused is whether the panel has the keyboard, by kitty's focus reports. It has when it opens.
 	focused bool
 	// busy is inner's working after the last message, and done that it then finished and quit.
@@ -135,9 +135,9 @@ type popup struct {
 	// acted is term.Current().Acted, but in tests.
 	acted func() bool
 	// focus is term.Current().Focus, but in tests.
-	focus func(id int) error
+	focus func(id term.ID) error
 	// self is the panel's own window.
-	self int
+	self term.ID
 	// th draws the panel's border.
 	th *look.Theme
 	// width and height are the panel's size, or the overlay's, and rows how many rows the form drew last,
@@ -153,7 +153,7 @@ type fillsPopup interface{ fillsPopup() }
 
 func (m *picker) fillsPopup() {}
 
-func newPopup(inner popupModel, from int) *popup {
+func newPopup(inner popupModel, from term.ID) *popup {
 	return &popup{
 		inner: inner, from: from, focused: true, acted: term.Current().Acted, focus: term.Current().Focus, self: term.Current().Self(),
 		th: look.New(true),
@@ -187,7 +187,7 @@ func (p *popup) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return p, nil
 		}
 	}
-	if p.from != 0 {
+	if p.from != "" {
 		switch msg.(type) {
 		case tea.FocusMsg:
 			p.focused = true
@@ -203,7 +203,7 @@ func (p *popup) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	p.inner = m.(popupModel)
 	was := p.busy
 	p.busy = p.inner.working()
-	if !was || p.busy || p.from == 0 {
+	if !was || p.busy || p.from == "" {
 		return p, cmd
 	}
 	// Done, it quits. Failed, it stays to show why, and takes the keyboard back if what it did moved it.
@@ -266,7 +266,7 @@ func (p *popup) View() tea.View {
 		// The list of keys is over the form, and its cursor.
 		v.Cursor = nil
 	}
-	if p.from == 0 {
+	if p.from == "" {
 		if p.help != nil {
 			v.SetContent(strings.Join(p.sheet(strings.Split(v.Content, "\n"), p.width, p.height), "\n"))
 		}
@@ -367,7 +367,7 @@ func frame(th *look.Theme, width, height int, title string, body []string, foot 
 // the panel lost focus, or what the popup did, such as switching sessions, moved it. The picker quits
 // still working, with a message rather than an update.
 func (p *popup) leave() error {
-	if p.from == 0 || !p.focused || (p.done || p.busy) && p.acted() {
+	if p.from == "" || !p.focused || (p.done || p.busy) && p.acted() {
 		return nil
 	}
 	return p.focus(p.from)

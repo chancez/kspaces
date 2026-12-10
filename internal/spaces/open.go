@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -59,7 +58,7 @@ func openWorktree(cfg config.Config, st kitty.State, wt Worktree, opts OpenOptio
 			return err
 		}
 	}
-	if st.Home != 0 {
+	if st.Home != "" {
 		// Hand this tab's focus back to its own window before leaving, so coming back to the tab lands
 		// there rather than in the sidebar, which took focus when it was clicked or focused to pick.
 		if err := term.Current().Focus(st.Home); err != nil {
@@ -193,8 +192,8 @@ func gotoSession(cfg config.Config, session string) error {
 // OpenWindow focuses one window, handing this tab's focus back to its own window first, as OpenWorktree
 // does, so coming back to the tab does not land in the sidebar. A window in a session is reached through
 // its session first, for the same reason as gotoSession.
-func OpenWindow(cfg config.Config, st kitty.State, id int, session string) error {
-	if st.Home != 0 && st.Home != id {
+func OpenWindow(cfg config.Config, st kitty.State, id term.ID, session string) error {
+	if st.Home != "" && st.Home != id {
 		if err := term.Current().Focus(st.Home); err != nil {
 			return err
 		}
@@ -232,7 +231,7 @@ func OpenFromOverlay(cfg config.Config, wt Worktree, opts OpenOptions) error {
 	if err != nil {
 		return err
 	}
-	st.Home = 0
+	st.Home = ""
 	return OpenWorktree(cfg, st, wt, opts)
 }
 
@@ -321,7 +320,7 @@ func OpenPath(cfg config.Config, path string, opts OpenOptions) error {
 
 // Leave gives keyboard focus back to the window of the tab the sidebar took it from, if it is known.
 func Leave(st kitty.State) error {
-	if st.Home == 0 {
+	if st.Home == "" {
 		return nil
 	}
 	return term.Current().Focus(st.Home)
@@ -425,8 +424,8 @@ func AskTrustCopy(cfg config.Config, st kitty.State, host, root string) error {
 
 // AskReply opens the form that replies to window, in a popup as NewWorktree's, of a list's size, as it
 // shows the window's screen.
-func AskReply(cfg config.Config, st kitty.State, window int) error {
-	return launchForm(cfg, st, listPanel, "reply", strconv.Itoa(window))
+func AskReply(cfg config.Config, st kitty.State, window term.ID) error {
+	return launchForm(cfg, st, listPanel, "reply", window)
 }
 
 // AskShowError opens the form that shows text, an error, in full, in a popup as NewWorktree's, of a list's
@@ -480,7 +479,7 @@ func CloseSession(session string) error {
 // WaitClosed waits until kitty has closed every window of session, as CloseSession and KeepSession ask.
 func WaitClosed(session string) error {
 	for deadline := time.Now().Add(closeWait); ; time.Sleep(100 * time.Millisecond) {
-		st, err := term.LoadState(0)
+		st, err := term.LoadState("")
 		if err != nil {
 			return err
 		}

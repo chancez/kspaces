@@ -144,8 +144,8 @@ func TestPopupHelp(t *testing.T) {
 // In the picker ? lists its keys while the query is empty, and is typed into one that is not, where ctrl+/
 // lists them; with the menu open it lists the menu's keys and its items'.
 func TestPickerHelp(t *testing.T) {
-	m := newPicker(0, ScopeSpaces)
-	p, _ := stubPopup(m, 0, true)
+	m := newPicker("", ScopeSpaces)
+	p, _ := stubPopup(m, "", true)
 	p.Update(tea.WindowSizeMsg{Width: 60, Height: 26})
 	p.Update(fixture(time.Now()))
 	question := tea.KeyPressMsg{Code: '?', Text: "?"}

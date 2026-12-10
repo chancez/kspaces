@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 
@@ -133,7 +132,7 @@ takes --from, and with BLOCK's session as the one the app shows, which Rex does 
 				if at < 0 {
 					at = len(args)
 				}
-				args = slices.Insert(args, at, "--from", strconv.Itoa(rexkitty.ID(from)))
+				args = slices.Insert(args, at, "--from", from)
 			}
 			// The block an action runs for is the one the app shows now, which Rex does not say.
 			if err := rexkitty.Touch(from); err != nil {

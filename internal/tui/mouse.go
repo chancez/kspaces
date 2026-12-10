@@ -125,7 +125,7 @@ func (m *sidebar) click(msg tea.MouseClickMsg) tea.Cmd {
 			return nil
 		}
 		if j := m.hovered(); j >= 0 && m.inZone(popupZone, msg.X, msg.Y) {
-			m.hover, m.cursor = 0, len(m.rows)+j
+			m.hover, m.cursor = "", len(m.rows)+j
 			t, _ := m.entryTarget(m.cursor)
 			return runFirst(m, t, actOpenWindow)
 		}
@@ -147,7 +147,7 @@ func (m *sidebar) click(msg tea.MouseClickMsg) tea.Cmd {
 		}
 		if i < len(m.rows) {
 			// A row's popup stays until the release, which finds the row by it as the press did.
-			m.hover = 0
+			m.hover = ""
 			m.press = &press{row: m.rows[i], key: rowKey(m.rows[i])}
 			if ticking {
 				m.startSelect()
@@ -189,7 +189,7 @@ func (m *sidebar) clickedEntry(x, y int) (int, bool) {
 
 // unhover closes the hover popup, or stops the delay before a row's.
 func (m *sidebar) unhover() {
-	m.hover, m.hoverRow, m.hoverShown, m.hoverError = 0, "", false, false
+	m.hover, m.hoverRow, m.hoverShown, m.hoverError = "", "", false, false
 }
 
 // hoveredRow is the index of the spaces row whose popup shows, or -1. Kept by rowKey, as a refresh can
@@ -220,7 +220,7 @@ func (m *sidebar) motion(msg tea.MouseMotionMsg) tea.Cmd {
 		m.hoverAt = time.Now()
 		return nil
 	}
-	m.hover = 0
+	m.hover = ""
 	if m.hoverError = m.inZone(errorZone, msg.X, msg.Y) && m.errorCut(); m.hoverError {
 		m.hoverRow, m.hoverShown, m.hoverAt = "", false, time.Now()
 		return nil

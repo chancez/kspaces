@@ -17,7 +17,7 @@ import (
 func (a *app) newCommand() *cobra.Command {
 	var pr, issue, base, host string
 	var fromPR, fromIssue bool
-	var window int
+	var window term.ID
 	var yes bool
 	var now tui.NewWorktree
 	var inputs []string
@@ -58,7 +58,7 @@ func (a *app) newCommand() *cobra.Command {
 			if now.Branch != "" || now.Dir != "" || now.Layout != "" || now.Command != "" || now.Stay || len(inputs) > 0 {
 				return fmt.Errorf("--branch, --dir, --layout, --command, --input and --background need --yes")
 			}
-			if window != 0 {
+			if window != "" {
 				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
 					var space spaces.Space
 					var err error

@@ -101,7 +101,7 @@ func (f *resumeSessionForm) render() string {
 // RunResumeSession runs the resume session form for session, meant for a kitty popup. With yes it resumes
 // the session without asking.
 func RunResumeSession(ctx context.Context, cfg config.Config, session string, yes bool) error {
-	snap := spaces.LoadShared().View(0)
+	snap := spaces.LoadShared().View("")
 	if snap.Err != nil {
 		return snap.Err
 	}
@@ -111,7 +111,7 @@ func RunResumeSession(ctx context.Context, cfg config.Config, session string, ye
 	}
 	// The popup has the keyboard, so there is no window of the tab to hand it back to, as in the picker.
 	st := snap.Kitty
-	st.Home = 0
+	st.Home = ""
 	if yes {
 		return spaces.OpenWorktree(cfg, st, wt, spaces.OpenOptions{})
 	}

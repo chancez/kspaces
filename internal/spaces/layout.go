@@ -37,9 +37,9 @@ var sides = map[string]term.Side{"right": term.SideRight, "below": term.SideBelo
 // layoutKitty is what building a layout asks of kitty, a fake in tests.
 type layoutKitty interface {
 	// Launch opens a pane and says its id.
-	Launch(l term.Launch) (int, error)
-	GotoLayout(id int, layout string) error
-	FocusWindow(id int) error
+	Launch(l term.Launch) (term.ID, error)
+	GotoLayout(id term.ID, layout string) error
+	FocusWindow(id term.ID) error
 	Switch(session, file string) error
 }
 
@@ -48,10 +48,10 @@ type layoutKitty interface {
 // session that was not there before it.
 type liveKitty struct {
 	session string
-	known   map[int]bool
+	known   map[term.ID]bool
 }
 
-func (k *liveKitty) windows() ([]int, error) {
+func (k *liveKitty) windows() ([]term.ID, error) {
 	data, err := term.Current().Snapshot()
 	if err != nil {
 		return nil, err
@@ -59,30 +59,30 @@ func (k *liveKitty) windows() ([]int, error) {
 	return data.SessionPanes(k.session), nil
 }
 
-func (k *liveKitty) Launch(l term.Launch) (int, error) {
+func (k *liveKitty) Launch(l term.Launch) (term.ID, error) {
 	if k.known == nil {
 		ids, err := k.windows()
 		if err != nil {
-			return 0, err
+			return "", err
 		}
-		k.known = map[int]bool{}
+		k.known = map[term.ID]bool{}
 		for _, id := range ids {
 			k.known[id] = true
 		}
 	}
 	id, err := term.Current().Launch(l)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
-	if id != 0 {
+	if id != "" {
 		k.known[id] = true
 		return id, nil
 	}
 	ids, err := k.windows()
 	if err != nil {
-		return 0, err
+		return "", err
 	}
-	var opened []int
+	var opened []term.ID
 	for _, id := range ids {
 		if !k.known[id] {
 			opened = append(opened, id)
@@ -90,15 +90,15 @@ func (k *liveKitty) Launch(l term.Launch) (int, error) {
 		}
 	}
 	if len(opened) != 1 {
-		return 0, fmt.Errorf("launching a pane opened %d windows in %s, not one", len(opened), k.session)
+		return "", fmt.Errorf("launching a pane opened %d windows in %s, not one", len(opened), k.session)
 	}
 	return opened[0], nil
 }
 
-func (*liveKitty) GotoLayout(id int, layout string) error {
+func (*liveKitty) GotoLayout(id term.ID, layout string) error {
 	return term.Current().SetLayout(id, layout)
 }
-func (*liveKitty) FocusWindow(id int) error { return term.Current().Focus(id) }
+func (*liveKitty) FocusWindow(id term.ID) error { return term.Current().Focus(id) }
 func (*liveKitty) Switch(session, file string) error {
 	return term.Current().Switch(session, file)
 }
@@ -152,10 +152,10 @@ func buildLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr
 			return err
 		}
 	}
-	var focus []int
+	var focus []term.ID
 	for t, tab := range lr.Layout.Tabs {
 		layout := tab.KittyLayout()
-		ids := make([]int, len(tab.Panes))
+		ids := make([]term.ID, len(tab.Panes))
 		for i, p := range tab.Panes {
 			l := inSessionOf(term.Launch{Cwd: p.CwdWith(vars), KeepFocus: lr.Stay, Via: cfg.Launch}, wt.Session)
 			switch {
@@ -184,7 +184,7 @@ func buildLayout(cfg config.Config, st kitty.State, space Space, wt Worktree, lr
 			if i > 0 {
 				continue
 			}
-			if anchor == 0 {
+			if anchor == "" {
 				anchor = id
 			}
 			if err := k.GotoLayout(id, layout); err != nil {

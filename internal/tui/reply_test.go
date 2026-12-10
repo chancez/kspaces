@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/state"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // replyScreen is a screen of twelve lines, the second red, the last a prompt, and blank rows under it.
@@ -21,12 +22,12 @@ const replyScreen = "line 1\n\x1b[31mred 2\x1b[m\nline 3\nline 4\nline 5\nline 6
 // newTestReply is the form replying to window 7 of gr@fix, 80 by 16, its screen fetched.
 func newTestReply(t *testing.T) *replyForm {
 	t.Helper()
-	f := newReplyForm(7, "gr@fix", "claude")
-	var asked []int
-	f.getText = func(w int) (string, error) { asked = append(asked, w); return replyScreen, nil }
+	f := newReplyForm("7", "gr@fix", "claude")
+	var asked []term.ID
+	f.getText = func(w term.ID) (string, error) { asked = append(asked, w); return replyScreen, nil }
 	f.Update(tea.WindowSizeMsg{Width: 80, Height: 16})
 	f.Update(f.Init()())
-	if want := []int{7}; !reflect.DeepEqual(asked, want) {
+	if want := []term.ID{"7"}; !reflect.DeepEqual(asked, want) {
 		t.Fatalf("fetched the screens of %v, want %v", asked, want)
 	}
 	return f
@@ -73,8 +74,8 @@ func TestReplyForm(t *testing.T) {
 	}
 
 	// A screen that could not be fetched shows none.
-	f = newReplyForm(7, "", "")
-	f.getText = func(int) (string, error) { return "", fmt.Errorf("no window") }
+	f = newReplyForm("7", "", "")
+	f.getText = func(term.ID) (string, error) { return "", fmt.Errorf("no window") }
 	f.Update(tea.WindowSizeMsg{Width: 80, Height: 16})
 	f.Update(f.Init()())
 	want = []string{"", "  Reply to window 7", "", "  reply      Enter alone sends Enter", "",
@@ -150,7 +151,7 @@ func TestReplyKey(t *testing.T) {
 	}
 	want := []string{"@", "launch", "--type=overlay", "--var=kspaces_form=1", "--next-to", "id:11", exe, "reply", "21"}
 	e.m.Update(tea.FocusMsg{})
-	i := e.entry(21)
+	i := e.entry("21")
 	e.m.cursor = i
 	e.m.render()
 	e.press("m")
@@ -204,7 +205,7 @@ func TestStatusRightClick(t *testing.T) {
 			}
 			return out
 		}
-		e.click(fmt.Sprintf(entryZone, e.entry(21)), tea.MouseRight)
+		e.click(fmt.Sprintf(entryZone, e.entry("21")), tea.MouseRight)
 		want := screen(top, menu, []string{"", "Idle 1", "\uf10c  default", "   claude", ""})
 		if got := e.screen(); !reflect.DeepEqual(got, want) {
 			t.Errorf("on the failed entry:\n%q\nwant\n%q", got, want)
@@ -212,14 +213,14 @@ func TestStatusRightClick(t *testing.T) {
 		e.press("esc")
 
 		// The blocked entry's popup covers the failed one.
-		e.hover(fmt.Sprintf(entryZone, e.entry(20)))
+		e.hover(fmt.Sprintf(entryZone, e.entry("20")))
 		_, y := e.zone(popupZone)
 		e.clickAt(4, y+5, tea.MouseRight)
 		// The blocked entry has nothing to clear.
 		menu = []string{rule, " Open", menuItem("Reply", "t"), rule}
 		want = screen(top, []string{"   exit 1"}, menu, []string{"", "Idle 1", "\uf10c  default", "   claude", ""})
-		if got := e.screen(); !reflect.DeepEqual(got, want) || e.m.cursor != e.entry(20) {
-			t.Errorf("on the popup, cursor %d, want %d:\n%q\nwant\n%q", e.m.cursor, e.entry(20), got, want)
+		if got := e.screen(); !reflect.DeepEqual(got, want) || e.m.cursor != e.entry("20") {
+			t.Errorf("on the popup, cursor %d, want %d:\n%q\nwant\n%q", e.m.cursor, e.entry("20"), got, want)
 		}
 	})
 }
@@ -228,17 +229,17 @@ func TestStatusRightClick(t *testing.T) {
 // it or it is sent.
 func TestReplyFormDraft(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	f := openReplyForm(7, "gr@fix", "claude")
+	f := openReplyForm("7", "gr@fix", "claude")
 	typeInto(f, "yes")
 	keepDraft(f)
 
-	f = openReplyForm(9, "gr@fix", "claude")
+	f = openReplyForm("9", "gr@fix", "claude")
 	f.Update(tea.WindowSizeMsg{Width: 80, Height: 16})
 	if got, want := formScreen(f), []string{"", "  Reply to gr@fix  claude", "", "  reply      yes", "",
 		"   Send enter    Send without enter ctrl+s    Cancel esc    Clear ctrl+r   shift+enter newline", ""}; !reflect.DeepEqual(got, want) {
 		t.Errorf("reopened:\n%q\nwant\n%q", got, want)
 	}
-	if got := openReplyForm(7, "gr@other", "claude").draft(); !reflect.DeepEqual(got, map[string]string{"reply": ""}) {
+	if got := openReplyForm("7", "gr@other", "claude").draft(); !reflect.DeepEqual(got, map[string]string{"reply": ""}) {
 		t.Errorf("another session's form has %v", got)
 	}
 	f.Update(keyMsg("ctrl+r"))

@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	"github.com/chancez/kspaces/internal/rex"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // shellFlavor is the flavor of Rex's terminal blocks.
@@ -48,21 +49,21 @@ func (t *Terminal) gotoSession(ctx context.Context, path string) error {
 
 // open opens what spec launches, beside or over the block at, or kspaces' own block for 0, and is the id
 // of the block it opened.
-func (t *Terminal) open(ctx context.Context, spec launchSpec, at int) (int, error) {
-	var ids []int
-	if at != 0 {
-		ids = []int{at}
+func (t *Terminal) open(ctx context.Context, spec launchSpec, at term.ID) (term.ID, error) {
+	var ids []term.ID
+	if at != "" {
+		ids = []term.ID{at}
 	}
 	l, err := t.current(ctx, ids...)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	var anchor *ref
-	if r, ok := l.blocks[at]; ok && at != 0 {
+	if r, ok := l.blocks[at]; ok && at != "" {
 		anchor = &r
 	}
 	if anchor == nil && t.self != "" {
-		if r, ok := l.blocks[ID(t.self)]; ok {
+		if r, ok := l.blocks[t.self]; ok {
 			anchor = &r
 		}
 	}
@@ -70,12 +71,12 @@ func (t *Terminal) open(ctx context.Context, spec launchSpec, at int) (int, erro
 	switch {
 	case spec.Session != "":
 		if session, err = t.sessionNamed(ctx, spec.Session); err != nil {
-			return 0, err
+			return "", err
 		}
 	case anchor != nil:
 		session = anchor.Session
 	default:
-		return 0, errors.New("rex: launch with no session to open in")
+		return "", errors.New("rex: launch with no session to open in")
 	}
 	block := spec.block()
 	var id string
@@ -92,14 +93,14 @@ func (t *Terminal) open(ctx context.Context, spec launchSpec, at int) (int, erro
 		id, err = t.newSplit(ctx, *anchor, spec, block)
 	case "overlay", "os-panel", "float-tab":
 		if anchor == nil {
-			return 0, fmt.Errorf("rex: a launch --type=%s needs a window to float over", spec.Type)
+			return "", fmt.Errorf("rex: a launch --type=%s needs a window to float over", spec.Type)
 		}
 		id, err = t.newFloat(ctx, l, *anchor, spec, block)
 	default:
-		return 0, fmt.Errorf("rex: launch --type=%s is not supported", spec.Type)
+		return "", fmt.Errorf("rex: launch --type=%s is not supported", spec.Type)
 	}
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	t.last = nil
 	if err := update(func(s *store) {
@@ -116,9 +117,9 @@ func (t *Terminal) open(ctx context.Context, spec launchSpec, at int) (int, erro
 			s.Envs[id] = spec.Env
 		}
 	}); err != nil {
-		return 0, err
+		return "", err
 	}
-	return ID(id), nil
+	return id, nil
 }
 
 // launchSpec is what launch reads of its options.
@@ -392,7 +393,7 @@ func background(s launchSpec) error {
 // showError shows title and msg in a floating layer over the tab kspaces runs in, until a key is pressed.
 func (t *Terminal) showError(ctx context.Context, title, msg string) error {
 	argv := []string{"/bin/sh", "-c", `printf '%s\n\n%s\n\n[press enter]' "$1" "$2"; read -r _`, "sh", title, msg}
-	_, err := t.open(ctx, launchSpec{Type: "overlay", Title: "error", Argv: argv}, 0)
+	_, err := t.open(ctx, launchSpec{Type: "overlay", Title: "error", Argv: argv}, "")
 	return err
 }
 

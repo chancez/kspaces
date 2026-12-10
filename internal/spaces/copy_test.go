@@ -94,7 +94,7 @@ func TestCopiesNotOthers(t *testing.T) {
 		{ID: 2, Windows: []kitty.Window{{ID: 20, SessionName: "nas:scratch"}}},
 	}}})}
 	var names []string
-	for _, o := range sh.View(10).Others {
+	for _, o := range sh.View("10").Others {
 		names = append(names, o.Name)
 	}
 	if want := []string{"nas:scratch", "notes"}; !reflect.DeepEqual(names, want) {

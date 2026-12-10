@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"image/color"
-	"strconv"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -20,7 +19,7 @@ import (
 type replyForm struct {
 	th *look.Theme
 	// window is the window replied to, session its session, empty for none, and title its title.
-	window  int
+	window  term.ID
 	session string
 	title   string
 	in      textField
@@ -34,8 +33,8 @@ type replyForm struct {
 	// height is the form's, which the screen fills what the rest leaves of.
 	height int
 	// getText fetches a window's screen and send sends to it, kitty's but in tests.
-	getText func(window int) (string, error)
-	send    func(window int, text string, enter bool) error
+	getText func(window term.ID) (string, error)
+	send    func(window term.ID, text string, enter bool) error
 	// zones and buttons are where the last frame drew its buttons, and what each runs, for a click.
 	zones   map[string][]look.Zone
 	buttons controls[*replyForm]
@@ -45,7 +44,7 @@ type replyForm struct {
 type sentMsg struct{ err error }
 
 // newReplyForm is the form replying to window, in session, titled title.
-func newReplyForm(window int, session, title string) *replyForm {
+func newReplyForm(window term.ID, session, title string) *replyForm {
 	th := look.New(true)
 	f := &replyForm{th: th, window: window, session: session, title: title, in: newTextField(th, "Enter alone sends Enter"),
 		getText: term.Current().ScreenText, send: term.Current().SendText}
@@ -147,7 +146,7 @@ func (f *replyForm) render() string {
 	line := func(spans ...look.Span) string { return th.Render(look.Plain, spans...) }
 	to := f.session
 	if to == "" {
-		to = "window " + strconv.Itoa(f.window)
+		to = "window " + f.window
 	}
 	head := []look.Span{look.Heading("Reply to " + to)}
 	if f.title != "" {
@@ -188,10 +187,10 @@ func (f *replyForm) render() string {
 
 // openReplyForm is newReplyForm with the draft kept for the session restored, or for the window, for
 // one in none.
-func openReplyForm(window int, session, title string) *replyForm {
+func openReplyForm(window term.ID, session, title string) *replyForm {
 	to := session
 	if to == "" {
-		to = "window " + strconv.Itoa(window)
+		to = "window " + window
 	}
 	f, _ := withDraft(draftKey("reply", []string{to}, nil), func(saved map[string]string) (*replyForm, error) {
 		f := newReplyForm(window, session, title)
@@ -215,7 +214,7 @@ func (f *replyForm) restore(d map[string]string) tea.Cmd {
 
 // RunReply replies to window: sends text, then Enter unless noEnter, without asking when text is given,
 // else runs the reply form, meant for a kitty popup.
-func RunReply(ctx context.Context, window int, text *string, noEnter bool) error {
+func RunReply(ctx context.Context, window term.ID, text *string, noEnter bool) error {
 	if text != nil {
 		return term.Current().SendText(window, *text, !noEnter)
 	}
@@ -225,7 +224,7 @@ func RunReply(ctx context.Context, window int, text *string, noEnter bool) error
 	}
 	w, ok := data.Pane(window)
 	if !ok {
-		return fmt.Errorf("no window %d", window)
+		return fmt.Errorf("no window %s", window)
 	}
 	if err := runPopup(ctx, openReplyForm(window, w.Session, w.Title)); err != nil {
 		return fmt.Errorf("running the reply form: %w", err)
@@ -234,7 +233,7 @@ func RunReply(ctx context.Context, window int, text *string, noEnter bool) error
 }
 
 // reply opens the form that replies to window, in a popup as newWorktree's.
-func (m *sidebar) reply(window int) tea.Cmd {
+func (m *sidebar) reply(window term.ID) tea.Cmd {
 	cfg, st := m.cfg, m.kitty
 	return func() tea.Msg {
 		if err := spaces.AskReply(cfg, st, window); err != nil {

@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/termtext"
 )
 
@@ -25,7 +26,8 @@ const (
 type pickScreen struct {
 	// The window followed, zero for none, and how many windows have been followed: a fetch or tick for
 	// one the cursor has left carries an older seq.
-	window, seq int
+	window term.ID
+	seq    int
 	// The screen's lines, safe to draw; nil until fetched, and when the fetch failed.
 	lines []string
 	// A fetch is in flight.
@@ -34,13 +36,17 @@ type pickScreen struct {
 
 // screenMsg is what a fetch of a window's screen gave.
 type screenMsg struct {
-	window, seq int
-	text        string
-	err         error
+	window term.ID
+	seq    int
+	text   string
+	err    error
 }
 
 // screenTickMsg is time to fetch the screen again.
-type screenTickMsg struct{ window, seq int }
+type screenTickMsg struct {
+	window term.ID
+	seq    int
+}
 
 // screenRoom is how many rows of screen fit in a preview of rows rows under details rows and the rule, or
 // zero for too few.
@@ -52,16 +58,16 @@ func screenRoom(details, rows int) int {
 }
 
 // screenWindow is the window whose screen the preview shows for the cursor's entry: a status entry's own
-// window, a session's as kitty picks it, never the picker's or another of kspaces' own. Zero for none,
+// window, a session's as kitty picks it, never the picker's or another of kspaces' own. "" for none,
 // and when the preview has no room for it.
-func (m *picker) screenWindow() int {
+func (m *picker) screenWindow() term.ID {
 	it, ok := m.current()
 	l := m.layout()
 	if !ok || l.previewRows == 0 || screenRoom(len(m.details(it, l.previewWidth)), l.previewRows) == 0 {
-		return 0
+		return ""
 	}
 	st := m.snap.Kitty
-	id := 0
+	id := term.ID("")
 	switch {
 	case it.status != nil:
 		id = it.status.Window
@@ -71,7 +77,7 @@ func (m *picker) screenWindow() int {
 		id = st.Screens[it.row.Worktree.Session]
 	}
 	if id == m.self || st.Own[id] {
-		return 0
+		return ""
 	}
 	return id
 }
@@ -84,7 +90,7 @@ func (m *picker) follow() tea.Cmd {
 		return nil
 	}
 	m.screen = pickScreen{window: w, seq: m.screen.seq + 1, busy: m.screen.busy}
-	if w == 0 || m.screen.busy {
+	if w == "" || m.screen.busy {
 		return nil
 	}
 	return m.fetchScreen()
@@ -104,7 +110,7 @@ func (m *picker) fetchScreen() tea.Cmd {
 func (m *picker) gotScreen(msg screenMsg) tea.Cmd {
 	m.screen.busy = false
 	if msg.window != m.screen.window || msg.seq != m.screen.seq {
-		if m.screen.window == 0 {
+		if m.screen.window == "" {
 			return nil
 		}
 		return m.fetchScreen()

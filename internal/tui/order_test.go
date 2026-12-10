@@ -454,7 +454,7 @@ func TestDragOrLeave(t *testing.T) {
 		e.m.Update(e.m.mouse.filter(e.m, msg))
 		e.m.render()
 	}
-	e.hover(fmt.Sprintf(entryZone, e.entry(20)))
+	e.hover(fmt.Sprintf(entryZone, e.entry("20")))
 	send(tea.MouseMotionMsg{X: 4, Y: 30, Button: tea.MouseLeft})
 	if e.m.hovered() >= 0 {
 		t.Error("the popup stayed with the mouse out of the window")

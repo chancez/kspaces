@@ -105,9 +105,9 @@ type adopter struct {
 	list    func() (*ProviderState, error)
 	kept    func() map[string]bool
 	// anchor is a window of the session, for a tab to go beside, 0 for none.
-	anchor func() int
+	anchor func() term.ID
 	open   func(cfg config.Config, s ProviderSession) ([]string, string, error)
-	launch func(session string, l term.Launch) (int, error)
+	launch func(session string, l term.Launch) (term.ID, error)
 }
 
 // run waits for the orphans to settle, then opens each in a tab of the session, by its anchor, with
@@ -180,10 +180,10 @@ func AdoptOrphans(cfg config.Config, session string) error {
 		cfg: cfg, space: space, session: session, now: time.Now, sleep: time.Sleep,
 		list: func() (*ProviderState, error) { return ListNow(cfg.Provider) },
 		kept: func() map[string]bool { return keptHandles(cfg.SessionsDir) },
-		anchor: func() int {
+		anchor: func() term.ID {
 			st, err := term.LoadState(term.FocusedPane)
 			if err != nil {
-				return 0
+				return ""
 			}
 			return st.Sessions[session]
 		},

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/chancez/kspaces/internal/config"
@@ -23,22 +24,22 @@ type fakeLayoutKitty struct {
 	disabled []string
 }
 
-func (k *fakeLayoutKitty) Launch(l term.Launch) (int, error) {
+func (k *fakeLayoutKitty) Launch(l term.Launch) (term.ID, error) {
 	k.calls = append(k.calls, append([]string{"action"}, kitty.LaunchArgs(l)...))
 	k.next++
-	return 10 + k.next, nil
+	return strconv.Itoa(10 + k.next), nil
 }
 
-func (k *fakeLayoutKitty) GotoLayout(id int, layout string) error {
-	k.calls = append(k.calls, []string{"goto-layout", fmt.Sprintf("--match=window_id:%d", id), layout})
+func (k *fakeLayoutKitty) GotoLayout(id term.ID, layout string) error {
+	k.calls = append(k.calls, []string{"goto-layout", fmt.Sprintf("--match=window_id:%s", id), layout})
 	if slices.Contains(k.disabled, layout) {
 		return fmt.Errorf("kitten @ goto-layout: The layout %s is unknown or disabled or the name is ambiguous", layout)
 	}
 	return nil
 }
 
-func (k *fakeLayoutKitty) FocusWindow(id int) error {
-	k.calls = append(k.calls, []string{"focus-window", "--match", fmt.Sprintf("id:%d", id)})
+func (k *fakeLayoutKitty) FocusWindow(id term.ID) error {
+	k.calls = append(k.calls, []string{"focus-window", "--match", fmt.Sprintf("id:%s", id)})
 	return nil
 }
 
@@ -135,7 +136,7 @@ func TestBuildLayout(t *testing.T) {
 		}
 		got := map[string]result{"closed": {k.calls}}
 		k = &fakeLayoutKitty{}
-		if err := buildLayout(cfg, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, space, wt, lr, k); err != nil {
+		if err := buildLayout(cfg, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, space, wt, lr, k); err != nil {
 			t.Fatal(err)
 		}
 		got["open"] = result{k.calls}

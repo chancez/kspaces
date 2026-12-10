@@ -13,7 +13,7 @@ commands; `internal/rexkitty` does it with Rex's control API, and lists Rex's se
 | --- | --- |
 | OS window | session |
 | tab | window (tab) |
-| window, by int id | block, its id a hash of the block's UUID |
+| window, by its id | block, by its ID |
 | session name | the session's kspaces name, from a store of session ID to name, else its label |
 | user variables | a store of block ID to variables; a block labeled kspaces is the sidebar's dock |
 | `last_focused_at` | focus times the daemon records from Rex's events |

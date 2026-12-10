@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // x on a status entry with a done or failed record, or a click on its button, clears those records
@@ -22,28 +23,28 @@ func TestClearStatus(t *testing.T) {
 	snap.Kitty.Statuses[0].Others = append(snap.Kitty.Statuses[0].Others, status.Record{ID: "lint", State: "done"})
 	e.m.Update(snap)
 	e.m.Update(tea.FocusMsg{})
-	e.m.cursor = e.entry(21)
+	e.m.cursor = e.entry("21")
 	e.m.render()
 	cmd := e.press("x")
 	if cmd == nil {
 		t.Fatal("x ran nothing")
 	}
 	cmd()
-	e.click(fmt.Sprintf(clearZone, e.entry(21)-len(e.m.rows)), tea.MouseLeft)()
-	e.hover(fmt.Sprintf(entryZone, e.entry(20)))
-	e.click(fmt.Sprintf(clearZone, e.entry(20)-len(e.m.rows)), tea.MouseLeft)()
+	e.click(fmt.Sprintf(clearZone, e.entry("21")-len(e.m.rows)), tea.MouseLeft)()
+	e.hover(fmt.Sprintf(entryZone, e.entry("20")))
+	e.click(fmt.Sprintf(clearZone, e.entry("20")-len(e.m.rows)), tea.MouseLeft)()
 	clear := []string{"@", "action", "kspaces_clear_status", "--state", "done,error"}
 	want := [][]string{append(clear, "21"), append(clear, "21"), append(clear, "20")}
 	if got := calls(); !reflect.DeepEqual(got, want) {
 		t.Errorf("cleared\n%q\nwant\n%q", got, want)
 	}
 
-	e.m.cursor = e.entry(22)
+	e.m.cursor = e.entry("22")
 	e.m.render()
 	if cmd := e.press("x"); cmd != nil {
 		t.Errorf("x on a working entry ran %v", cmd())
 	}
-	if _, ok := e.m.zones[fmt.Sprintf(clearZone, e.entry(22)-len(e.m.rows))]; ok {
+	if _, ok := e.m.zones[fmt.Sprintf(clearZone, e.entry("22")-len(e.m.rows))]; ok {
 		t.Error("the working entry has a clear button")
 	}
 }
@@ -88,7 +89,7 @@ func TestOpenClearsStatus(t *testing.T) {
 	e.m.Update(snap)
 	e.m.Update(tea.FocusMsg{})
 	calls := fakeKittenCalls(t)
-	for _, w := range []int{21, 22} {
+	for _, w := range []term.ID{"21", "22"} {
 		e.m.cursor = e.entry(w)
 		e.m.render()
 		e.press("enter")()

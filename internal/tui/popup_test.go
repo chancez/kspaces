@@ -11,6 +11,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/interact"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
@@ -49,11 +50,11 @@ func quits(cmd tea.Cmd) bool {
 }
 
 // stubPopup is a popup of m opened from window from, its own window 20, recording what it focuses.
-func stubPopup(m popupModel, from int, acted bool) (*popup, *[]int) {
+func stubPopup(m popupModel, from term.ID, acted bool) (*popup, *[]term.ID) {
 	p := newPopup(m, from)
-	focused := &[]int{}
-	p.self, p.acted = 20, func() bool { return acted }
-	p.focus = func(id int) error {
+	focused := &[]term.ID{}
+	p.self, p.acted = "20", func() bool { return acted }
+	p.focus = func(id term.ID) error {
 		*focused = append(*focused, id)
 		return nil
 	}
@@ -62,14 +63,14 @@ func stubPopup(m popupModel, from int, acted bool) (*popup, *[]int) {
 
 // A panel quits when it loses focus, and asks kitty for focus reports to know; an overlay does neither.
 func TestPopupBlur(t *testing.T) {
-	p, _ := stubPopup(&stubForm{}, 11, false)
+	p, _ := stubPopup(&stubForm{}, "11", false)
 	if !p.View().ReportFocus {
 		t.Error("a panel does not report focus")
 	}
 	if _, cmd := p.Update(tea.BlurMsg{}); !quits(cmd) {
 		t.Error("a panel did not quit on a blur")
 	}
-	p, _ = stubPopup(&stubForm{}, 0, false)
+	p, _ = stubPopup(&stubForm{}, "", false)
 	if p.View().ReportFocus {
 		t.Error("an overlay reports focus")
 	}
@@ -82,7 +83,7 @@ func TestPopupBlur(t *testing.T) {
 // after one, it takes the keyboard back to show why.
 func TestPopupBlurWhileWorking(t *testing.T) {
 	f := &stubForm{busy: true}
-	p, focused := stubPopup(f, 11, true)
+	p, focused := stubPopup(f, "11", true)
 	p.busy = true
 	if _, cmd := p.Update(tea.BlurMsg{}); quits(cmd) {
 		t.Fatal("a working panel quit on a blur")
@@ -96,7 +97,7 @@ func TestPopupBlurWhileWorking(t *testing.T) {
 	}
 
 	f = &stubForm{busy: true}
-	p, focused = stubPopup(f, 11, true)
+	p, focused = stubPopup(f, "11", true)
 	p.busy = true
 	p.Update(tea.BlurMsg{})
 	f.next = func(f *stubForm) tea.Cmd { f.busy, f.err = false, true; return nil }
@@ -104,7 +105,7 @@ func TestPopupBlurWhileWorking(t *testing.T) {
 	if quits(cmd) {
 		t.Fatal("failed, the panel quit")
 	}
-	if want := []int{20}; !reflect.DeepEqual(*focused, want) {
+	if want := []term.ID{"20"}; !reflect.DeepEqual(*focused, want) {
 		t.Errorf("failed after a blur, focused %v, want %v", *focused, want)
 	}
 }
@@ -114,18 +115,18 @@ func TestPopupBlurWhileWorking(t *testing.T) {
 func TestPopupLeave(t *testing.T) {
 	for _, c := range []struct {
 		name  string
-		from  int
+		from  term.ID
 		acted bool
 		// done is whether it finished working, blurred whether it lost focus.
 		done, blurred bool
-		want          []int
+		want          []term.ID
 	}{
-		{"left with escape", 11, false, false, false, []int{11}},
-		{"left after an action failed", 11, true, false, false, []int{11}},
-		{"done without moving the keyboard", 11, false, true, false, []int{11}},
-		{"done, switched sessions", 11, true, true, false, []int{}},
-		{"lost focus", 11, false, false, true, []int{}},
-		{"overlay", 0, false, false, false, []int{}},
+		{"left with escape", "11", false, false, false, []term.ID{"11"}},
+		{"left after an action failed", "11", true, false, false, []term.ID{"11"}},
+		{"done without moving the keyboard", "11", false, true, false, []term.ID{"11"}},
+		{"done, switched sessions", "11", true, true, false, []term.ID{}},
+		{"lost focus", "11", false, false, true, []term.ID{}},
+		{"overlay", "", false, false, false, []term.ID{}},
 	} {
 		f := &stubForm{}
 		p, focused := stubPopup(f, c.from, c.acted)
@@ -149,7 +150,7 @@ func TestPopupLeave(t *testing.T) {
 // The picker quits working, from the message its choice sends, so it has switched once it has acted.
 func TestPopupLeavePicker(t *testing.T) {
 	f := &stubForm{busy: true}
-	p, focused := stubPopup(f, 11, true)
+	p, focused := stubPopup(f, "11", true)
 	p.busy = true
 	if err := p.leave(); err != nil || len(*focused) != 0 {
 		t.Errorf("focused %v, %v", *focused, err)
@@ -160,8 +161,8 @@ func TestPopupLeavePicker(t *testing.T) {
 // a choice that fails leaves it showing why, with the keyboard back.
 func TestPickerInPanel(t *testing.T) {
 	fakeKittenCalls(t)
-	m := newPicker(0, ScopeSpaces)
-	p, focused := stubPopup(m, 11, true)
+	m := newPicker("", ScopeSpaces)
+	p, focused := stubPopup(m, "11", true)
 	p.Update(tea.WindowSizeMsg{Width: 40, Height: 26})
 	p.Update(fixture(time.Now()))
 	if _, cmd := p.Update(tea.KeyPressMsg{Code: tea.KeyEnter}); cmd == nil || !m.working() {
@@ -174,7 +175,7 @@ func TestPickerInPanel(t *testing.T) {
 	if m.working() || !m.failed() || quits(cmd) {
 		t.Fatalf("failed: working %v, failed %v", m.working(), m.failed())
 	}
-	if want := []int{20}; !reflect.DeepEqual(*focused, want) {
+	if want := []term.ID{"20"}; !reflect.DeepEqual(*focused, want) {
 		t.Errorf("focused %v, want %v", *focused, want)
 	}
 }

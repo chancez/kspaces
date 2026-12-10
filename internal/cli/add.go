@@ -8,13 +8,14 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // addCommand is new-space for a directory, as it was before new-space told a repository from a directory.
 func (a *app) addCommand() *cobra.Command {
 	var yes, stay bool
 	var group, host string
-	var window int
+	var window term.ID
 	cmd := &cobra.Command{
 		Use:   "add [PATH]",
 		Short: "Make a space of the directory PATH, a repository's when it is in one, as new-space --dir does",
@@ -28,10 +29,10 @@ as new-space --dir PATH.`,
 			if len(args) > 0 {
 				path = args[0]
 			}
-			if window != 0 && path != "" {
+			if window != "" && path != "" {
 				return errors.New("--from makes the space of the window's directory; give no PATH")
 			}
-			if window != 0 {
+			if window != "" {
 				return a.popupFor(window, func(cfg config.Config, st kitty.State) error { return spaces.AskAdd(cfg, st, group, host) })
 			}
 			return makeSpace(cmd.Context(), host, "", path, group, stay, !yes || path == "")

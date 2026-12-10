@@ -1,8 +1,7 @@
 package cli
 
 import (
-	"fmt"
-	"strconv"
+	"errors"
 
 	"github.com/spf13/cobra"
 
@@ -16,9 +15,9 @@ func (a *app) replyCommand() *cobra.Command {
 		Short: "Type TEXT and Enter into a kitty window without switching to it, or write it in a form that shows the window's screen",
 		Args:  cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			window, err := strconv.Atoi(args[0])
-			if err != nil || window <= 0 {
-				return fmt.Errorf("window id %q is not a number above 0", args[0])
+			window := args[0]
+			if window == "" {
+				return errors.New("a window id is needed")
 			}
 			var text *string
 			if len(args) > 1 {

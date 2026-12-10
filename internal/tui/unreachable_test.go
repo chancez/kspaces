@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/cells"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
@@ -85,7 +86,7 @@ func TestUnreachableOpen(t *testing.T) {
 	clicked := try(func() tea.Cmd { return e.clickRow(i) })
 	e.m.cursor = i
 	entered := try(func() tea.Cmd { return e.press("enter") })
-	snap.Kitty.Sessions = map[string]int{"white:homelab@dns": 40}
+	snap.Kitty.Sessions = map[string]term.ID{"white:homelab@dns": "40"}
 	e.m.Update(snap)
 	e.m.cursor = e.hostRow("white", "white:homelab@dns")
 	open := try(func() tea.Cmd { return e.press("enter") })

@@ -32,11 +32,11 @@ func sharedTabs(t *testing.T) []term.Tab {
 // alone would have it; a pane showing nothing of the provider's, or another host's session, is left out.
 func TestCaptureShared(t *testing.T) {
 	tabs := sharedTabs(t)
-	shows := map[int]ProviderSession{
-		11: {ID: "server:@a", Host: "server"},
-		13: {ID: "server:@c", Host: "server"},
-		21: {ID: "server:@d", Host: "server"},
-		31: {ID: "server:@e", Host: "server"},
+	shows := map[term.ID]ProviderSession{
+		"11": {ID: "server:@a", Host: "server"},
+		"13": {ID: "server:@c", Host: "server"},
+		"21": {ID: "server:@d", Host: "server"},
+		"31": {ID: "server:@e", Host: "server"},
 	}
 	got, at := captureShared(tabs, "gr@dev", "server", shows)
 	want := SharedLayout{Version: 1, Sessions: []string{"server:@a", "server:@c", "server:@d"}, Tabs: []SharedTab{
@@ -47,15 +47,15 @@ func TestCaptureShared(t *testing.T) {
 		t.Errorf("layout\n%+v\nwant\n%+v", got, want)
 	}
 	wantAt := sharedLocal{
-		Window: map[string]int{"server:@a": 11, "server:@c": 13, "server:@d": 21},
-		Tab:    map[string]int{"server:@a": 1, "server:@c": 1, "server:@d": 2},
+		Window: map[string]term.ID{"server:@a": "11", "server:@c": "13", "server:@d": "21"},
+		Tab:    map[string]term.ID{"server:@a": "1", "server:@c": "1", "server:@d": "2"},
 	}
 	if !reflect.DeepEqual(at, wantAt) {
 		t.Errorf("at %+v, want %+v", at, wantAt)
 	}
 
 	// Another host's session is not this host's to share.
-	shows[13] = ProviderSession{ID: "laptop:@c", Host: "laptop"}
+	shows["13"] = ProviderSession{ID: "laptop:@c", Host: "laptop"}
 	got, _ = captureShared(tabs, "gr@dev", "server", shows)
 	if want := `[{"panes":[{"session":"server:@a"}]},{"title":"logs","layout":"stack","panes":[{"session":"server:@d"}]}]`; got.Shape() != want {
 		t.Errorf("shape %s, want %s", got.Shape(), want)

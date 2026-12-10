@@ -10,8 +10,8 @@ import (
 	"github.com/chancez/kspaces/internal/status"
 )
 
-// ID names a pane or a tab, as its terminal numbers them.
-type ID = int
+// ID names a pane or a tab, as its terminal does: kitty's are numbers, Rex's UUIDs. "" names none.
+type ID = string
 
 // Snapshot is all a terminal has: its displays, each with tabs, each with panes, in order. A kitty OS
 // window is a display.
@@ -123,7 +123,7 @@ func (p Pane) ProgramName() string {
 // State is the part of a Snapshot kspaces reads, as seen from one pane.
 type State struct {
 	// For each session with panes, the one focused most recently. Switching to a session focuses it.
-	Sessions map[string]int
+	Sessions map[string]ID
 	// How many panes each session with panes has, not counting the sidebar.
 	Windows map[string]int
 	// For each session with panes, when one of them, not counting the sidebar, was last focused, in
@@ -133,17 +133,17 @@ type State struct {
 	// kept in the active tab.
 	Current string
 	// The pane focused most recently in that tab, not counting the sidebar. Leaving the sidebar returns
-	// focus to it. Zero when unknown.
-	Home int
+	// focus to it. "" when unknown.
+	Home ID
 	// The working directory of Home, empty when unknown.
 	HomeDir string
 	// Every pane that reports a program status, grouped by state, most urgent first.
 	Statuses []status.Status
 	// For each session with panes, the one whose screen shows what the session is up to: the one
 	// switching to it focuses, leaving out kspaces' own panes and the one it is seen from.
-	Screens map[string]int
+	Screens map[string]ID
 	// kspaces' own panes, the sidebar, forms and the picker, whose screens show nothing of a session.
-	Own map[int]bool
+	Own map[ID]bool
 	// Tabs are each session's tabs, in order, but those of kspaces' own panes alone.
 	Tabs map[string][]SessionTab
 }
@@ -151,26 +151,28 @@ type State struct {
 // SessionTab is a tab of a session, as the pane switching to it would focus shows it: its title, what runs
 // in its foreground, and its directory.
 type SessionTab struct {
-	ID      int
-	Window  int
+	ID     ID
+	Window ID
+	// Index is a kept tab's place among its session's, for a copy the host keeps with no panes here.
+	Index   int
 	Title   string
 	Program string
 	Cwd     string
 }
 
 // StateOf is snap as seen from the pane self, its tab the one of the pane from, or self's when from is
-// zero, as a popup is for the pane it was opened from.
+// "", as a popup is for the pane it was opened from.
 func StateOf(snap Snapshot, self, from ID) State {
-	if from == 0 {
+	if from == "" {
 		from = self
 	}
-	st := State{Sessions: map[string]int{}, Windows: map[string]int{}, Screens: map[string]int{}, Own: map[int]bool{}}
-	lastFocused, screenAt, activeScreen := map[string]float64{}, map[string]float64{}, map[string]int{}
+	st := State{Sessions: map[string]ID{}, Windows: map[string]int{}, Screens: map[string]ID{}, Own: map[ID]bool{}}
+	lastFocused, screenAt, activeScreen := map[string]float64{}, map[string]float64{}, map[string]ID{}
 	st.Focused = lastFocused
 	for _, d := range snap.Displays {
 		for _, tab := range d.Tabs {
 			hasFrom, session := false, ""
-			home, homeAt, homeDir := 0, 0.0, ""
+			home, homeAt, homeDir := ID(""), 0.0, ""
 			// The tab's pane that shows it: the one its tab would focus, else the first.
 			var shows *Pane
 			for i := range tab.Panes {
@@ -185,7 +187,7 @@ func StateOf(snap Snapshot, self, from ID) State {
 				if p.Aside {
 					continue
 				}
-				if home == 0 || p.FocusedAt > homeAt {
+				if home == "" || p.FocusedAt > homeAt {
 					home, homeAt, homeDir = p.ID, p.FocusedAt, p.Cwd
 				}
 				if s, ok := status.OfWindow(p.ID, p.Session, p.Title, p.Vars, p.Statuses); ok {
@@ -265,7 +267,7 @@ type Terminal interface {
 	SetLayout(pane ID, layout string) error
 	// ShowError shows an error, for a process with no pane of its own to show it in.
 	ShowError(title, msg string) error
-	// Launch opens a pane as l says, and is its ID, 0 when the terminal cannot say, as kitty cannot of a
+	// Launch opens a pane as l says, and is its ID, "" when the terminal cannot say, as kitty cannot of a
 	// launch action.
 	Launch(l Launch) (ID, error)
 	// Popup runs this kspaces with args, such as `new ROOT`, in a popup for the pane from, as p says,
@@ -282,7 +284,7 @@ type Terminal interface {
 	Save(sessions ...string) error
 	// Snapshot is all the terminal has, now.
 	Snapshot() (Snapshot, error)
-	// Self is the pane kspaces runs in, 0 for none. From is the pane the popup kspaces runs in is for, 0
+	// Self is the pane kspaces runs in, "" for none. From is the pane the popup kspaces runs in is for, ""
 	// when it runs in none.
 	Self() ID
 	From() ID
@@ -293,11 +295,11 @@ type Terminal interface {
 
 // FocusedPane stands for the pane with the keyboard, for kspaces run from a key binding rather than a
 // pane of its own.
-const FocusedPane ID = -1
+const FocusedPane ID = "focused"
 
 // This is the pane kspaces works for: in a popup the one it was opened from, else the one it runs in.
 func This() ID {
-	if from := current.From(); from != 0 {
+	if from := current.From(); from != "" {
 		return from
 	}
 	return current.Self()
@@ -387,7 +389,7 @@ func (snap Snapshot) SharesTab(id ID) bool {
 }
 
 // KeyboardPane is the pane with the keyboard: the active pane of the active tab of the focused display,
-// else of the one focused last. Zero when none is.
+// else of the one focused last. "" when none is.
 func (snap Snapshot) KeyboardPane() ID {
 	var d *Display
 	for i := range snap.Displays {
@@ -396,7 +398,7 @@ func (snap Snapshot) KeyboardPane() ID {
 		}
 	}
 	if d == nil {
-		return 0
+		return ""
 	}
 	for _, t := range d.Tabs {
 		if !t.Active {
@@ -408,7 +410,7 @@ func (snap Snapshot) KeyboardPane() ID {
 			}
 		}
 	}
-	return 0
+	return ""
 }
 
 // Popup is where a form or the picker opens.
@@ -476,7 +478,7 @@ type Launch struct {
 	Place Place
 	// Session is the kspaces session it goes in, "" for the one of Anchor.
 	Session string
-	// Anchor is the pane it goes beside or over, or a new tab goes by, 0 for none.
+	// Anchor is the pane it goes beside or over, or a new tab goes by, "" for none.
 	Anchor ID
 	Side   Side
 	// Size is the share of Anchor's room a split takes, in percent, 0 for half.

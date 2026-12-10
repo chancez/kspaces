@@ -6,6 +6,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/interact"
 )
 
@@ -52,8 +53,8 @@ func (m *picker) ask(f func(snap spaces.Snapshot) error) tea.Cmd {
 
 // formHome is the window a form opened from the picker, the window self, is for: st's Home, unless that
 // is the picker, then the window of its session the picker covers, the one focused before it.
-func formHome(st kitty.State, self int) int {
-	if st.Home == self && st.Screens[st.Current] != 0 {
+func formHome(st kitty.State, self term.ID) term.ID {
+	if st.Home == self && st.Screens[st.Current] != "" {
 		return st.Screens[st.Current]
 	}
 	return st.Home

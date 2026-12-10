@@ -99,26 +99,26 @@ func (l SharedLayout) Shape() string {
 
 // sharedLocal is where a captured layout's sessions are in kitty: the window showing each, and its tab.
 type sharedLocal struct {
-	Window map[string]int
-	Tab    map[string]int
+	Window map[string]term.ID
+	Tab    map[string]term.ID
 }
 
 // captureShared is the layout of session's panes that show a provider session on host, in tabs, by shows,
 // the provider's sessions by the windows that show them, and where each is. A tab with none is left out, and
 // in splits the tree is the one the panes kept would have, as a layout saved from the tab is.
-func captureShared(tabs []term.Tab, session, host string, shows map[int]ProviderSession) (SharedLayout, sharedLocal) {
+func captureShared(tabs []term.Tab, session, host string, shows map[term.ID]ProviderSession) (SharedLayout, sharedLocal) {
 	l := SharedLayout{Version: sharedVersion, Sessions: []string{}, Tabs: []SharedTab{}}
-	at := sharedLocal{Window: map[string]int{}, Tab: map[string]int{}}
+	at := sharedLocal{Window: map[string]term.ID{}, Tab: map[string]term.ID{}}
 	index := map[string]int{}
-	mine, _ := sessionTabs(tabs, session, 0)
+	mine, _ := sessionTabs(tabs, session, "")
 	for _, tab := range mine {
-		windows := map[int]term.Pane{}
+		windows := map[term.ID]term.Pane{}
 		for _, w := range tab.Panes {
 			windows[w.ID] = w
 		}
 		// A group's window is its first that is not kspaces' own, as captureTab has it.
-		groups := map[int]term.Pane{}
-		var order []int
+		groups := map[term.ID]term.Pane{}
+		var order []term.ID
 		for _, g := range tab.Groups {
 			for _, id := range g.Panes {
 				w, ok := windows[id]
@@ -136,10 +136,10 @@ func captureShared(tabs []term.Tab, session, host string, shows map[int]Provider
 			continue
 		}
 		var panes []config.Pane
-		var ids []int
+		var ids []term.ID
 		out := SharedTab{}
 		if tab.Layout == config.SplitsLayout && tab.Tree != nil {
-			root := prune(unmaximize(tab), func(g int) bool { _, ok := groups[g]; return ok })
+			root := prune(unmaximize(tab), func(g term.ID) bool { _, ok := groups[g]; return ok })
 			ids, panes = splitPanes(root)
 		} else {
 			if tab.Layout != config.SplitsLayout {

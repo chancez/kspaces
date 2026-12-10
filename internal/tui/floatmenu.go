@@ -71,13 +71,13 @@ type floatChoiceMsg struct{ menuReply }
 type floatMenusGoneMsg struct{}
 
 // menuSocket is the socket the sidebar self listens on for its menu host.
-func menuSocket(self int) string {
-	return filepath.Join(state.RuntimeDir(), fmt.Sprintf("menu-%d.sock", self))
+func menuSocket(self term.ID) string {
+	return filepath.Join(state.RuntimeDir(), "menu-"+self+".sock")
 }
 
 // startFloatMenus starts the menu host of the sidebar self in the background and sends floatMenusMsg once it
 // has connected, floatChoiceMsg for each answer, and floatMenusGoneMsg when it goes. stop ends it.
-func startFloatMenus(self int, send func(tea.Msg)) (stop func()) {
+func startFloatMenus(self term.ID, send func(tea.Msg)) (stop func()) {
 	path := menuSocket(self)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		logs.Error("starting the menu float", err)
@@ -193,7 +193,7 @@ func (c *contextMenu[M]) floatRows(th *look.Theme, width int) []menuRow {
 
 // menuHost is the program in a sidebar's menu float, see startFloatMenus.
 type menuHost struct {
-	self int
+	self term.ID
 	enc  *json.Encoder
 	req  *menuRequest
 	// sel is the row under the cursor.
@@ -323,7 +323,7 @@ func (m *menuHost) close(item int) tea.Cmd {
 }
 
 // checkHidden hides the float self again, once, if kitty did not hide it.
-func checkHidden(self int) tea.Cmd {
+func checkHidden(self term.ID) tea.Cmd {
 	return func() tea.Msg {
 		hidden, err := kitty.FloatHidden(self)
 		if err != nil {

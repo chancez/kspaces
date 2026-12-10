@@ -15,6 +15,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/cells"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
@@ -43,10 +44,10 @@ func missingFixture(sessionsDir string) spaces.Snapshot {
 		Folded: map[string]bool{},
 		Saved:  map[string]bool{"gr@saved": true, "default": true},
 		Kitty: kitty.State{
-			Sessions: map[string]int{"gr": 10, "gr@open": 11, "default": 12, "nope@x": 13},
+			Sessions: map[string]term.ID{"gr": "10", "gr@open": "11", "default": "12", "nope@x": "13"},
 			Windows:  map[string]int{"gr": 1, "gr@open": 2, "default": 1, "nope@x": 1},
 			Current:  "gr",
-			Home:     10,
+			Home:     "10",
 		},
 	}
 }
@@ -277,7 +278,7 @@ func TestForgetSessionsForm(t *testing.T) {
 // The picker lists missing worktrees with the gone marker, its preview says their directory is gone, and
 // one with no windows is not opened.
 func TestPickerMissingWorktrees(t *testing.T) {
-	m := newPicker(0, ScopeSpaces)
+	m := newPicker("", ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 26})
 	m.Update(missingFixture("/sessions"))
 	want := []string{

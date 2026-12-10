@@ -117,7 +117,7 @@ func OpenSession(cfg config.Config, st kitty.State, wt Worktree, s ProviderSessi
 	if err != nil {
 		return err
 	}
-	if st.Home != 0 {
+	if st.Home != "" {
 		// As OpenWorktree, so coming back to this tab lands on its own window rather than the sidebar.
 		if err := term.Current().Focus(st.Home); err != nil {
 			return err
@@ -140,7 +140,7 @@ func openSessionActions(cfg config.Config, st kitty.State, wt Worktree, argv []s
 	tab := inSessionOf(term.Launch{Place: term.PlaceTab, Cwd: cwd, Argv: argv, Via: cfg.Launch}, wt.Session)
 	anchor, open := st.Sessions[wt.Session]
 	switch {
-	case open && anchor != 0:
+	case open && anchor != "":
 		tab.Anchor = anchor
 		return []step{goTo, launchStep(tab)}
 	case open, !opensAfresh(cfg, st, wt):

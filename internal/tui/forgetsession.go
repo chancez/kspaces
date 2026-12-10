@@ -142,7 +142,7 @@ func (f *forgetSessionForm) render() string {
 // deletes the saved files without asking. A session with windows open is refused: the file is not all
 // there is of it, and closing it is what ends the rest.
 func RunForgetSession(ctx context.Context, cfg config.Config, sessions []string, yes bool) error {
-	snap := spaces.LoadShared().View(0)
+	snap := spaces.LoadShared().View("")
 	if snap.Err != nil {
 		return snap.Err
 	}

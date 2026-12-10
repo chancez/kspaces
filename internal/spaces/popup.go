@@ -33,7 +33,7 @@ func (size panelSize) of(sizes config.PopupSizes) config.PopupSize {
 // popup is where cfg opens a popup of size for the window from, the default for a size it has none of. A
 // panel's size by the screen's is of from's screen, and the default where that is not known; a float's is
 // of from's tab, which kitty works out.
-func popup(cfg config.Config, size panelSize, from int) term.Popup {
+func popup(cfg config.Config, size panelSize, from term.ID) term.Popup {
 	if cfg.Sidebar.Popup != config.PopupPanel && cfg.Sidebar.Popup != config.PopupFloat {
 		return term.Popup{}
 	}
@@ -59,7 +59,7 @@ func popup(cfg config.Config, size panelSize, from int) term.Popup {
 }
 
 // screenCells is how many of window's cells fit its screen; a variable for tests.
-var screenCells = func(window int) (int, int, error) { return term.Current().ScreenSize(window) }
+var screenCells = func(window term.ID) (int, int, error) { return term.Current().ScreenSize(window) }
 
 // launchForm opens the form args run, such as `new ROOT`, in a popup of size for the window of st's tab.
 func launchForm(cfg config.Config, st kitty.State, size panelSize, args ...string) error {
@@ -68,6 +68,6 @@ func launchForm(cfg config.Config, st kitty.State, size panelSize, args ...strin
 
 // LaunchPicker opens the picker in a popup for the window from, as the kitty mapping that runs
 // `kspaces pick --from` asks for, with pick's args, such as --scope.
-func LaunchPicker(cfg config.Config, from int, args ...string) error {
+func LaunchPicker(cfg config.Config, from term.ID, args ...string) error {
 	return term.Current().Popup(popup(cfg, pickerPanel, from), from, "kspaces_picker", append([]string{"pick"}, args...)...)
 }

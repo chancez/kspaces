@@ -6,11 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Row is one line of the sidebar's list. The zero row is the blank line between spaces.
@@ -225,7 +227,7 @@ func KeptTabs(v RemoteView, host, session string, sessions []ProviderSession) []
 	var out []kitty.SessionTab
 	running := false
 	for i, t := range v.Layouts[key] {
-		tab := kitty.SessionTab{ID: i, Title: t.Title}
+		tab := kitty.SessionTab{ID: strconv.Itoa(i), Index: i, Title: t.Title}
 		for j, id := range t.Sessions {
 			s, ok := byID[fromHost(host, id)]
 			running = running || ok && s.State == "running"
@@ -316,7 +318,7 @@ func mainSession(space Space) string {
 // its Missing in name order: its directory is gone, as when a worktree is removed while its session has
 // windows. The rest are returned as the others, such as the one kitty starts with, each a space of its
 // own with one worktree that has no path, so one created afresh starts in the home directory.
-func placeSessions(spaces []Space, open map[string]int, saved []string, topics []string) (others []Space) {
+func placeSessions(spaces []Space, open map[string]term.ID, saved []string, topics []string) (others []Space) {
 	inSpace := map[string]bool{}
 	for _, s := range spaces {
 		for _, wt := range s.Worktrees {
@@ -425,6 +427,6 @@ type Snapshot struct {
 // config is returned as the snapshot's error rather than ending the sidebar. kspaces_watcher.py would
 // otherwise keep replacing a dock that exits the moment it starts. kitty's state is seen from the window
 // self, or term.FocusedPane.
-func Load(self int) Snapshot {
+func Load(self term.ID) Snapshot {
 	return LoadShared().View(self)
 }

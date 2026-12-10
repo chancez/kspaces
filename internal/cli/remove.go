@@ -16,7 +16,7 @@ import (
 func (a *app) removeCommand() *cobra.Command {
 	var yes, force, deleteBranch, forceBranch bool
 	var forcePaths, deletePaths, forceBranchPaths, forgetSessions []string
-	var window int
+	var window term.ID
 	var host string
 	cmd := &cobra.Command{
 		Use:   "remove [PATH... | HOST:SESSION]",
@@ -35,9 +35,9 @@ host's worktree, closing its copy here first. HOST is one of [hosts] in the conf
 					return err
 				}
 				return removeCopy(cmd.Context(), cfg, host, args[0], yes, spaces.RemoveOptions{Force: force, DeleteBranch: deleteBranch, ForceBranch: forceBranch})
-			case window != 0 && len(args) > 0:
+			case window != "" && len(args) > 0:
 				return fmt.Errorf("--from removes the window's worktree; give no PATH")
-			case window != 0:
+			case window != "":
 				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
 					if h, session, ok := spaces.HostCopy(cfg, st.Current); ok {
 						return spaces.AskRemoveCopyWorktree(cfg, st, h, session)
@@ -127,13 +127,13 @@ func removeOptions(paths []string, force, deleteBranch, forceBranch bool, forceP
 
 func (a *app) closeCommand() *cobra.Command {
 	var yes bool
-	var window int
+	var window term.ID
 	var sessions string
 	cmd := &cobra.Command{
 		Use:   "close [SESSION...]",
 		Short: "Close every window of the sessions, the current one by default, after confirming in a form; with the session saver, opening one again brings its windows back",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if window != 0 {
+			if window != "" {
 				return a.popupForSession(window, args, spaces.AskCloseSession)
 			}
 			cfg, err := config.Load()
@@ -159,7 +159,7 @@ func (a *app) closeCommand() *cobra.Command {
 
 func (a *app) suspendCommand() *cobra.Command {
 	var yes bool
-	var window int
+	var window term.ID
 	cmd := &cobra.Command{
 		Use:   "suspend [SESSION...]",
 		Short: "Stop what runs in the sessions, the current one by default, and close their windows, keeping them to resume, after confirming in a form",
@@ -168,7 +168,7 @@ func (a *app) suspendCommand() *cobra.Command {
 			"such as their multiplexer sessions, until the session is opened again or forgotten. " +
 			"Opening it again brings them back. Needs [kitty] save_sessions.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if window != 0 {
+			if window != "" {
 				return a.popupForSession(window, args, spaces.AskSuspendSession)
 			}
 			cfg, err := config.Load()

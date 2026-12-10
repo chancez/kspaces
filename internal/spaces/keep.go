@@ -267,7 +267,7 @@ func keepSession(cfg config.Config, session string, mode KeepMode, ask bool, the
 	if err != nil {
 		return err
 	}
-	tabs, _ := sessionTabs(all, session, 0)
+	tabs, _ := sessionTabs(all, session, "")
 	if len(tabs) == 0 {
 		return fmt.Errorf("%s has no windows open", session)
 	}
@@ -344,7 +344,7 @@ func shownHandles(provider []string, caps Capabilities, tabs []term.Tab, windows
 	}
 	var out []string
 	for _, s := range st.Sessions {
-		if slices.ContainsFunc(windows, func(w ProviderWindow) bool { return slices.Contains(s.Windows, w.ID) }) {
+		if slices.ContainsFunc(windows, func(w ProviderWindow) bool { return slices.Contains(s.Windows, term.ID(w.ID)) }) {
 			out = append(out, s.ID, s.Name)
 		}
 	}

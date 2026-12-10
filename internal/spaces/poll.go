@@ -126,16 +126,16 @@ func listWindows(sh Shared, list func() (term.Snapshot, error)) Shared {
 }
 
 // local are the open sessions, by name, but other hosts' copies', see isCopy.
-func local(cfg *config.Config, sessions map[string]int) map[string]int {
+func local(cfg *config.Config, sessions map[string]term.ID) map[string]term.ID {
 	out := maps.Clone(sessions)
-	maps.DeleteFunc(out, func(name string, _ int) bool { return isCopy(cfg, name) })
+	maps.DeleteFunc(out, func(name string, _ term.ID) bool { return isCopy(cfg, name) })
 	return out
 }
 
 // View is the snapshot sh is from the window self, or term.FocusedPane. The folded spaces and groups,
 // the hidden groups, the sort mode and the worktrees' manual order are read here rather than shared, so a
 // change shows in the sidebar that made it at once.
-func (sh Shared) View(self int) Snapshot {
+func (sh Shared) View(self term.ID) Snapshot {
 	if sh.Config == nil {
 		return Snapshot{Err: errors.New(sh.Err)}
 	}

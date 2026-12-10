@@ -18,8 +18,8 @@ import (
 func tabsFixture() spaces.Snapshot {
 	snap := fixture(time.Now())
 	snap.Kitty.Tabs = map[string][]kitty.SessionTab{
-		"gr@dev":  {{ID: 1, Window: 11, Title: "nvim main.go", Program: "nvim"}, {ID: 2, Window: 25, Title: "~/src/gr", Program: "zsh"}},
-		"default": {{ID: 3, Window: 12, Title: "make", Program: "make"}},
+		"gr@dev":  {{ID: "1", Window: "11", Title: "nvim main.go", Program: "nvim"}, {ID: "2", Window: "25", Title: "~/src/gr", Program: "zsh"}},
+		"default": {{ID: "3", Window: "12", Title: "make", Program: "make"}},
 	}
 	return snap
 }
@@ -57,7 +57,7 @@ func TestSessionTabs(t *testing.T) {
 		t.Errorf("T again: %q", got)
 	}
 
-	tab := slices.IndexFunc(e.m.rows, func(r spaces.Row) bool { return r.Tab != nil && r.Tab.ID == 2 })
+	tab := slices.IndexFunc(e.m.rows, func(r spaces.Row) bool { return r.Tab != nil && r.Tab.ID == "2" })
 	e.click(fmt.Sprintf(entryZone, tab), tea.MouseRight)
 	var titles []string
 	for _, it := range e.m.menu.items {
@@ -105,7 +105,7 @@ func TestSessionTabsEverywhere(t *testing.T) {
 	e := newSidebarEnv(t)
 	fakeKittenCalls(t)
 	snap := tabsFixture()
-	snap.Kitty.Tabs["gr"] = []kitty.SessionTab{{ID: 4, Window: 10, Program: "claude"}, {ID: 5, Window: 26}}
+	snap.Kitty.Tabs["gr"] = []kitty.SessionTab{{ID: "4", Window: "10", Program: "claude"}, {ID: "5", Window: "26"}}
 	e.m.Update(snap)
 	e.m.render()
 	e.m.Update(tea.FocusMsg{})
@@ -132,7 +132,7 @@ func TestSessionTabsEverywhere(t *testing.T) {
 	e.press("esc")
 	e.press("f")
 	e.press("f")
-	tab := slices.IndexFunc(e.m.rows, func(r spaces.Row) bool { return r.Tab != nil && r.Tab.ID == 5 })
+	tab := slices.IndexFunc(e.m.rows, func(r spaces.Row) bool { return r.Tab != nil && r.Tab.ID == "5" })
 	e.pressOn("kitty", headerRows+tab)
 	e.letGo(headerRows + tab)
 	if got := e.spacesScreen(); !reflect.DeepEqual(got, before) {
@@ -179,8 +179,8 @@ func TestRemoteNewTab(t *testing.T) {
 	calls := fakeKittenCalls(t)
 	snap := remoteFixture()
 	snap.Kitty.Windows["white:homelab@dns"] = 1
-	snap.Kitty.Sessions["white:homelab@dns"] = 40
-	snap.Kitty.Tabs = map[string][]kitty.SessionTab{"white:homelab@dns": {{ID: 7, Window: 40, Title: "zsh", Program: "zsh"}}}
+	snap.Kitty.Sessions["white:homelab@dns"] = "40"
+	snap.Kitty.Tabs = map[string][]kitty.SessionTab{"white:homelab@dns": {{ID: "7", Window: "40", Title: "zsh", Program: "zsh"}}}
 	e.m.Update(snap)
 	e.m.Update(tea.FocusMsg{})
 	e.m.render()

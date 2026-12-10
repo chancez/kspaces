@@ -51,7 +51,7 @@ func TestRemoveRepositorySpace(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := SpaceRemoval{Ref: name, Name: name, Root: r.Dir, Kept: true, Sessions: []string{name, name + "@old"},
-		Provider: []ProviderSession{{ID: "a", Space: name, State: "running", Windows: []int{10}}, {ID: "b", Space: name, State: "shelved"}},
+		Provider: []ProviderSession{{ID: "a", Space: name, State: "running", Windows: PaneIDs{"10"}}, {ID: "b", Space: name, State: "shelved"}},
 		Caps:     Capabilities{CapList: true, CapKill: true, CapRemove: true, CapRemoveSpace: true},
 		Fates:    []Fate{FateEnd, FateLeave}}
 	if !reflect.DeepEqual(plan, want) {

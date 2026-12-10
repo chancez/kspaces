@@ -2,7 +2,6 @@ package rexkitty
 
 import (
 	"encoding/json"
-	"hash/fnv"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -10,19 +9,8 @@ import (
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 )
-
-// ID is the kitty id that stands for the Rex block, window or session with the UUID id: a hash of it, the
-// same in every process, so ids from one listing name the same blocks in the next.
-func ID(id string) int {
-	h := fnv.New64a()
-	h.Write([]byte(id))
-	n := int(h.Sum64() & 0x3fffffff)
-	if n == 0 {
-		n = 1
-	}
-	return n
-}
 
 // SidebarLabel labels the sidebar's block, kitty's sidebar dock.
 const SidebarLabel = "kspaces"
@@ -40,11 +28,12 @@ type ref struct {
 	Layer    string
 }
 
-// listing is a snapshot as kitty would list it, and where each id in it is in Rex.
+// listing is a snapshot in kspaces' terms, and where each pane and tab in it is in Rex.
 type listing struct {
-	data   []kitty.OSWindow
-	blocks map[int]ref
-	tabs   map[int]ref
+	snap term.Snapshot
+	// blocks and tabs are where each pane and tab is, by its ID, the block's or the window's.
+	blocks map[term.ID]ref
+	tabs   map[term.ID]ref
 	// names are the session names of the sessions, by session ID.
 	names map[string]string
 }
@@ -57,56 +46,54 @@ func sessionName(st store, v rex.View) string {
 	return v.Label
 }
 
-// toKitty is snap in kitty's terms, seen from the block self, "" for none: each session is an OS window,
-// the one with self focused, else the one focused last.
-func toKitty(snap snapshot, st store, focus focusTimes, self string) listing {
-	l := listing{blocks: map[int]ref{}, tabs: map[int]ref{}, names: map[string]string{}}
+// listingOf is snap seen from the block self, "" for none: each session is a display, the one with self
+// focused, else the one focused last. A pane is a terminal block, a tab a window, each by its ID.
+func listingOf(snap snapshot, st store, focus focusTimes, self string) listing {
+	l := listing{blocks: map[term.ID]ref{}, tabs: map[term.ID]ref{}, names: map[string]string{}}
 	latest, latestAt := -1, 0.0
 	for _, s := range snap {
 		v := s.View
 		name := sessionName(st, v)
 		l.names[v.SessionID] = name
-		osw := kitty.OSWindow{}
+		d := term.Display{}
 		for _, w := range v.Windows {
-			tab := kitty.Tab{ID: ID(w.ID), IsActive: w.ID == v.ActiveWindowID, Layout: "splits"}
+			tab := term.Tab{ID: w.ID, Active: w.ID == v.ActiveWindowID, Layout: "splits", Title: w.Label, TitleSet: !defaultLabel(w)}
 			l.tabs[tab.ID] = ref{Session: v.SessionID, Window: w.ID}
-			tab.Title, tab.TitleOverridden = w.Label, !defaultLabel(w)
 			for _, layer := range w.Layers {
 				floating := layer.Kind != "tiled"
 				if !floating {
-					tab.LayoutState.Pairs = pairs(layer.Layout)
+					tab.Tree = treeOf(layer.Layout)
 				}
 				for _, b := range layer.Blocks {
-					id := ID(b.ID)
-					l.blocks[id] = ref{Session: v.SessionID, Window: w.ID, Block: b.ID, Floating: floating, Layer: layer.ID}
+					l.blocks[b.ID] = ref{Session: v.SessionID, Window: w.ID, Block: b.ID, Floating: floating, Layer: layer.ID}
 					if b.Creator != "com.superlogical.terminal" {
 						continue
 					}
-					win := window(s.Blocks[b.ID], st, focus, b, name, w.FocusedID == b.ID)
+					p := paneOf(s.Blocks[b.ID], st, focus, b, name, w.FocusedID == b.ID)
 					if b.ID == self {
-						osw.IsFocused, osw.LastFocused = true, true
+						d.Focused, d.LastFocused = true, true
 					}
-					if win.LastFocusedAt > latestAt {
-						latest, latestAt = len(l.data), win.LastFocusedAt
+					if p.FocusedAt > latestAt {
+						latest, latestAt = len(l.snap.Displays), p.FocusedAt
 					}
-					if win.IsActive && !tab.TitleOverridden {
-						tab.Title = win.Title
+					if p.Active && !tab.TitleSet {
+						tab.Title = p.Title
 					}
-					tab.Windows = append(tab.Windows, win)
+					tab.Panes = append(tab.Panes, p)
 					if !floating {
-						tab.LayoutState.AllWindows.WindowGroups = append(tab.LayoutState.AllWindows.WindowGroups, kitty.WindowGroup{ID: id, WindowIDs: []int{id}})
+						tab.Groups = append(tab.Groups, term.Group{ID: b.ID, Panes: []term.ID{b.ID}})
 						if w.FocusedID == b.ID {
-							tab.LayoutState.AllWindows.ActiveGroupIdx = len(tab.LayoutState.AllWindows.WindowGroups) - 1
+							tab.ActiveGroup = len(tab.Groups) - 1
 						}
 					}
 				}
 			}
-			osw.Tabs = append(osw.Tabs, tab)
+			d.Tabs = append(d.Tabs, tab)
 		}
-		l.data = append(l.data, osw)
+		l.snap.Displays = append(l.snap.Displays, d)
 	}
 	if self == "" && latest >= 0 {
-		l.data[latest].IsFocused, l.data[latest].LastFocused = true, true
+		l.snap.Displays[latest].Focused, l.snap.Displays[latest].LastFocused = true, true
 	}
 	return l
 }
@@ -116,45 +103,46 @@ func defaultLabel(w rex.Window) bool {
 	return w.Label == "" || strings.HasPrefix(w.Label, "Window ") && strings.HasSuffix(w.ID, strings.TrimPrefix(w.Label, "Window "))
 }
 
-// window is the terminal block b, reporting r, as a kitty window of session.
-func window(r snapBlock, st store, focus focusTimes, b rex.Block, session string, active bool) kitty.Window {
-	w := kitty.Window{ID: ID(b.ID), IsActive: active, SessionName: session, LastFocusedAt: focus[b.ID], UserVars: map[string]string{}}
+// paneOf is the terminal block b, reporting r, as a pane of session.
+func paneOf(r snapBlock, st store, focus focusTimes, b rex.Block, session string, active bool) term.Pane {
+	p := term.Pane{ID: b.ID, Active: active, Session: session, FocusedAt: focus[b.ID], Vars: map[string]string{}}
 	for k, v := range st.Vars[b.ID] {
-		w.UserVars[k] = v
+		p.Vars[k] = v
 	}
 	if b.Label == SidebarLabel {
-		w.UserVars[dockVar] = "1"
+		p.Vars[dockVar] = "1"
+		p.Aside = true
 	}
 	if r.Title != nil {
-		w.Title = r.Title.Title
+		p.Title = r.Title.Title
 	}
-	if p := r.Process; p != nil {
-		if p.Child != nil {
-			w.PID = p.Child.PID
-			w.Cmdline = []string{p.Child.program()}
+	if proc := r.Process; proc != nil {
+		if proc.Child != nil {
+			p.PID = proc.Child.PID
+			p.Program = []string{proc.Child.program()}
 		}
-		if p.Foreground != nil {
-			w.ForegroundProcesses = []kitty.Process{{Cmdline: []string{p.Foreground.program()}, Cwd: p.Foreground.Cwd}}
-			w.Cwd = p.Foreground.Cwd
+		if proc.Foreground != nil {
+			p.Foreground = [][]string{{proc.Foreground.program()}}
+			p.Cwd = proc.Foreground.Cwd
 		}
 	}
 	if c, ok := st.Cmdlines[b.ID]; ok {
-		w.Cmdline = c
+		p.Program = c
 		// Rex sees no further than login into a program it started, which is the one kspaces launched.
-		if len(w.ForegroundProcesses) == 0 || filepath.Base(w.ForegroundProcesses[0].Cmdline[0]) == "login" {
-			w.ForegroundProcesses = []kitty.Process{{Cmdline: c, Cwd: w.Cwd}}
+		if len(p.Foreground) == 0 || filepath.Base(p.Foreground[0][0]) == "login" {
+			p.Foreground = [][]string{c}
 		}
 	}
 	if r.Pwd != nil && r.Pwd.Pwd != "" {
-		w.Cwd = localPath(r.Pwd.Pwd)
+		p.Cwd = localPath(r.Pwd.Pwd)
 	}
 	// A cm pane is labeled with its cm session's title, which cm keeps, see Daemon.share.
-	if w.Title == "" && b.Label != "" && b.Label != "shell" && b.Label != SidebarLabel {
-		w.Title = b.Label
+	if p.Title == "" && b.Label != "" && b.Label != "shell" && b.Label != SidebarLabel {
+		p.Title = b.Label
 	}
 	// kitty titles a window after what runs in it until the program sets a title.
-	if w.Title == "" && len(w.ForegroundProcesses) > 0 {
-		w.Title = filepath.Base(w.ForegroundProcesses[0].Cmdline[0])
+	if p.Title == "" && len(p.Foreground) > 0 {
+		p.Title = filepath.Base(p.Foreground[0][0])
 	}
 	if r.Status != nil {
 		at := map[string][2]any{}
@@ -162,17 +150,18 @@ func window(r snapBlock, st store, focus focusTimes, b rex.Block, session string
 			if cleared, ok := st.Cleared[b.ID][rec.ID]; ok && !rec.UpdatedAt.After(cleared) {
 				continue
 			}
-			w.ProgramStatus = append(w.ProgramStatus, status.Record{ID: rec.ID, State: rec.State, Kind: rec.Kind, Progress: rec.Progress, App: rec.App, Title: rec.Title, Msg: rec.Msg})
+			p.Statuses = append(p.Statuses, status.Record{ID: rec.ID, State: rec.State, Kind: rec.Kind, Progress: rec.Progress, App: rec.App, Title: rec.Title, Msg: rec.Msg})
 			if !rec.UpdatedAt.IsZero() {
 				at[rec.ID] = [2]any{rec.State, float64(rec.UpdatedAt.UnixNano()) / 1e9}
 			}
 		}
 		if len(at) > 0 {
 			raw, _ := json.Marshal(map[string]any{"records": at})
-			w.UserVars[status.AtVar] = string(raw)
+			p.Vars[status.AtVar] = string(raw)
 		}
 	}
-	return w
+	p.Own = kitty.OwnVars(p.Vars)
+	return p
 }
 
 // program is what to call the process: the first of its script, argv0 and name it has.
@@ -194,25 +183,25 @@ func localPath(p string) string {
 	return p
 }
 
-// pairs is the tiled layout n as kitty's splits layout's tree: a window group, the block's id, or a pair.
-func pairs(n *rex.Node) *kitty.Split {
+// treeOf is the tiled layout n as a tab's tree of splits, each block a group of its own.
+func treeOf(n *rex.Node) *term.Split {
 	switch {
 	case n == nil:
 		return nil
 	case n.Split == nil:
-		return &kitty.Split{Group: ID(n.BlockID)}
+		return &term.Split{Group: n.BlockID}
 	}
-	return &kitty.Split{Horizontal: n.Split.Direction == "horizontal", Bias: n.Split.Ratio, One: pairs(n.Split.Before), Two: pairs(n.Split.After)}
+	return &term.Split{Horizontal: n.Split.Direction == "horizontal", Bias: n.Split.Ratio, One: treeOf(n.Split.Before), Two: treeOf(n.Split.After)}
 }
 
 // sessionBlocks are the blocks of the session name, in order.
 func (l listing) sessionBlocks(name string) []ref {
 	var out []ref
-	for _, osw := range l.data {
-		for _, tab := range osw.Tabs {
-			for _, w := range tab.Windows {
-				if w.SessionName == name {
-					out = append(out, l.blocks[w.ID])
+	for _, d := range l.snap.Displays {
+		for _, tab := range d.Tabs {
+			for _, p := range tab.Panes {
+				if p.Session == name {
+					out = append(out, l.blocks[p.ID])
 				}
 			}
 		}

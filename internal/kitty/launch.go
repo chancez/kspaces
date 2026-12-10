@@ -12,15 +12,15 @@ import (
 // then its program, each word quoted for kitty to pass on as it is.
 func LaunchArgs(l term.Launch) []string {
 	var args []string
-	if l.Anchor != 0 {
-		args = append(args, fmt.Sprintf("--match=id:%d", l.Anchor))
+	if l.Anchor != "" {
+		args = append(args, "--match=id:" + l.Anchor)
 	}
 	via := l.Via
 	if len(via) == 0 {
 		via = []string{"launch"}
 	}
 	args = append(args, via...)
-	next := fmt.Sprintf("--next-to=id:%d", l.Anchor)
+	next := "--next-to=id:" + l.Anchor
 	switch l.Place {
 	case term.PlaceSplit:
 		args = append(args, "--type=window", "--location="+locations[l.Side], next)
@@ -69,5 +69,5 @@ var locations = map[term.Side]string{term.SideAuto: "split", term.SideRight: "vs
 // Launch runs l's launch action. kitty says nothing back to an action, nor need a kitten that stands in
 // for launch, so the pane is 0: what needs it finds it, see spaces' liveKitty.
 func (Term) Launch(l term.Launch) (term.ID, error) {
-	return 0, Action(LaunchArgs(l)...)
+	return "", Action(LaunchArgs(l)...)
 }

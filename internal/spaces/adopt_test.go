@@ -28,7 +28,7 @@ func TestOrphansOf(t *testing.T) {
 	inRoot := ProviderSession{ID: "c", Space: "gr", State: "running", Cwd: "/src/gr/docs"}
 	untagged := ProviderSession{ID: "d", Space: "gr", State: "running"}
 	gone := ProviderSession{ID: "e", Space: "gr", State: "running", Tags: map[string]string{"worktree": "gone"}}
-	shown := ProviderSession{ID: "f", Space: "gr", State: "running", Windows: []int{3}, Tags: map[string]string{"worktree": "dev"}}
+	shown := ProviderSession{ID: "f", Space: "gr", State: "running", Windows: PaneIDs{"3"}, Tags: map[string]string{"worktree": "dev"}}
 	exited := ProviderSession{ID: "g", Space: "gr", State: "exited", Tags: map[string]string{"worktree": "dev"}}
 	kept := ProviderSession{ID: "h", Space: "gr", State: "shelved", Tags: map[string]string{"worktree": "dev"}}
 	other := ProviderSession{ID: "i", Space: "docs", State: "running"}
@@ -77,18 +77,18 @@ func TestAdopt(t *testing.T) {
 				r := restored
 				if lists > 2 {
 					// Its restored window's client attached.
-					r.Windows = []int{7}
+					r.Windows = PaneIDs{"7"}
 				}
 				return &ProviderState{Sessions: []ProviderSession{r, orphan}}, nil
 			},
 			kept:   func() map[string]bool { return nil },
-			anchor: func() int { return 7 },
+			anchor: func() term.ID { return "7" },
 			open: func(_ config.Config, s ProviderSession) ([]string, string, error) {
 				return []string{"cm", "attach", s.ID}, "", nil
 			},
-			launch: func(session string, l term.Launch) (int, error) {
+			launch: func(session string, l term.Launch) (term.ID, error) {
 				launched = append(launched, append([]string{session}, kitty.LaunchArgs(l)...))
-				return 9, nil
+				return "9", nil
 			},
 		}
 		start := time.Now()
@@ -121,9 +121,9 @@ func TestOpenAdopts(t *testing.T) {
 		t.Setenv("PATH", dir+":/usr/bin:/bin")
 		calls := fakeKittenLs(t, dir, "[]")
 		cfg := config.Config{Provider: c.provider, SessionsDir: t.TempDir()}
-		st := kitty.State{Windows: map[string]int{"notes": c.windows}, Sessions: map[string]int{}}
+		st := kitty.State{Windows: map[string]int{"notes": c.windows}, Sessions: map[string]term.ID{}}
 		if c.windows > 0 {
-			st.Sessions["notes"] = 5
+			st.Sessions["notes"] = "5"
 		}
 		if err := OpenWorktree(cfg, st, Worktree{Session: "notes"}, OpenOptions{}); err != nil {
 			t.Fatal(err)

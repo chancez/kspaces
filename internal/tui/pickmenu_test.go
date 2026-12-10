@@ -10,11 +10,12 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // newPickEnv is a picker 40 cells wide and 26 high showing fixture, the preview below the list.
 func newPickEnv() *picker {
-	m := newPicker(0, ScopeSpaces)
+	m := newPicker("", ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 26})
 	m.Update(fixture(time.Now()))
 	return m
@@ -102,7 +103,7 @@ func TestPickMenu(t *testing.T) {
 
 // A status entry's menu opens it or replies to it. Near the bottom the menu goes above the entry's row.
 func TestPickMenuStatus(t *testing.T) {
-	m := newPicker(0, ScopeSpaces)
+	m := newPicker("", ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 8})
 	m.Update(fixture(time.Now()))
 	pressCode(m, tea.KeyTab)
@@ -115,9 +116,9 @@ func TestPickMenuStatus(t *testing.T) {
 // A form from the picker is for the window it covers: an overlay picker is the most recently focused
 // window of its tab, so Home, and the form goes over the window of its session focused before it.
 func TestFormHome(t *testing.T) {
-	st := kitty.State{Home: 30, Current: "gr", Screens: map[string]int{"gr": 11}}
-	got := []int{formHome(st, 30), formHome(st, 0), formHome(kitty.State{Home: 30}, 30)}
-	if want := []int{11, 30, 30}; !reflect.DeepEqual(got, want) {
+	st := kitty.State{Home: "30", Current: "gr", Screens: map[string]term.ID{"gr": "11"}}
+	got := []term.ID{formHome(st, "30"), formHome(st, ""), formHome(kitty.State{Home: "30"}, "30")}
+	if want := []term.ID{"11", "30", "30"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }

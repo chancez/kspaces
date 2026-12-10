@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/rex"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // timeout bounds one remote control command, as kitten's does.
@@ -131,13 +132,8 @@ func rexSocket() string {
 	return "unix:" + filepath.Join(home, "Library", "Application Support", "rex", "server.sock")
 }
 
-// Self is the kitty id of the block kspaces runs in.
-func (t *Terminal) Self() int {
-	if t.self == "" {
-		return 0
-	}
-	return ID(t.self)
-}
+// Self is the block kspaces runs in.
+func (t *Terminal) Self() term.ID { return t.self }
 
 // list is every session in kitty's terms, now.
 func (t *Terminal) list(ctx context.Context) (listing, error) {
@@ -169,13 +165,13 @@ func (t *Terminal) listOf(snap snapshot) (listing, error) {
 		return listing{}, err
 	}
 	// The focus hint stands in for self only as the focused OS window: kspaces still runs in no window.
-	l := toKitty(snap, st, focus, cmp.Or(t.self, t.shown))
+	l := listingOf(snap, st, focus, cmp.Or(t.self, t.shown))
 	t.last = &l
 	return l, nil
 }
 
 // current is the latest listing, listing again when there is none, or it has none of ids.
-func (t *Terminal) current(ctx context.Context, ids ...int) (listing, error) {
+func (t *Terminal) current(ctx context.Context, ids ...term.ID) (listing, error) {
 	if t.last != nil {
 		missing := false
 		for _, id := range ids {
@@ -363,7 +359,7 @@ func (t *Terminal) writeText(ctx context.Context, r ref, text string) error {
 }
 
 // clearStatuses clears the program status records of the blocks nums in states, or in any, see clearStatus.
-func (t *Terminal) clearStatuses(ctx context.Context, nums []int, states []string) error {
+func (t *Terminal) clearStatuses(ctx context.Context, nums []term.ID, states []string) error {
 	snap, err := readSnapshot(ctx, t.c)
 	if err != nil {
 		return err

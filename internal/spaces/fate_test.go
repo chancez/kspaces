@@ -41,12 +41,12 @@ func TestClosingSessions(t *testing.T) {
 		{ID: 1, SessionName: "gr@fix"}, {ID: 2, SessionName: "gr@fix"}, {ID: 3, SessionName: "gr"},
 		{ID: 4, SessionName: "gr@fix", UserVars: map[string]string{"kspaces": "1"}},
 	}}}}}
-	a := ProviderSession{ID: "a", Space: "gr", Windows: []int{1}}
-	b := ProviderSession{ID: "b", Space: "gr", Windows: []int{2, 3}}
-	c := ProviderSession{ID: "c", Space: "gr", Windows: []int{3}}
+	a := ProviderSession{ID: "a", Space: "gr", Windows: PaneIDs{"1"}}
+	b := ProviderSession{ID: "b", Space: "gr", Windows: PaneIDs{"2", "3"}}
+	c := ProviderSession{ID: "c", Space: "gr", Windows: PaneIDs{"3"}}
 	d := ProviderSession{ID: "d", Space: "gr", Tags: map[string]string{"worktree": "fix"}}
 	e := ProviderSession{ID: "e", Space: "other", Tags: map[string]string{"worktree": "fix"}}
-	f := ProviderSession{ID: "f", Space: "gr", Windows: []int{4}}
+	f := ProviderSession{ID: "f", Space: "gr", Windows: PaneIDs{"4"}}
 	st := &ProviderState{Sessions: []ProviderSession{a, b, c, d, e, f}}
 	got := [][]ProviderSession{
 		ClosingSessions(st, kitty.SnapshotOf(data), "gr@fix", true),

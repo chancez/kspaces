@@ -9,22 +9,23 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui"
 )
 
 func (a *app) trustCommand() *cobra.Command {
 	var yes, revoke bool
-	var window int
+	var window term.ID
 	var host string
 	cmd := &cobra.Command{
 		Use:   "trust [PATH]",
 		Short: "Trust the .kspaces.toml of the space PATH is in, the current directory's by default, after seeing what it adds in a form",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if window != 0 && len(args) > 0 {
+			if window != "" && len(args) > 0 {
 				return errors.New("--from trusts the window's space; give no PATH")
 			}
-			if window != 0 {
+			if window != "" {
 				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
 					if h, session, ok := spaces.HostCopy(cfg, st.Current); ok {
 						// The copy's space, by its name there.

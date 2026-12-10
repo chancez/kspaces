@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // rcVersion is the kitty version the commands sent by rcDirect are written for; kitty refuses a command
@@ -61,8 +62,8 @@ func rcDirect(cmd string, payload any) error {
 // ShowFloat changes the floating window id's settings, in --float-spec's syntax, and with focus gives it
 // the keyboard, which shows it when hidden. It talks to kitty's socket itself, see rcDirect, and runs
 // kitten where it cannot.
-func ShowFloat(id int, spec string, focus bool) error {
-	match := fmt.Sprintf("id:%d", id)
+func ShowFloat(id term.ID, spec string, focus bool) error {
+	match := "id:" + id
 	if err := rcDirect("set-float-spec", map[string]any{"match": match, "settings": strings.Fields(spec)}); err != nil {
 		logs.Debug("set-float-spec through kitten", "err", err)
 		if err := SetFloatSpec(id, spec); err != nil {
@@ -82,8 +83,8 @@ func ShowFloat(id int, spec string, focus bool) error {
 
 // FloatHidden reports whether kitty has the floating window id hidden. It runs kitten: rcDirect cannot read
 // ls's answer.
-func FloatHidden(id int) (bool, error) {
-	_, err := kitten("ls", "--match", fmt.Sprintf("id:%d and state:hidden", id))
+func FloatHidden(id term.ID) (bool, error) {
+	_, err := kitten("ls", "--match", "id:"+id+" and state:hidden")
 	if err != nil && strings.Contains(err.Error(), "No matching windows") {
 		return false, nil
 	}
@@ -91,8 +92,8 @@ func FloatHidden(id int) (bool, error) {
 }
 
 // SetFloatSpec changes the floating window id's settings, in --float-spec's syntax, as set-float-spec does.
-func SetFloatSpec(id int, spec string) error {
-	_, err := kitten("set-float-spec", "--match", fmt.Sprintf("id:%d", id), spec)
+func SetFloatSpec(id term.ID, spec string) error {
+	_, err := kitten("set-float-spec", "--match", "id:"+id, spec)
 	return err
 }
 

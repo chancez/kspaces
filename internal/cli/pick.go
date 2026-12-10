@@ -13,7 +13,7 @@ import (
 )
 
 func (a *app) pickCommand() *cobra.Command {
-	var from int
+	var from term.ID
 	var scope string
 	cmd := &cobra.Command{
 		Use:   "pick",
@@ -33,7 +33,7 @@ in cells or percentages of the screen, rather than [sidebar.popup_size]'s picker
 			if err != nil {
 				return err
 			}
-			if from == 0 {
+			if from == "" {
 				// The picker loads the config itself, so an error shows in its UI.
 				return tui.RunPicker(cmd.Context(), sc)
 			}
@@ -49,7 +49,7 @@ in cells or percentages of the screen, rather than [sidebar.popup_size]'s picker
 		},
 	}
 	cmd.Flags().StringVar(&scope, "scope", tui.ScopeSpaces.String(), "list `SCOPE` first: spaces, windows or all")
-	cmd.Flags().IntVar(&from, "from", 0, "open the picker for kitty window `WINDOW`, in a popup")
+	cmd.Flags().StringVar(&from, "from", "", "open the picker for kitty window `WINDOW`, in a popup")
 	a.sizeFlag(cmd)
 	return cmd
 }

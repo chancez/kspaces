@@ -12,6 +12,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // The view groups the provider's sessions no window shows, those it lists with no windows, by their
@@ -20,7 +21,7 @@ import (
 func TestViewDetached(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	cfg := config.Config{}
-	sess := func(id, name, space string, windows ...int) ProviderSession {
+	sess := func(id, name, space string, windows ...term.ID) ProviderSession {
 		return ProviderSession{ID: id, Name: name, Space: space, State: "running", Windows: windows}
 	}
 	caps := Capabilities{CapList: true, CapOpen: true}
@@ -30,14 +31,14 @@ func TestViewDetached(t *testing.T) {
 		Windows: kitty.SnapshotOf([]kitty.OSWindow{{Tabs: []kitty.Tab{{ID: 1, Windows: []kitty.Window{{ID: 10, SessionName: "gr"}}}}}}),
 		Provider: &ProviderState{
 			Sessions: []ProviderSession{
-				sess("a1", "s1", "gr", 10), sess("b2", "s2", "gr"),
+				sess("a1", "s1", "gr", "10"), sess("b2", "s2", "gr"),
 				sess("e5", "z-note", "notes"), sess("f6", "a-note", "notes"), sess("g7", "old", ""),
 			},
 			Spaces: []string{"default", "gr", "notes", "empty"},
 			Caps:   caps,
 		},
 	}
-	snap := sh.View(10)
+	snap := sh.View("10")
 	type view struct {
 		Detached map[string]Detached
 		Others   []Space
@@ -62,7 +63,7 @@ func TestViewDetached(t *testing.T) {
 	}
 	// Without a provider there are none.
 	sh.Provider = nil
-	if snap := sh.View(10); snap.Detached != nil || snap.Others != nil || snap.Caps != nil {
+	if snap := sh.View("10"); snap.Detached != nil || snap.Others != nil || snap.Caps != nil {
 		t.Errorf("without a provider: %#v, %#v, %#v", snap.Detached, snap.Others, snap.Caps)
 	}
 }
@@ -74,7 +75,7 @@ func TestDetachedHosts(t *testing.T) {
 		{ID: "2", Name: "a", Space: "gr", Host: "server"},
 		{ID: "3", Name: "c", Space: "gr"},
 		{ID: "4", Name: "d", Space: "gr", Host: "laptop"},
-		{ID: "5", Name: "e", Space: "gr", Windows: []int{7}},
+		{ID: "5", Name: "e", Space: "gr", Windows: PaneIDs{"7"}},
 	}}
 	got := detachedBySpace(st, nil)
 	want := map[string]Detached{"gr": {Hosts: []HostSessions{
@@ -137,7 +138,7 @@ func TestPollerSessions(t *testing.T) {
 		if !reflect.DeepEqual(got, want) || asked != 2 || lists != 7 {
 			t.Errorf("got %+v after %d capabilities and %d lists, want %+v after 2 and 7", got, asked, lists, want)
 		}
-		w := ProviderWindow{ID: 1, PID: 100, Cmdline: []string{"mux", "attach", "s1"}, Foreground: [][]string{}, UserVars: map[string]string{"mux": "s1"}, Cwd: "/src"}
+		w := ProviderWindow{ID: "1", PID: 100, Cmdline: []string{"mux", "attach", "s1"}, Foreground: [][]string{}, UserVars: map[string]string{"mux": "s1"}, Cwd: "/src"}
 		if len(sent) != 7 || !reflect.DeepEqual(sent[0], []ProviderWindow{w}) {
 			t.Errorf("sent %+v, want 7 lists of %+v", sent, w)
 		}
@@ -204,7 +205,7 @@ func TestDetachedLeavesOutKept(t *testing.T) {
 	// The sidebar's view leaves them out the same way, from the handles its load read.
 	sh := Shared{Config: &cfg, Provider: &ProviderState{Sessions: []ProviderSession{{ID: "@a1", Name: "kitty.1631", Space: "gr"}}}, Kept: []string{"kitty.1631"}}
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	if d := sh.View(0).Detached; len(d) != 0 {
+	if d := sh.View("").Detached; len(d) != 0 {
 		t.Errorf("the view lists a kept session: %v", d)
 	}
 }

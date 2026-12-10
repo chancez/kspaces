@@ -18,7 +18,7 @@ import (
 func TestSpaceWatchChanged(t *testing.T) {
 	var w spaceWatch
 	shown := func(id, space string) ProviderSession {
-		return ProviderSession{ID: id, Space: space, Windows: []int{1}}
+		return ProviderSession{ID: id, Space: space, Windows: PaneIDs{"1"}}
 	}
 	first := &ProviderState{Sessions: []ProviderSession{shown("a", ""), shown("b", "cm"), {ID: "c", Space: "cm"}}}
 	if got := w.changed(first); len(got) != 0 {
@@ -50,13 +50,13 @@ func TestPlanMoves(t *testing.T) {
 		{Tabs: []kitty.Tab{{IsActive: true, Windows: []kitty.Window{{ID: 9, SessionName: "default", IsActive: true}}}}},
 	}
 	homelab := Space{Name: "homelab", Worktrees: []Worktree{{Session: "homelab"}}}
-	moved := ProviderSession{ID: "white:@aaaa", Space: "homelab", Windows: []int{2, 3, 4, 9}}
-	own := ProviderSession{ID: "@bbbb", Space: "notes", Windows: []int{1}}
+	moved := ProviderSession{ID: "white:@aaaa", Space: "homelab", Windows: PaneIDs{"2", "3", "4", "9"}}
+	own := ProviderSession{ID: "@bbbb", Space: "notes", Windows: PaneIDs{"1"}}
 
-	got := planMoves([]ProviderSession{moved, own}, []Space{homelab}, kitty.State{}, kitty.SnapshotOf(data), 1)
+	got := planMoves([]ProviderSession{moved, own}, []Space{homelab}, kitty.State{}, kitty.SnapshotOf(data), "1")
 	want := []spaceMove{
-		{Window: 2, Session: moved, Target: Worktree{Session: "homelab"}, Focused: true},
-		{Window: 3, Session: moved, Target: Worktree{Session: "homelab"}, Shared: true},
+		{Window: "2", Session: moved, Target: Worktree{Session: "homelab"}, Focused: true},
+		{Window: "3", Session: moved, Target: Worktree{Session: "homelab"}, Shared: true},
 		// 4 is in homelab already, 9 is another OS window's sidebar's, and 1 is the sidebar itself.
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -64,9 +64,9 @@ func TestPlanMoves(t *testing.T) {
 	}
 
 	// A space no repository's space is, a topic space, is a session of its own name.
-	topic := ProviderSession{ID: "@cccc", Space: "scratch", Windows: []int{3}}
-	if got, want := planMoves([]ProviderSession{topic}, nil, kitty.State{}, kitty.SnapshotOf(data), 1),
-		[]spaceMove{{Window: 3, Session: topic, Target: Worktree{Session: "scratch"}, Shared: true}}; !reflect.DeepEqual(got, want) {
+	topic := ProviderSession{ID: "@cccc", Space: "scratch", Windows: PaneIDs{"3"}}
+	if got, want := planMoves([]ProviderSession{topic}, nil, kitty.State{}, kitty.SnapshotOf(data), "1"),
+		[]spaceMove{{Window: "3", Session: topic, Target: Worktree{Session: "scratch"}, Shared: true}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("planMoves(topic) = %#v\nwant %#v", got, want)
 	}
 }
@@ -76,13 +76,13 @@ func TestPlanMoves(t *testing.T) {
 func TestBehindLaunch(t *testing.T) {
 	cfg := config.Config{Launch: []string{"launch"}}
 	got := []term.Launch{
-		behindLaunch(cfg, Worktree{Session: "cm@fix", Path: "/src/cm/.worktrees/fix"}, 7, []string{"cm", "attach", "white:@aaaa"}, ""),
+		behindLaunch(cfg, Worktree{Session: "cm@fix", Path: "/src/cm/.worktrees/fix"}, "7", []string{"cm", "attach", "white:@aaaa"}, ""),
 		// With no window of its session to go by, the tab is the session's first.
-		behindLaunch(cfg, Worktree{Session: "scratch"}, 0, []string{"x"}, "/tmp"),
+		behindLaunch(cfg, Worktree{Session: "scratch"}, "", []string{"x"}, "/tmp"),
 	}
 	want := []term.Launch{
 		{
-			Place: term.PlaceTab, Session: "cm@fix", Anchor: 7, Cwd: "/src/cm/.worktrees/fix",
+			Place: term.PlaceTab, Session: "cm@fix", Anchor: "7", Cwd: "/src/cm/.worktrees/fix",
 			Vars: []string{"kspaces_space=cm", "kspaces_worktree=fix"}, Argv: []string{"cm", "attach", "white:@aaaa"},
 			KeepFocus: true, Via: []string{"launch"},
 		},
@@ -132,19 +132,19 @@ func TestMoveWindow(t *testing.T) {
 		return strings.Split(strings.TrimSpace(string(data)), "\n")
 	}
 	cfg := config.Config{Launch: []string{"launch"}, Provider: []string{filepath.Join(dir, "prov")}}
-	st := kitty.State{Sessions: map[string]int{"homelab": 7}}
+	st := kitty.State{Sessions: map[string]term.ID{"homelab": "7"}}
 	s := ProviderSession{ID: "@aaaa", Name: "notes"}
 	target := Worktree{Session: "homelab", Path: "/src/homelab"}
 	vars := "set-user-vars --match id:3 kspaces_space=homelab kspaces_worktree kspaces_host kspaces_space_id"
 
-	if err := moveWindow(cfg, st, spaceMove{Window: 3, Session: s, Target: target}); err != nil {
+	if err := moveWindow(cfg, st, spaceMove{Window: "3", Session: s, Target: target}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := calls(), []string{"@ set-session --match id:3 homelab", "@ " + vars}; !reflect.DeepEqual(got, want) {
 		t.Errorf("alone in its tab: kitten %q\nwant %q", got, want)
 	}
 
-	if err := moveWindow(cfg, st, spaceMove{Window: 3, Session: s, Target: target, Shared: true}); err != nil {
+	if err := moveWindow(cfg, st, spaceMove{Window: "3", Session: s, Target: target, Shared: true}); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"@ set-session --match id:3 homelab", "@ detach-window --match id:3 --target-tab new --stay-in-tab", "@ " + vars}
@@ -155,7 +155,7 @@ func TestMoveWindow(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "old"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := moveWindow(cfg, st, spaceMove{Window: 3, Session: s, Target: target}); err != nil {
+	if err := moveWindow(cfg, st, spaceMove{Window: "3", Session: s, Target: target}); err != nil {
 		t.Fatal(err)
 	}
 	want = []string{

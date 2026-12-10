@@ -107,7 +107,7 @@ func TestFloatRowsOneSection(t *testing.T) {
 func TestMenuHostRehides(t *testing.T) {
 	calls := fakeKittenCalls(t)
 	t.Setenv("KITTY_LISTEN_ON", "")
-	m := &menuHost{self: 7}
+	m := &menuHost{self: "7"}
 	for _, msg := range []tea.Msg{
 		tea.KeyPressMsg{Code: 'x', Text: "x"},
 		tea.MouseClickMsg{Button: tea.MouseLeft},
@@ -142,7 +142,7 @@ func TestMenuHostChecksHidden(t *testing.T) {
 		t.Setenv("PATH", dir)
 		t.Setenv("KITTY_INSTALLATION_DIR", "")
 		t.Setenv("KITTY_LISTEN_ON", "")
-		checkHidden(7)()
+		checkHidden("7")()
 		data, _ := os.ReadFile(log)
 		want := "@ ls --match id:7 and state:hidden\n"
 		if !hidden {

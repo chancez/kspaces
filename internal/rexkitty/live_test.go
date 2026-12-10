@@ -60,7 +60,7 @@ func TestLiveRex(t *testing.T) {
 		t.Fatalf("probe panes %d", len(panes))
 	}
 	for _, p := range panes {
-		t.Logf("pane %d vars %v", p.ID, p.Vars)
+		t.Logf("pane %s vars %v", p.ID, p.Vars)
 	}
 	step("detach", rt.DetachPane(second, true))
 	step("move pane", rt.MovePane(second, "kspaces-probe2"))

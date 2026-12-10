@@ -13,6 +13,7 @@ import (
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // fixture is two sessions: gr@fix, which kspaces opened, with a tab of the sidebar, an editor and a shell,
@@ -83,25 +84,25 @@ func fixture() (snapshot, store, focusTimes) {
 
 func TestStateOfRex(t *testing.T) {
 	snap, st, focus := fixture()
-	l := toKitty(snap, st, focus, "block:side")
-	got := kitty.StateOf(l.data, ID("block:side"))
-	working := status.Status{Window: ID("block:sh"), Session: "gr@fix", WindowTitle: "claude", Record: status.Record{State: "working", App: "claude", Msg: "thinking", Since: time.Unix(100, 0)}}
+	l := listingOf(snap, st, focus, "block:side")
+	got := term.StateOf(l.snap, "block:side", "")
+	working := status.Status{Window: "block:sh", Session: "gr@fix", WindowTitle: "claude", Record: status.Record{State: "working", App: "claude", Msg: "thinking", Since: time.Unix(100, 0)}}
 	want := kitty.State{
-		Sessions: map[string]int{"gr@fix": ID("block:vim"), "scratch": ID("block:x")},
+		Sessions: map[string]term.ID{"gr@fix": "block:vim", "scratch": "block:x"},
 		Windows:  map[string]int{"gr@fix": 4, "scratch": 1},
 		Focused:  map[string]float64{"gr@fix": 50, "scratch": 30},
 		Current:  "gr@fix",
-		Home:     ID("block:vim"),
+		Home:     "block:vim",
 		HomeDir:  "/src/gr/.worktrees/fix",
 		Statuses: []status.Status{working},
-		Screens:  map[string]int{"gr@fix": ID("block:vim"), "scratch": ID("block:x")},
-		Own:      map[int]bool{ID("block:side"): true, ID("block:form"): true},
+		Screens:  map[string]term.ID{"gr@fix": "block:vim", "scratch": "block:x"},
+		Own:      map[term.ID]bool{"block:side": true, "block:form": true},
 		Tabs: map[string][]kitty.SessionTab{
 			"gr@fix": {
-				{ID: ID("window:a"), Window: ID("block:vim"), Title: "main.go", Program: "nvim", Cwd: "/src/gr/.worktrees/fix"},
-				{ID: ID("window:b"), Window: ID("block:test"), Title: ""},
+				{ID: "window:a", Window: "block:vim", Title: "main.go", Program: "nvim", Cwd: "/src/gr/.worktrees/fix"},
+				{ID: "window:b", Window: "block:test", Title: ""},
 			},
-			"scratch": {{ID: ID("window:c"), Window: ID("block:x")}},
+			"scratch": {{ID: "window:c", Window: "block:x"}},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -111,28 +112,28 @@ func TestStateOfRex(t *testing.T) {
 
 func TestListTabsRex(t *testing.T) {
 	snap, st, focus := fixture()
-	osws := toKitty(snap, st, focus, "").data
-	// Seen from no block, the session focused last is the focused OS window.
-	if !osws[0].IsFocused || osws[1].IsFocused {
-		t.Errorf("focused: %v, %v; want the first", osws[0].IsFocused, osws[1].IsFocused)
+	ds := listingOf(snap, st, focus, "").snap.Displays
+	// Seen from no block, the session focused last is the focused display.
+	if !ds[0].Focused || ds[1].Focused {
+		t.Errorf("focused: %v, %v; want the first", ds[0].Focused, ds[1].Focused)
 	}
-	tab := osws[0].Tabs[0]
-	want := &kitty.Split{Horizontal: true, Bias: 0.2, One: &kitty.Split{Group: ID("block:side")}, Two: &kitty.Split{Horizontal: false, Bias: 0.7, One: &kitty.Split{Group: ID("block:vim")}, Two: &kitty.Split{Group: ID("block:sh")}}}
-	if !reflect.DeepEqual(tab.LayoutState.Pairs, want) {
-		t.Errorf("pairs:\n got %+v\nwant %+v", tab.LayoutState.Pairs, want)
+	tab := ds[0].Tabs[0]
+	want := &term.Split{Horizontal: true, Bias: 0.2, One: &term.Split{Group: "block:side"}, Two: &term.Split{Horizontal: false, Bias: 0.7, One: &term.Split{Group: "block:vim"}, Two: &term.Split{Group: "block:sh"}}}
+	if !reflect.DeepEqual(tab.Tree, want) {
+		t.Errorf("tree:\n got %+v\nwant %+v", tab.Tree, want)
 	}
-	if got := []any{tab.Layout, tab.TitleOverridden, tab.LayoutState.AllWindows.ActiveGroupIdx, len(tab.LayoutState.AllWindows.WindowGroups)}; !reflect.DeepEqual(got, []any{"splits", false, 1, 3}) {
+	if got := []any{tab.Layout, tab.TitleSet, tab.ActiveGroup, len(tab.Groups)}; !reflect.DeepEqual(got, []any{"splits", false, 1, 3}) {
 		t.Errorf("tab = %v", got)
 	}
-	if !osws[0].Tabs[1].TitleOverridden || osws[0].Tabs[1].Title != "tests" {
-		t.Errorf("second tab's title = %q, overridden %v", osws[0].Tabs[1].Title, osws[0].Tabs[1].TitleOverridden)
+	if !ds[0].Tabs[1].TitleSet || ds[0].Tabs[1].Title != "tests" {
+		t.Errorf("second tab's title = %q, set %v", ds[0].Tabs[1].Title, ds[0].Tabs[1].TitleSet)
 	}
 }
 
 // A session's blocks are its tabs' terminals, in order, those in floating layers too.
 func TestSessionBlocks(t *testing.T) {
 	snap, st, focus := fixture()
-	l := toKitty(snap, st, focus, "")
+	l := listingOf(snap, st, focus, "")
 	got := [][]ref{l.sessionBlocks("scratch"), l.sessionBlocks("nowhere")}
 	want := [][]ref{{{Session: "session:scratch", Window: "window:c", Block: "block:x", Layer: "layer:c"}}, nil}
 	if !reflect.DeepEqual(got, want) {
@@ -173,7 +174,7 @@ func TestSavedSession(t *testing.T) {
 	snap, st, focus := fixture()
 	st.Cwds = map[string]string{"block:sh": "/src/gr/.worktrees/fix"}
 	st.Envs = map[string][]string{"block:sh": {"KSPACES_SESSION=gr@fix"}}
-	l := toKitty(snap, st, focus, "")
+	l := listingOf(snap, st, focus, "")
 	resume := func(block string) []resumeRecord {
 		switch block {
 		case "block:vim":
@@ -300,21 +301,21 @@ func TestExeChanged(t *testing.T) {
 func TestClearedStatus(t *testing.T) {
 	snap, st, focus := fixture()
 	st.Cleared = map[string]map[string]time.Time{"block:sh": {"": time.Unix(100, 0)}}
-	got := []int{statuses(toKitty(snap, st, focus, ""))}
+	got := []int{statuses(listingOf(snap, st, focus, ""))}
 	snap[0].Blocks["block:sh"].Status.Records[0].UpdatedAt = time.Unix(101, 0)
-	got = append(got, statuses(toKitty(snap, st, focus, "")))
+	got = append(got, statuses(listingOf(snap, st, focus, "")))
 	if want := []int{0, 1}; !reflect.DeepEqual(got, want) {
 		t.Errorf("records shown %v, want %v", got, want)
 	}
 }
 
-// statuses is how many program status records l's windows have.
+// statuses is how many program status records l's panes have.
 func statuses(l listing) int {
 	n := 0
-	for _, osw := range l.data {
-		for _, tab := range osw.Tabs {
-			for _, w := range tab.Windows {
-				n += len(w.ProgramStatus)
+	for _, d := range l.snap.Displays {
+		for _, tab := range d.Tabs {
+			for _, p := range tab.Panes {
+				n += len(p.Statuses)
 			}
 		}
 	}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A detached session opens in its own place first: the worktree its tag names, else the deepest worktree
@@ -64,7 +65,7 @@ func TestOpenSessionActions(t *testing.T) {
 	fix := Worktree{Path: "/src/gr/.worktrees/fix", Session: "gr@fix"}
 	argv := []string{"mux", "attach", "a b"}
 	got := [][][]string{
-		stepArgs(openSessionActions(cfg, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, fix, argv, "/src/gr/web dir")),
+		stepArgs(openSessionActions(cfg, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, fix, argv, "/src/gr/web dir")),
 		stepArgs(openSessionActions(cfg, kitty.State{}, fix, argv, "")),
 		stepArgs(openSessionActions(cfg, kitty.State{}, Worktree{Path: "/src/gr", Session: "gr"}, argv, "")),
 		stepArgs(openSessionActions(cfg, kitty.State{}, Worktree{Session: "notes"}, argv, "")),

@@ -339,9 +339,9 @@ func rowKey(r spaces.Row) string {
 	}
 	switch {
 	case r.Tab != nil && r.Kept:
-		return fmt.Sprintf("kept:%s:%d", r.Worktree.Session, r.Tab.ID)
+		return fmt.Sprintf("kept:%s:%s", r.Worktree.Session, r.Tab.ID)
 	case r.Tab != nil:
-		return fmt.Sprintf("tab:%d", r.Tab.ID)
+		return "tab:" + r.Tab.ID
 	case r.HiddenWorktrees:
 		return spaces.HiddenWorktreesKey(r.Space.Root)
 	case r.Worktree != nil:

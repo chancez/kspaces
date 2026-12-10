@@ -56,7 +56,7 @@ KSPACES_SPACE_ID is the ID of the space a window kspaces opened was in when it o
 // file holds for its session's space, else, for a copy, the one its window was given, see placeVars.
 func currentSpace() (map[string]string, error) {
 	id := term.This()
-	if id == 0 {
+	if id == "" {
 		return nil, errors.New("not in a terminal window")
 	}
 	data, err := term.Current().Snapshot()
@@ -66,9 +66,9 @@ func currentSpace() (map[string]string, error) {
 	w, ok := data.Pane(id)
 	switch {
 	case !ok:
-		return nil, fmt.Errorf("the terminal has no window %d", id)
+		return nil, fmt.Errorf("the terminal has no window %s", id)
 	case w.Session == "":
-		return nil, fmt.Errorf("window %d is in no session", id)
+		return nil, fmt.Errorf("window %s is in no session", id)
 	}
 	host, session := spaces.SplitCopy(w.Session)
 	space, _, _ := strings.Cut(session, "@")

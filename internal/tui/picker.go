@@ -120,14 +120,14 @@ func spaceItems(snap spaces.Snapshot, rows []spaces.Row) pickItems {
 		icon, detail := []look.Span{look.NoMarker()}, r.Worktree.Branch
 		switch state := status.OfSession(snap.Kitty.Statuses, r.Worktree.Session); {
 		case r.Missing && state == "":
-			icon, detail = look.GoneMarker(snap.Kitty.Sessions[r.Worktree.Session] != 0), "gone"
+			icon, detail = look.GoneMarker(snap.Kitty.Sessions[r.Worktree.Session] != ""), "gone"
 		case r.Missing:
 			icon, detail = look.StateMarker(state), "gone"
 		case state != "":
 			icon = look.StateMarker(state)
 		case r.Worktree.Session == snap.Kitty.Current:
 			icon = look.CurrentMarker()
-		case snap.Kitty.Sessions[r.Worktree.Session] != 0:
+		case snap.Kitty.Sessions[r.Worktree.Session] != "":
 			icon = look.SessionMarker()
 		}
 		items = append(items, pickItem{text: joinDetail(name, detail), nameLen: len(name), icon: icon, row: r})
@@ -159,7 +159,7 @@ func paneItems(snap spaces.Snapshot, rows []spaces.Row, panes []spaces.Pane) pic
 			names[r.Worktree.Session] = rowName(snap, r)
 		}
 	}
-	states := map[int]string{}
+	states := map[term.ID]string{}
 	for _, s := range snap.Kitty.Statuses {
 		states[s.Window] = s.State
 	}
@@ -215,7 +215,7 @@ func joinDetail(name, detail string) string {
 
 type picker struct {
 	th    *look.Theme
-	self  int
+	self  term.ID
 	scope PickScope
 	snap  spaces.Snapshot
 	// kitty's windows, nil until loaded, and the other hosts, nil until they are.
@@ -236,13 +236,13 @@ type picker struct {
 	zones  map[string][]look.Zone
 	screen pickScreen
 	// getText fetches a window's screen, term.Current().ScreenText but in tests.
-	getText func(window int) (string, error)
+	getText func(window term.ID) (string, error)
 }
 
 // scopePlaceholders are the query's placeholder in each scope, by PickScope.
 var scopePlaceholders = [...]string{"space, worktree or status", "program, title or space", "space, status or program"}
 
-func newPicker(self int, scope PickScope) *picker {
+func newPicker(self term.ID, scope PickScope) *picker {
 	th := look.New(true)
 	input := newInput(th, th.SearchPrompt())
 	input.Focus()
@@ -345,7 +345,7 @@ func (m *picker) chooseItem(it pickItem, opts spaces.OpenOptions) tea.Cmd {
 	cfg, st := *m.snap.Config, m.snap.Kitty
 	// The picker's window has focus, so there is no window of the tab to hand back to: the tab's own
 	// window gets focus again when an overlay closes, and the popup gives it back from a panel.
-	st.Home = 0
+	st.Home = ""
 	m.choosing = true
 	var op spaces.PendingOp
 	if it.status == nil && it.pane == nil {

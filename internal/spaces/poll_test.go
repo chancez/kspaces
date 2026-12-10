@@ -36,7 +36,7 @@ func TestSharedView(t *testing.T) {
 		}}}),
 		KittyErr: "",
 	}
-	view := func(self int) Snapshot {
+	view := func(self term.ID) Snapshot {
 		snap := sh.View(self)
 		// The spaces' worktrees are the shared ones, not copies.
 		if &snap.Spaces[0].Worktrees[0] != &sh.Spaces[0].Worktrees[0] {
@@ -49,12 +49,12 @@ func TestSharedView(t *testing.T) {
 		{Name: "broken", Root: "/src/broken", Err: errors.New("not a git repository")},
 	}
 	common := kitty.State{
-		Sessions: map[string]int{"gr": 10, "gr@dev": 20}, Windows: map[string]int{"gr": 1, "gr@dev": 1},
+		Sessions: map[string]term.ID{"gr": "10", "gr@dev": "20"}, Windows: map[string]int{"gr": 1, "gr@dev": 1},
 		Focused: map[string]float64{"gr": 2, "gr@dev": 1},
-		Screens: map[string]int{"gr": 10, "gr@dev": 20}, Own: map[int]bool{11: true, 21: true},
-		Tabs: map[string][]kitty.SessionTab{"gr": {{ID: 1, Window: 10, Cwd: "/src/gr"}}, "gr@dev": {{ID: 2, Window: 20, Cwd: "/src/gr/dev"}}},
+		Screens: map[string]term.ID{"gr": "10", "gr@dev": "20"}, Own: map[term.ID]bool{"11": true, "21": true},
+		Tabs: map[string][]kitty.SessionTab{"gr": {{ID: "1", Window: "10", Cwd: "/src/gr"}}, "gr@dev": {{ID: "2", Window: "20", Cwd: "/src/gr/dev"}}},
 	}
-	want := func(current string, home int, dir string) Snapshot {
+	want := func(current string, home term.ID, dir string) Snapshot {
 		st := common
 		st.Current, st.Home, st.HomeDir = current, home, dir
 		return Snapshot{
@@ -66,14 +66,14 @@ func TestSharedView(t *testing.T) {
 			Order: Order{Mode: SortManual, Worktrees: map[string][]string{}, Groups: []string{"work", "home"}, Focused: st.Focused},
 		}
 	}
-	for self, w := range map[int]Snapshot{11: want("gr", 10, "/src/gr"), 21: want("gr@dev", 20, "/src/gr/dev")} {
+	for self, w := range map[term.ID]Snapshot{"11": want("gr", "10", "/src/gr"), "21": want("gr@dev", "20", "/src/gr/dev")} {
 		if got := view(self); !reflect.DeepEqual(got, w) {
-			t.Errorf("from %d:\n%#v\nwant\n%#v", self, got, w)
+			t.Errorf("from %s:\n%#v\nwant\n%#v", self, got, w)
 		}
 	}
 
 	// A config that could not be read is all there is to show.
-	if got, want := (Shared{Err: "kspaces.toml: unknown keys: space"}).View(11), (Snapshot{Err: errors.New("kspaces.toml: unknown keys: space")}); !reflect.DeepEqual(got, want) {
+	if got, want := (Shared{Err: "kspaces.toml: unknown keys: space"}).View("11"), (Snapshot{Err: errors.New("kspaces.toml: unknown keys: space")}); !reflect.DeepEqual(got, want) {
 		t.Errorf("broken config: %#v, want %#v", got, want)
 	}
 }
@@ -306,8 +306,8 @@ func TestPollerSessionsUsesPushed(t *testing.T) {
 // stubTerminal is a terminal other than kitty, kspaces running in none of its panes.
 type stubTerminal struct{ term.Terminal }
 
-func (stubTerminal) Self() term.ID { return 0 }
-func (stubTerminal) From() term.ID { return 0 }
+func (stubTerminal) Self() term.ID { return "" }
+func (stubTerminal) From() term.ID { return "" }
 
 // On a terminal other than kitty, which always has its default session, the default session is there to
 // open.
@@ -321,11 +321,11 @@ func TestViewDefaultOffKitty(t *testing.T) {
 		}
 		return out
 	}
-	got := [][]string{names(sh.View(0).Others)}
+	got := [][]string{names(sh.View("").Others)}
 	prev := term.Current()
 	term.Use(stubTerminal{})
 	defer term.Use(prev)
-	got = append(got, names(sh.View(0).Others))
+	got = append(got, names(sh.View("").Others))
 	if want := [][]string{nil, {"default"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("others %q, want %q", got, want)
 	}

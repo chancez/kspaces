@@ -47,7 +47,7 @@ func typeInto(m tea.Model, s string) {
 // the query is typed, with the matched characters highlighted. Tall enough that the preview below leaves
 // the list room for every entry.
 func TestPicker(t *testing.T) {
-	m := newPicker(0, ScopeSpaces)
+	m := newPicker("", ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 26})
 	m.Update(fixture(time.Now()))
 	got := pickerScreen(m)[1:12]
@@ -114,7 +114,7 @@ func down(m tea.Model, n int) {
 // A wide picker has the preview of the cursor's entry beside the list: a status entry as the sidebar's
 // opened entry, a worktree's space, path, branch, session, windows, saved file and statuses.
 func TestPickerPreviewBeside(t *testing.T) {
-	m := newPicker(0, ScopeSpaces)
+	m := newPicker("", ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 16})
 	m.Update(previewFixture())
 	// The list takes 48 cells, then a space, the rule and a space.
@@ -181,7 +181,7 @@ func TestPickerPreviewBeside(t *testing.T) {
 // A narrow picker has the preview below the list, ten rows high whatever the entry, and none when that
 // would leave the list too few rows.
 func TestPickerPreviewBelow(t *testing.T) {
-	m := newPicker(0, ScopeSpaces)
+	m := newPicker("", ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 26})
 	m.Update(previewFixture())
 	screen := func(preview ...string) []string {
@@ -261,7 +261,7 @@ func TestPickerPreviewBelow(t *testing.T) {
 // The preview of a main worktree has its root in full, of a session in no space no path or branch, and
 // without a sessions directory it says so for the saved file.
 func TestPickerPreviewKinds(t *testing.T) {
-	m := newPicker(0, ScopeSpaces)
+	m := newPicker("", ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 26})
 	m.Update(fixture(time.Now()))
 	text := func() []string {
@@ -581,14 +581,14 @@ func TestFormButtons(t *testing.T) {
 // The windows scope lists every window by what runs in it, the one the picker is for last; shift+tab and
 // a click on the strip list another scope.
 func TestPickerWindows(t *testing.T) {
-	m := newPicker(0, ScopeWindows)
+	m := newPicker("", ScopeWindows)
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 8})
 	m.Update(fixture(time.Now()))
 	m.Update(panesMsg{panes: []spaces.Pane{
-		{Window: 11, Session: "gr@dev", Title: "~/src/gr", FocusedAt: 9},
-		{Window: 20, Session: "gr@dev", Title: "claude", Program: "claude", FocusedAt: 8},
-		{Window: 10, Session: "gr", Title: "nvim main.go", Program: "nvim main.go", FocusedAt: 5},
-		{Window: 30, Tab: "notes", Title: "top", Program: "htop"},
+		{Window: "11", Session: "gr@dev", Title: "~/src/gr", FocusedAt: 9},
+		{Window: "20", Session: "gr@dev", Title: "claude", Program: "claude", FocusedAt: 8},
+		{Window: "10", Session: "gr", Title: "nvim main.go", Program: "nvim main.go", FocusedAt: 5},
+		{Window: "30", Tab: "notes", Title: "top", Program: "htop"},
 	}})
 	want := []string{
 		pickHeaderFor("program, title or space", 60),
@@ -640,8 +640,8 @@ func TestPickerWindows(t *testing.T) {
 		details = append(details, strings.TrimRight(ansi.Strip(m.th.Render(look.Plain, l...)), " "))
 	}
 	wantDetails := []string{"gr", "", "session  gr", "tab      untitled", "title    nvim main.go", "runs     nvim main.go", "cwd      unknown"}
-	if !reflect.DeepEqual(details, wantDetails) || m.screenWindow() != 10 {
-		t.Errorf("preview of gr's nvim: screen of %d,\n%q\nwant\n%q", m.screenWindow(), details, wantDetails)
+	if !reflect.DeepEqual(details, wantDetails) || m.screenWindow() != "10" {
+		t.Errorf("preview of gr's nvim: screen of %s,\n%q\nwant\n%q", m.screenWindow(), details, wantDetails)
 	}
 }
 
@@ -650,7 +650,7 @@ func TestPickerWindows(t *testing.T) {
 // names each window after its host, as the spaces scope does, whether or not the host loaded. Another host's row offers
 // only what acts on kitty here.
 func TestPickerOtherHosts(t *testing.T) {
-	m := newPicker(0, ScopeSpaces)
+	m := newPicker("", ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 40})
 	snap := fixture(time.Now())
 	cfg := *snap.Config
@@ -659,9 +659,9 @@ func TestPickerOtherHosts(t *testing.T) {
 	m.Update(snap)
 	m.Update(remotesMsg{views: remoteFixture().Remotes})
 	m.Update(panesMsg{panes: []spaces.Pane{
-		{Window: 11, Session: "gr@dev", FocusedAt: 9},
-		{Window: 40, Session: "white:homelab@dns", Program: "nvim", FocusedAt: 8},
-		{Window: 41, Session: "dune:far", Program: "htop", FocusedAt: 7},
+		{Window: "11", Session: "gr@dev", FocusedAt: 9},
+		{Window: "40", Session: "white:homelab@dns", Program: "nvim", FocusedAt: 8},
+		{Window: "41", Session: "dune:far", Program: "htop", FocusedAt: 7},
 	}})
 	texts := func() []string {
 		var out []string
@@ -708,7 +708,7 @@ func TestPickerOtherHosts(t *testing.T) {
 // Another host's copy opens with the layout its host keeps rather than a default layout here, so neither
 // its menu nor shift+enter offers opening it without one.
 func TestPickerOtherHostNoPlainOpen(t *testing.T) {
-	m := newPicker(0, ScopeSpaces)
+	m := newPicker("", ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 40})
 	snap := fixture(time.Now())
 	cfg := testLayouts(t)
@@ -733,7 +733,7 @@ func TestPickerOtherHostNoPlainOpen(t *testing.T) {
 // forms, as in the sidebar.
 func TestPickerOtherHostBusy(t *testing.T) {
 	calls := fakeKittenCalls(t)
-	m := newPicker(0, ScopeSpaces)
+	m := newPicker("", ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 40})
 	m.Update(fixture(time.Now()))
 	views := remoteFixture().Remotes

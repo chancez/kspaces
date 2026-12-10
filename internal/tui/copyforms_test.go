@@ -258,7 +258,7 @@ func TestCopyRemoveForm(t *testing.T) {
 	wt := spaces.Worktree{Path: "/home/me/homelab/.worktrees/dns", Branch: "me/dns", Session: "white:homelab@dns", Host: "white"}
 	var did []string
 	form := func(changes int) *copyRemoveForm {
-		f := &copyRemoveForm{th: newSidebar(0).th, host: "white", wt: wt, changes: changes,
+		f := &copyRemoveForm{th: newSidebar("").th, host: "white", wt: wt, changes: changes,
 			end: func(session string) error { did = append(did, "end "+session); return nil },
 			remove: func(path string, opts spaces.RemoveOptions) error {
 				did = append(did, "remove "+path+" "+map[bool]string{true: "force", false: "keep"}[opts.Force]+" "+map[bool]string{true: "branch", false: "no branch"}[opts.DeleteBranch])

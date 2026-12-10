@@ -18,14 +18,14 @@ import (
 
 // node is a splits tree with its biases in whole percent, for comparing a tree with the one built back.
 type node struct {
-	Group      int
+	Group      term.ID
 	Horizontal bool
 	Bias       int
 	One, Two   *node
 }
 
 // normal is s as a node, its groups renamed by rename; a pair with one side is that side.
-func normal(s *term.Split, rename func(int) int) *node {
+func normal(s *term.Split, rename func(term.ID) term.ID) *node {
 	switch {
 	case s == nil:
 		return nil
@@ -47,8 +47,8 @@ func splitKitty(t *testing.T, calls [][]string) *term.Split {
 	t.Helper()
 	var root *term.Split
 	id := 10
-	var parent func(s *term.Split, win int) *term.Split
-	parent = func(s *term.Split, win int) *term.Split {
+	var parent func(s *term.Split, win term.ID) *term.Split
+	parent = func(s *term.Split, win term.ID) *term.Split {
 		if s == nil || s.IsGroup() {
 			return nil
 		}
@@ -74,21 +74,21 @@ func splitKitty(t *testing.T, calls [][]string) *term.Split {
 			}
 		}
 		if opts["type"] == "tab" {
-			root = &term.Split{Horizontal: true, Bias: 0.5, One: &term.Split{Group: id}}
+			root = &term.Split{Horizontal: true, Bias: 0.5, One: &term.Split{Group: strconv.Itoa(id)}}
 			continue
 		}
-		next, _ := strconv.Atoi(strings.TrimPrefix(opts["next-to"], "id:"))
+		next := strings.TrimPrefix(opts["next-to"], "id:")
 		bias, _ := strconv.Atoi(opts["bias"])
 		p := parent(root, next)
 		if p == nil {
-			t.Fatalf("no window %d to split in %v", next, calls)
+			t.Fatalf("no window %s to split in %v", next, calls)
 		}
 		h := opts["location"] == "vsplit"
 		final := p
 		if p.Two == nil {
-			p.Horizontal, p.Two = h, &term.Split{Group: id}
+			p.Horizontal, p.Two = h, &term.Split{Group: strconv.Itoa(id)}
 		} else {
-			final = &term.Split{Horizontal: h, One: &term.Split{Group: next}, Two: &term.Split{Group: id}}
+			final = &term.Split{Horizontal: h, One: &term.Split{Group: next}, Two: &term.Split{Group: strconv.Itoa(id)}}
 			if p.One.IsGroup() && p.One.Group == next {
 				p.One = final
 			} else {
@@ -125,35 +125,35 @@ func kittyTabs(t *testing.T, data string) []term.Tab {
 func TestSplitPanes(t *testing.T) {
 	for _, c := range []struct {
 		name, tree string
-		groups     []int
+		groups     []term.ID
 		panes      []config.Pane
 	}{
-		{"one window", `{"one": 5}`, []int{5}, []config.Pane{{}}},
+		{"one window", `{"one": 5}`, []term.ID{"5"}, []config.Pane{{}}},
 		{
 			// claude, gr right of it at 35%, a shell below claude at 30%: kitty's tree for the agent layout.
 			"right then below", `{"bias": 0.65, "one": {"bias": 0.7, "horizontal": false, "one": 1, "two": 3}, "two": 2}`,
-			[]int{1, 2, 3},
+			[]term.ID{"1", "2", "3"},
 			[]config.Pane{{}, {Split: "right", Of: 1, Size: 35}, {Split: "below", Of: 1, Size: 30}},
 		},
 		{
 			"left-right inside top-bottom", `{"horizontal": false, "bias": 0.6, "one": {"bias": 0.25, "one": 4, "two": 7}, "two": {"one": 9, "two": 2}}`,
-			[]int{4, 9, 7, 2},
+			[]term.ID{"4", "9", "7", "2"},
 			[]config.Pane{{}, {Split: "below", Of: 1, Size: 40}, {Split: "right", Of: 1, Size: 75}, {Split: "right", Of: 2, Size: 50}},
 		},
 		{
 			"three levels", `{"bias": 0.3, "one": 1, "two": {"horizontal": false, "bias": 0.55, "one": {"bias": 0.333, "one": 2, "two": 3}, "two": {"horizontal": false, "one": 4, "two": {"bias": 0.8, "one": 5, "two": 6}}}}`,
-			[]int{1, 2, 4, 3, 5, 6},
+			[]term.ID{"1", "2", "4", "3", "5", "6"},
 			[]config.Pane{
 				{}, {Split: "right", Of: 1, Size: 70}, {Split: "below", Of: 2, Size: 45}, {Split: "right", Of: 2, Size: 67},
 				{Split: "below", Of: 3, Size: 50}, {Split: "right", Of: 5, Size: 20},
 			},
 		},
 		{"extreme biases", `{"bias": 0.999, "one": 1, "two": {"horizontal": false, "bias": 0.001, "one": 2, "two": 3}}`,
-			[]int{1, 2, 3}, []config.Pane{{}, {Split: "right", Of: 1, Size: 1}, {Split: "below", Of: 2, Size: 99}}},
+			[]term.ID{"1", "2", "3"}, []config.Pane{{}, {Split: "right", Of: 1, Size: 1}, {Split: "below", Of: 2, Size: 99}}},
 	} {
 		tree := decodeSplit(t, c.tree)
 		// As capturing a tab does, a pair with one window is that window.
-		groups, panes := splitPanes(prune(tree, func(int) bool { return true }))
+		groups, panes := splitPanes(prune(tree, func(term.ID) bool { return true }))
 		if !reflect.DeepEqual(groups, c.groups) || !reflect.DeepEqual(panes, c.panes) {
 			t.Errorf("%s:\ngot  %v %+v\nwant %v %+v", c.name, groups, panes, c.groups, c.panes)
 			continue
@@ -169,8 +169,8 @@ func TestSplitPanes(t *testing.T) {
 		if err := buildLayout(cfg, kitty.State{}, Space{Name: "gr", Root: "/src/gr"}, Worktree{Path: "/src/gr", Session: "gr"}, lr, k); err != nil {
 			t.Fatal(err)
 		}
-		built := normal(splitKitty(t, k.calls), func(id int) int { return groups[id-11] })
-		if want := normal(tree, func(g int) int { return g }); !reflect.DeepEqual(built, want) {
+		built := normal(splitKitty(t, k.calls), func(id term.ID) term.ID { n, _ := strconv.Atoi(id); return groups[n-11] })
+		if want := normal(tree, func(g term.ID) term.ID { return g }); !reflect.DeepEqual(built, want) {
 			t.Errorf("%s: built back as\n%s\nwant\n%s", c.name, show(built), show(want))
 		}
 	}
@@ -242,10 +242,10 @@ func decodeTab(t *testing.T, s string) term.Tab {
 // windows in order.
 func TestCaptureTab(t *testing.T) {
 	wt := Worktree{Path: "/src/gr/.worktrees/fix", Branch: "pr/me/fix", Session: "gr@fix"}
-	shows := map[int]ProviderSession{
-		1: {Name: "c1", Command: "claude", Cwd: "/src/gr/.worktrees/fix"},
-		2: {Name: "c2", Command: "gr --watch", Cwd: "/src/gr/.worktrees/fix"},
-		3: {Name: "c3", Cwd: "/src/gr/.worktrees/fix/docs"},
+	shows := map[term.ID]ProviderSession{
+		"1": {Name: "c1", Command: "claude", Cwd: "/src/gr/.worktrees/fix"},
+		"2": {Name: "c2", Command: "gr --watch", Cwd: "/src/gr/.worktrees/fix"},
+		"3": {Name: "c3", Cwd: "/src/gr/.worktrees/fix/docs"},
 	}
 	got := []CapturedTab{captureTab(decodeTab(t, agentTab), wt, shows), captureTab(decodeTab(t, watchTab), wt, shows)}
 	want := []CapturedTab{
@@ -331,17 +331,17 @@ func TestDetect(t *testing.T) {
 // even as kspaces' own, else the one focused most recently.
 func TestSessionTabs(t *testing.T) {
 	tabs := []term.Tab{
-		{ID: 1, Panes: []term.Pane{{ID: 1, Session: "gr", FocusedAt: 5}}},
-		{ID: 2, Panes: []term.Pane{{ID: 2, Session: "kitty", FocusedAt: 9}}},
-		{ID: 3, Panes: []term.Pane{{ID: 3, Session: "gr", FocusedAt: 7}, {ID: 4, Session: "gr", Vars: map[string]string{"kspaces": "1"}, Own: true}}},
-		{ID: 4, Panes: []term.Pane{{ID: 5, Session: "gr", Vars: map[string]string{"kspaces": "1"}, Own: true}}},
+		{ID: "1", Panes: []term.Pane{{ID: "1", Session: "gr", FocusedAt: 5}}},
+		{ID: "2", Panes: []term.Pane{{ID: "2", Session: "kitty", FocusedAt: 9}}},
+		{ID: "3", Panes: []term.Pane{{ID: "3", Session: "gr", FocusedAt: 7}, {ID: "4", Session: "gr", Vars: map[string]string{"kspaces": "1"}, Own: true}}},
+		{ID: "4", Panes: []term.Pane{{ID: "5", Session: "gr", Vars: map[string]string{"kspaces": "1"}, Own: true}}},
 	}
 	type result struct {
-		IDs  []int
+		IDs  []term.ID
 		This int
 	}
 	var got []result
-	for _, self := range []int{1, 4, 2, 0} {
+	for _, self := range []term.ID{"1", "4", "2", ""} {
 		out, this := sessionTabs(tabs, "gr", self)
 		r := result{This: this}
 		for _, tab := range out {
@@ -349,7 +349,7 @@ func TestSessionTabs(t *testing.T) {
 		}
 		got = append(got, r)
 	}
-	want := []result{{[]int{1, 3}, 0}, {[]int{1, 3}, 1}, {[]int{1, 3}, 1}, {[]int{1, 3}, 1}}
+	want := []result{{[]term.ID{"1", "3"}, 0}, {[]term.ID{"1", "3"}, 1}, {[]term.ID{"1", "3"}, 1}, {[]term.ID{"1", "3"}, 1}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)
 	}

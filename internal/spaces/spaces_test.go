@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 func TestWorktreeSessions(t *testing.T) {
@@ -236,7 +238,7 @@ func TestPlaceSessions(t *testing.T) {
 		}},
 		{Name: "broken", Err: errors.New("not a git repository")},
 	}
-	open := map[string]int{"gr": 1, "default": 2, "scratch": 3, "gr@gone": 4, "broken@x": 5, "nope@x": 6}
+	open := map[string]term.ID{"gr": "1", "default": "2", "scratch": "3", "gr@gone": "4", "broken@x": "5", "nope@x": "6"}
 	saved := []string{"default", "gr@dev", "old", "gr@saved", "gr@gone", "gr@"}
 
 	got := placeSessions(spaces, open, saved, nil)
@@ -264,7 +266,7 @@ func TestMissingRows(t *testing.T) {
 		{Path: "/src/gr", Branch: "main", Session: "gr"},
 		{Path: "/src/gr/.worktrees/dev", Branch: "dev", Session: "gr@dev"},
 	}}}
-	open := map[string]int{"gr": 1, "gr@open": 2, "kitty@x": 3, "default": 4}
+	open := map[string]term.ID{"gr": "1", "gr@open": "2", "kitty@x": "3", "default": "4"}
 	others := placeSessions(spaces, open, []string{"gr@saved", "default"}, nil)
 	gr := &spaces[0]
 	got := BuildRows(others, spaces, nil, nil, Order{})
@@ -315,7 +317,7 @@ func TestOpenActions(t *testing.T) {
 		}
 	}
 	cfg := config.Config{Launch: []string{"launch"}, SessionsDir: dir}
-	st := kitty.State{Sessions: map[string]int{"gr@fix": 7}}
+	st := kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}
 	file := func(name string) string { return filepath.Join(dir, name+".kitty-session") }
 	newTab := func(cwd, session string, vars ...string) []string {
 		return append([]string{"launch", "--type=tab", "--cwd=" + cwd, "--add-to-session=" + session}, vars...)
@@ -365,7 +367,7 @@ func TestOpenInOrder(t *testing.T) {
 	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}, "nas": {}}}
 	snap := Snapshot{Config: &cfg,
 		Spaces: []Space{{Name: "gr", Root: "/src/gr", Worktrees: []Worktree{{Path: "/src/gr", Session: "gr"}, {Path: "/src/gr/.worktrees/dev", Session: "gr@dev"}}}},
-		Kitty:  kitty.State{Sessions: map[string]int{"gr@dev": 1, "white:x@y": 1, "nas:a": 2, "white:b": 1}}}
+		Kitty:  kitty.State{Sessions: map[string]term.ID{"gr@dev": "1", "white:x@y": "1", "nas:a": "2", "white:b": "1"}}}
 	want := []Worktree{
 		{Path: "/src/gr/.worktrees/dev", Session: "gr@dev"},
 		{Session: "nas:a", Host: "nas"},
@@ -382,37 +384,37 @@ func TestOpenInOrder(t *testing.T) {
 func TestAttentionStep(t *testing.T) {
 	at := func(min int) time.Time { return time.Unix(int64(min)*60, 0) }
 	statuses := []status.Status{
-		{Window: 1, Record: status.Record{State: "done", Since: at(5)}},
-		{Window: 2, Record: status.Record{State: "working", Since: at(9)}},
-		{Window: 3, Record: status.Record{State: "error", Since: at(1)}},
-		{Window: 4, Record: status.Record{State: "blocked", Since: at(2)}},
-		{Window: 5, Record: status.Record{State: "idle", Since: at(9)}},
-		{Window: 6, Record: status.Record{State: "done", Since: at(7)}},
-		{Window: 7, Record: status.Record{State: "blocked", Since: at(3)}},
+		{Window: "1", Record: status.Record{State: "done", Since: at(5)}},
+		{Window: "2", Record: status.Record{State: "working", Since: at(9)}},
+		{Window: "3", Record: status.Record{State: "error", Since: at(1)}},
+		{Window: "4", Record: status.Record{State: "blocked", Since: at(2)}},
+		{Window: "5", Record: status.Record{State: "idle", Since: at(9)}},
+		{Window: "6", Record: status.Record{State: "done", Since: at(7)}},
+		{Window: "7", Record: status.Record{State: "blocked", Since: at(3)}},
 	}
-	var order []int
+	var order []term.ID
 	for _, s := range Attention(statuses) {
 		order = append(order, s.Window)
 	}
-	if want := []int{7, 4, 3, 6, 1}; !reflect.DeepEqual(order, want) {
+	if want := []term.ID{"7", "4", "3", "6", "1"}; !reflect.DeepEqual(order, want) {
 		t.Errorf("order %v, want %v", order, want)
 	}
-	step := func(current, delta int) int {
+	step := func(current term.ID, delta int) term.ID {
 		s, ok := attentionStep(statuses, current, delta)
 		if !ok {
-			return 0
+			return ""
 		}
 		return s.Window
 	}
-	got := []int{step(7, 1), step(3, 1), step(1, 1), step(7, -1), step(2, 1), step(2, -1), step(0, 1)}
-	if want := []int{4, 6, 7, 1, 7, 1, 7}; !reflect.DeepEqual(got, want) {
+	got := []term.ID{step("7", 1), step("3", 1), step("1", 1), step("7", -1), step("2", 1), step("2", -1), step("", 1)}
+	if want := []term.ID{"4", "6", "7", "1", "7", "1", "7"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("steps %v, want %v", got, want)
 	}
 	// Nothing to attend to: working and idle only, or no statuses at all.
-	if _, ok := attentionStep(statuses[1:2], 2, 1); ok {
+	if _, ok := attentionStep(statuses[1:2], "2", 1); ok {
 		t.Error("a working window needs me")
 	}
-	if _, ok := attentionStep(nil, 0, -1); ok {
+	if _, ok := attentionStep(nil, "", -1); ok {
 		t.Error("no statuses gave a window")
 	}
 }
@@ -488,14 +490,14 @@ func TestWithTabs(t *testing.T) {
 		{Name: "kitty", Root: "/src/kitty", Worktrees: []Worktree{{Session: "kitty", Path: "/src/kitty"}}},
 	}
 	two := func(id int) []kitty.SessionTab {
-		return []kitty.SessionTab{{ID: id, Title: "a"}, {ID: id + 1, Title: "b"}}
+		return []kitty.SessionTab{{ID: strconv.Itoa(id), Title: "a"}, {ID: strconv.Itoa(id + 1), Title: "b"}}
 	}
-	tabs := map[string][]kitty.SessionTab{"gr": two(1), "gr@dev": two(3), "gr@gone": two(5), "docs": two(7), "kitty": {{ID: 9}}}
+	tabs := map[string][]kitty.SessionTab{"gr": two(1), "gr@dev": two(3), "gr@gone": two(5), "docs": two(7), "kitty": {{ID: "9"}}}
 	rows := WithTabs(BuildRows(nil, spaces, map[string]bool{"/src/docs": true}, nil, Order{}), tabs, nil, func(s string) bool { return s == "gr@dev" })
 	var got []string
 	for _, r := range rows {
 		if r.Tab != nil {
-			got = append(got, fmt.Sprintf("  tab %d %s", r.Tab.ID, r.Worktree.Session))
+			got = append(got, fmt.Sprintf("  tab %s %s", r.Tab.ID, r.Worktree.Session))
 			continue
 		}
 		got = append(got, rowNames([]Row{r})...)
@@ -526,7 +528,7 @@ func TestKeptTabs(t *testing.T) {
 		KeptTabs(v, "nas", "white:homelab", sessions),
 	}
 	want := [][]kitty.SessionTab{
-		{{ID: 0, Title: "logs", Program: "tail", Cwd: "/srv"}, {ID: 1, Title: "nvim main.go", Program: "nvim", Cwd: "/home/me"}, {ID: 2, Title: "tab 3"}},
+		{{ID: "0", Index: 0, Title: "logs", Program: "tail", Cwd: "/srv"}, {ID: "1", Index: 1, Title: "nvim main.go", Program: "nvim", Cwd: "/home/me"}, {ID: "2", Index: 2, Title: "tab 3"}},
 		nil,
 		nil,
 	}
@@ -540,7 +542,7 @@ func TestKeptTabs(t *testing.T) {
 	for _, r := range WithTabs(BuildRows(nil, space, nil, nil, Order{}), nil, kept, func(string) bool { return false }) {
 		rows = append(rows, fmt.Sprint(r.Worktree.Session, " kept=", r.Kept, " tab=", r.Tab != nil))
 	}
-	open := WithTabs(BuildRows(nil, space, nil, nil, Order{}), map[string][]kitty.SessionTab{"white:homelab": {{ID: 9}}}, kept, func(string) bool { return false })
+	open := WithTabs(BuildRows(nil, space, nil, nil, Order{}), map[string][]kitty.SessionTab{"white:homelab": {{ID: "9"}}}, kept, func(string) bool { return false })
 	if want := []string{"white:homelab kept=false tab=false", "white:homelab kept=true tab=true", "white:homelab kept=true tab=true", "white:homelab kept=true tab=true"}; !reflect.DeepEqual(rows, want) || len(open) != 2 || open[1].Kept {
 		t.Errorf("rows %q, open %+v", rows, open)
 	}

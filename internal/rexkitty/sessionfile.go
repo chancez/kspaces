@@ -14,6 +14,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/rex"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A session file is what kitty's session saver writes, so a session kspaces keeps opens again: kspaces
@@ -168,8 +169,8 @@ func savedNodeOf(n *rex.Node, blocks []rex.Block, st store, l listing, resume fu
 		}
 	}
 	b.Cwd, b.Env = st.Cwds[n.BlockID], st.Envs[n.BlockID]
-	if osw := l.window(n.BlockID); osw != nil && osw.Cwd != "" {
-		b.Cwd = osw.Cwd
+	if p, ok := l.pane(n.BlockID); ok && p.Cwd != "" {
+		b.Cwd = p.Cwd
 	}
 	for _, r := range resume(n.BlockID) {
 		if !r.Chosen || len(r.Command) == 0 {
@@ -193,20 +194,8 @@ func savedNodeOf(n *rex.Node, blocks []rex.Block, st store, l listing, resume fu
 	return &savedNode{Block: b}
 }
 
-// window is the kitty window of the block id in the listing, nil when it is not there.
-func (l listing) window(id string) *kitty.Window {
-	n := ID(id)
-	for i := range l.data {
-		for j := range l.data[i].Tabs {
-			for k := range l.data[i].Tabs[j].Windows {
-				if w := &l.data[i].Tabs[j].Windows[k]; w.ID == n {
-					return w
-				}
-			}
-		}
-	}
-	return nil
-}
+// pane is the pane of the block id in the listing, false when it is not there.
+func (l listing) pane(id string) (term.Pane, bool) { return l.snap.Pane(id) }
 
 // writeSessionFile writes s to path, whole or not at all: the rex line, then a tab's new_tab line and a
 // launch line for each of its blocks.

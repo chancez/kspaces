@@ -58,7 +58,7 @@ func (t times) since(r Record) time.Time {
 
 // Status is the most urgent program status of one window, and the window's other records.
 type Status struct {
-	Window  int
+	Window  string
 	Session string
 	// The window's title, for telling apart several windows of one session.
 	WindowTitle string
@@ -71,7 +71,7 @@ type Status struct {
 // OfWindow picks the most urgent record of a window, or reports false when it has none. Idle records
 // count: a program that reports idle is waiting for its next task. vars are the window's user variables,
 // where AtVar is.
-func OfWindow(id int, session, title string, vars map[string]string, records []Record) (Status, bool) {
+func OfWindow(id string, session, title string, vars map[string]string, records []Record) (Status, bool) {
 	var at times
 	if raw := vars[AtVar]; raw != "" {
 		// Times are a nicety: without them the entry just shows no age.

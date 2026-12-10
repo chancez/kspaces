@@ -26,7 +26,7 @@ func newWorktreePanel(t *testing.T) *popup {
 	gittest.Isolate(t)
 	root := t.TempDir()
 	space := spaces.Space{Name: "gr", Root: root, Worktrees: []spaces.Worktree{{Path: root, Branch: "main", Session: "gr"}}}
-	p, _ := stubPopup(newForm(config.Config{Worktrees: config.Worktrees{Dir: ".worktrees", BranchPrefix: "pr/me"}}, space), 11, false)
+	p, _ := stubPopup(newForm(config.Config{Worktrees: config.Worktrees{Dir: ".worktrees", BranchPrefix: "pr/me"}}, space), "11", false)
 	p.Update(tea.WindowSizeMsg{Width: 90, Height: 24})
 	return p
 }
@@ -86,7 +86,7 @@ func TestFormInOverlay(t *testing.T) {
 	root := t.TempDir()
 	space := spaces.Space{Name: "gr", Root: root, Worktrees: []spaces.Worktree{{Path: root, Branch: "main", Session: "gr"}}}
 	f := newForm(config.Config{Worktrees: config.Worktrees{Dir: ".worktrees", BranchPrefix: "pr/me"}}, space)
-	p, _ := stubPopup(f, 0, false)
+	p, _ := stubPopup(f, "", false)
 	p.Update(tea.WindowSizeMsg{Width: 90, Height: 24})
 	if got, want := p.View().Content, f.View().Content; got != want {
 		t.Errorf("overlay:\n%s\nwant\n%s", got, want)
@@ -95,8 +95,8 @@ func TestFormInOverlay(t *testing.T) {
 
 // The picker lays itself out inside the border, a cell in from its sides, filling it.
 func TestPickerInPanelFrame(t *testing.T) {
-	m := newPicker(0, ScopeSpaces)
-	p, _ := stubPopup(m, 11, false)
+	m := newPicker("", ScopeSpaces)
+	p, _ := stubPopup(m, "11", false)
 	p.Update(tea.WindowSizeMsg{Width: 120, Height: 32})
 	p.Update(fixture(time.Now()))
 	if m.width != 116 || m.height != 30 {

@@ -13,7 +13,7 @@ func TestSpecOf(t *testing.T) {
 	t.Setenv("KSPACES_TEST_HOME", "/home/me")
 	got := []launchSpec{
 		specOf(term.Launch{
-			Place: term.PlaceSplit, Anchor: 7, Side: term.SideBelow, Size: 30, Cwd: "/src/gr", Session: "gr@dev",
+			Place: term.PlaceSplit, Anchor: "7", Side: term.SideBelow, Size: 30, Cwd: "/src/gr", Session: "gr@dev",
 			Vars: []string{"kspaces_space=gr", "kspaces_worktree=dev"}, Env: []string{"HOME=$KSPACES_TEST_HOME"},
 			Argv: []string{"make", "test"}, Hold: true, KeepFocus: true, Via: []string{"launch"},
 		}),
@@ -37,9 +37,9 @@ func TestSpecOf(t *testing.T) {
 func TestPopupSpec(t *testing.T) {
 	argv := []string{"kspaces", "new", "/src/gr"}
 	got := []launchSpec{
-		popupSpec(term.Popup{Panel: true, Columns: 80, Lines: 20}, 7, "kspaces_form", argv),
-		popupSpec(term.Popup{Float: true, Size: "60%x50%"}, 7, "kspaces_form", argv),
-		popupSpec(term.Popup{Panel: true}, 0, "kspaces_picker", argv),
+		popupSpec(term.Popup{Panel: true, Columns: 80, Lines: 20}, "7", "kspaces_form", argv),
+		popupSpec(term.Popup{Float: true, Size: "60%x50%"}, "7", "kspaces_form", argv),
+		popupSpec(term.Popup{Panel: true}, "", "kspaces_picker", argv),
 	}
 	want := []launchSpec{
 		{Type: "os-panel", Columns: 80, Lines: 20, Vars: map[string]string{"kspaces_form": "1", "kspaces_popup": "1"}, Env: []string{"KSPACES_FROM=7"}, Argv: argv},

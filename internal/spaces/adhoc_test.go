@@ -76,7 +76,7 @@ func TestKeptSpacesListed(t *testing.T) {
 		AdHoc:  []KeptSpace{{Name: "scratch", Dir: "/tmp/scratch", Group: "home"}, {Root: "/src/gr", Group: "work", Hidden: true, HiddenWorktrees: []string{"old"}}, {Name: "notes", Hidden: true}},
 		Groups: []string{"home", "work"},
 	}
-	snap := sh.View(0)
+	snap := sh.View("")
 	got := []any{snap.Spaces, snap.Others, snap.Order.Groups}
 	want := []any{[]Space{
 		{Name: "docs", Root: "/src/docs"},

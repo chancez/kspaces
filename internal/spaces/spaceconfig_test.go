@@ -127,7 +127,7 @@ func TestBrokenSpaceFile(t *testing.T) {
 	if !reflect.DeepEqual(sh.Spaces, want) {
 		t.Errorf("spaces:\n%#v\nwant\n%#v", sh.Spaces, want)
 	}
-	if got := sh.View(0).Spaces[0].ConfigErr; !reflect.DeepEqual(got, errors.New(want[0].ConfigErr)) {
+	if got := sh.View("").Spaces[0].ConfigErr; !reflect.DeepEqual(got, errors.New(want[0].ConfigErr)) {
 		t.Errorf("seen from a sidebar: %v", got)
 	}
 }

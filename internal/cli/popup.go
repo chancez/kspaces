@@ -14,8 +14,8 @@ import (
 
 // fromFlag is the --from of a command whose form a kspaces.conf action opens, as pick's is, with the
 // --size of its panel.
-func (a *app) fromFlag(cmd *cobra.Command, from *int, what string) {
-	cmd.Flags().IntVar(from, "from", 0, "open the form for kitty window `WINDOW`, in a popup, for "+what)
+func (a *app) fromFlag(cmd *cobra.Command, from *term.ID, what string) {
+	cmd.Flags().StringVar(from, "from", "", "open the form for kitty window `WINDOW`, in a popup, for "+what)
 	a.sizeFlag(cmd)
 }
 
@@ -35,7 +35,7 @@ func (a *app) sized(cfg config.Config) config.Config {
 // popupFor runs open, which opens a form in a popup, for kitty window from, as a command's --from asks.
 // Run by kitty with no window, it shows an error in kitty, and a note that the popup is an overlay goes
 // to kitty's log.
-func (a *app) popupFor(from int, open func(config.Config, kitty.State) error) error {
+func (a *app) popupFor(from term.ID, open func(config.Config, kitty.State) error) error {
 	err := func() error {
 		cfg, err := config.Load()
 		if err != nil {
@@ -58,7 +58,7 @@ func (a *app) popupFor(from int, open func(config.Config, kitty.State) error) er
 }
 
 // popupForWorktree is popupFor for a form on the space and worktree of window from's session.
-func (a *app) popupForWorktree(from int, open func(config.Config, kitty.State, spaces.Space, spaces.Worktree) error) error {
+func (a *app) popupForWorktree(from term.ID, open func(config.Config, kitty.State, spaces.Space, spaces.Worktree) error) error {
 	return a.popupFor(from, func(cfg config.Config, st kitty.State) error {
 		s, wt, err := spaces.Current(cfg, st)
 		if err != nil {
@@ -69,7 +69,7 @@ func (a *app) popupForWorktree(from int, open func(config.Config, kitty.State, s
 }
 
 // popupForSession is popupFor for a form on sessions, window from's when there are none.
-func (a *app) popupForSession(from int, sessions []string, open func(config.Config, kitty.State, ...string) error) error {
+func (a *app) popupForSession(from term.ID, sessions []string, open func(config.Config, kitty.State, ...string) error) error {
 	return a.popupFor(from, func(cfg config.Config, st kitty.State) error {
 		if len(sessions) > 0 {
 			return open(cfg, st, sessions...)

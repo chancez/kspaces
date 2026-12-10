@@ -36,8 +36,8 @@ func hasFinished(s status.Status) bool {
 }
 
 // finished are the windows of the status entries with a record in a finished state.
-func finished(all []status.Status) []int {
-	var ids []int
+func finished(all []status.Status) []term.ID {
+	var ids []term.ID
 	for _, s := range all {
 		if hasFinished(s) {
 			ids = append(ids, s.Window)
@@ -48,7 +48,7 @@ func finished(all []status.Status) []int {
 
 // clearCmd removes the records of windows ids in states, any with none, without focusing them, then
 // loads again so the list drops them at once.
-func (m *sidebar) clearCmd(ids []int, states ...string) tea.Cmd {
+func (m *sidebar) clearCmd(ids []term.ID, states ...string) tea.Cmd {
 	self, p := m.self, m.poller
 	return func() tea.Msg {
 		if err := term.Current().ClearStatus(ids, states...); err != nil {
@@ -164,7 +164,7 @@ func (m *sidebar) popupAdds(j int) bool {
 // hovered is the index of the status entry under the mouse, or -1. Kept by window rather than by index, as
 // a refresh can reorder the list under a resting mouse.
 func (m *sidebar) hovered() int {
-	if m.hover == 0 {
+	if m.hover == "" {
 		return -1
 	}
 	for j, s := range m.kitty.Statuses {

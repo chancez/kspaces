@@ -10,6 +10,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // fakeLaunch puts a kitten on PATH that records its arguments, and returns them as the last call had them.
@@ -39,7 +40,7 @@ func TestPopups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := kitty.State{Current: "gr", Home: 11}
+	st := kitty.State{Current: "gr", Home: "11"}
 	panel := func(columns, lines, v string, args []string) []string {
 		return append([]string{
 			"@", "launch", "--type=os-panel", "--os-panel", "edge=center-sized", "--os-panel", "columns=" + columns,
@@ -86,7 +87,7 @@ func TestPopups(t *testing.T) {
 		{func(cfg config.Config) error { return AskAdd(cfg, st, "work", "") }, "90", "24", form, []string{"add", "--group", "work"}},
 		{func(cfg config.Config) error { return AskNewSpace(cfg, st, "", "") }, "90", "24", form, []string{"new-space"}},
 		{func(cfg config.Config) error { return AskNewSpace(cfg, st, "white", "lab") }, "90", "24", form, []string{"new-space", "--group", "lab", "white:"}},
-		{func(cfg config.Config) error { return LaunchPicker(cfg, 11) }, "120", "32", picker, []string{"pick"}},
+		{func(cfg config.Config) error { return LaunchPicker(cfg, "11") }, "120", "32", picker, []string{"pick"}},
 	} {
 		launched := fakeLaunch(t)
 		if err := c.open(config.Config{Sidebar: config.Sidebar{Popup: config.PopupPanel}}); err != nil {
@@ -107,9 +108,9 @@ func TestPopups(t *testing.T) {
 // A panel is the size the config sets for its kind, the default for a kind it does not set; a size by the
 // screen's is of the window's screen, and the default where that is not known.
 func TestPopupSizes(t *testing.T) {
-	screens := map[int][2]int{11: {430, 88}}
-	t.Cleanup(func(old func(int) (int, int, error)) func() { return func() { screenCells = old } }(screenCells))
-	screenCells = func(window int) (int, int, error) {
+	screens := map[term.ID][2]int{"11": {430, 88}}
+	t.Cleanup(func(old func(term.ID) (int, int, error)) func() { return func() { screenCells = old } }(screenCells))
+	screenCells = func(window term.ID) (int, int, error) {
 		s, ok := screens[window]
 		if !ok {
 			return 0, 0, errors.New("no such window")
@@ -121,7 +122,7 @@ func TestPopupSizes(t *testing.T) {
 		Picker: config.PopupSize{Columns: 60, ColumnsPercent: true, Lines: 70, LinesPercent: true},
 	}
 	cfg := config.Config{Sidebar: config.Sidebar{Popup: config.PopupPanel, PopupSize: sizes}}
-	got := []kitty.Popup{popup(cfg, formPanel, 11), popup(cfg, listPanel, 11), popup(cfg, pickerPanel, 11), popup(cfg, pickerPanel, 12)}
+	got := []kitty.Popup{popup(cfg, formPanel, "11"), popup(cfg, listPanel, "11"), popup(cfg, pickerPanel, "11"), popup(cfg, pickerPanel, "12")}
 	want := []kitty.Popup{
 		{Panel: true, Columns: 80, Lines: 20},
 		{Panel: true, Columns: 100, Lines: 32},
@@ -134,7 +135,7 @@ func TestPopupSizes(t *testing.T) {
 
 	// A float's size goes to kitty as it is written, a percentage of its tab, which kitty knows.
 	cfg.Sidebar.Popup = config.PopupFloat
-	got = []kitty.Popup{popup(cfg, formPanel, 11), popup(cfg, listPanel, 11), popup(cfg, pickerPanel, 12)}
+	got = []kitty.Popup{popup(cfg, formPanel, "11"), popup(cfg, listPanel, "11"), popup(cfg, pickerPanel, "12")}
 	want = []kitty.Popup{
 		{Float: true, Size: "80x20"},
 		{Float: true, Size: "100x32"},

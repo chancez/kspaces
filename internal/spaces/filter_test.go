@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 func statusOf(session, state string) status.Status {
@@ -63,14 +64,14 @@ func TestOpenRows(t *testing.T) {
 			Missing: []Worktree{{Session: "api@old"}}},
 		{Name: "lost", Root: "/src/lost"},
 	}
-	open := map[string]int{
-		"scratch": 1,
+	open := map[string]term.ID{
+		"scratch": "1",
 		// Only a linked worktree open: the space's row shows above it.
-		"gr@fix": 2,
-		"kitty":  3,
+		"gr@fix": "2",
+		"kitty":  "3",
 		// Hidden in a folded space, so the space's row shows.
-		"docs@notes": 4,
-		"api@old":    5,
+		"docs@notes": "4",
+		"api@old":    "5",
 	}
 	folded := map[string]bool{"/src/docs": true, "/src/web": true}
 	got := rowNames(OpenRows(BuildRows(others, spaces, folded, nil, Order{}), open))

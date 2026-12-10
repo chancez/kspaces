@@ -84,10 +84,10 @@ func (l SharedLayout) Members() string {
 // sharedKitty is what a pass does to kitty's windows.
 type sharedKitty interface {
 	// Launch opens one pane in session, and is its id.
-	Launch(session string, l term.Launch) (int, error)
-	GotoLayout(id int, layout string) error
+	Launch(session string, l term.Launch) (term.ID, error)
+	GotoLayout(id term.ID, layout string) error
 	// Close closes window id, marked kept so a watcher ending its session on close leaves it.
-	Close(id int) error
+	Close(id term.ID) error
 }
 
 // layoutSync shares the layouts of a kitty's copies through their hosts' servers.
@@ -132,15 +132,15 @@ func kittyID() string {
 // liveShared is kitty itself.
 type liveShared struct{}
 
-func (liveShared) Launch(session string, l term.Launch) (int, error) {
+func (liveShared) Launch(session string, l term.Launch) (term.ID, error) {
 	return (&liveKitty{session: session}).Launch(l)
 }
 
-func (liveShared) GotoLayout(id int, layout string) error {
+func (liveShared) GotoLayout(id term.ID, layout string) error {
 	return term.Current().SetLayout(id, layout)
 }
 
-func (liveShared) Close(id int) error {
+func (liveShared) Close(id term.ID) error {
 	if err := term.Current().MarkPane(id, kitty.KeepVar+"="+string(KeepClosed)); err != nil {
 		return err
 	}
@@ -224,7 +224,7 @@ func fromHost(host, id string) string {
 // show; another host's default is a copy as any other. A copy of a host cfg does not name has nowhere to
 // save, and is left out.
 func sharedCopies(cfg config.Config, tabs []term.Tab, sessions []ProviderSession) map[string]sharedCopy {
-	shows := map[int]ProviderSession{}
+	shows := map[term.ID]ProviderSession{}
 	for _, s := range sessions {
 		for _, id := range s.Windows {
 			shows[id] = s
@@ -248,7 +248,7 @@ func sharedCopies(cfg config.Config, tabs []term.Tab, sessions []ProviderSession
 		if space == "" || host == "" && space == defaultSpace {
 			continue
 		}
-		mine := map[int]ProviderSession{}
+		mine := map[term.ID]ProviderSession{}
 		for _, tab := range tabs {
 			for _, w := range tab.Panes {
 				if s, ok := shows[w.ID]; ok && w.Session == name && !w.Own && s.Host == host && s.SpaceName() == space {
@@ -257,7 +257,7 @@ func sharedCopies(cfg config.Config, tabs []term.Tab, sessions []ProviderSession
 			}
 		}
 		l, at := captureShared(tabs, name, host, mine)
-		c := sharedCopy{host: host, key: key, layout: l, at: sharedLocal{Window: map[string]int{}, Tab: map[string]int{}}}
+		c := sharedCopy{host: host, key: key, layout: l, at: sharedLocal{Window: map[string]term.ID{}, Tab: map[string]term.ID{}}}
 		for i, id := range l.Sessions {
 			c.layout.Sessions[i] = onHost(host, id)
 		}
@@ -275,7 +275,7 @@ func sharedCopies(cfg config.Config, tabs []term.Tab, sessions []ProviderSession
 // it last asked, or every one it has not asked about, and saves those whose panes changed and settled.
 // cwd is where a session opened without a directory of its own starts, by the copy's kitty session, and
 // anchor the window a new tab of a session goes by.
-func (ls *layoutSync) pass(cfg config.Config, sessions []ProviderSession, cwd func(session string) string, anchor map[string]int) error {
+func (ls *layoutSync) pass(cfg config.Config, sessions []ProviderSession, cwd func(session string) string, anchor map[string]term.ID) error {
 	var err error
 	lockErr := ls.locked(func(st *syncState) {
 		if now := ls.now(); now.Sub(st.LastPass) < passEvery {
@@ -310,7 +310,7 @@ func (ls *layoutSync) pass(cfg config.Config, sessions []ProviderSession, cwd fu
 // base, see mergeShared, or opened alongside them without one. A host that does not answer is asked again
 // at the next pass, its copies left as they are. It is which copies it changed, by kitty session, whose
 // panes the pass captured before it did, so they are not saved until the next.
-func (ls *layoutSync) take(cfg config.Config, st *syncState, shown map[string]sharedCopy, sessions []ProviderSession, cwd func(string) string, anchor map[string]int) map[string]bool {
+func (ls *layoutSync) take(cfg config.Config, st *syncState, shown map[string]sharedCopy, sessions []ProviderSession, cwd func(string) string, anchor map[string]term.ID) map[string]bool {
 	byHost := map[string]map[string]string{}
 	for name, e := range st.Layouts {
 		if ls.now().Before(e.Hold) {
@@ -410,9 +410,9 @@ func (ls *layoutSync) saveIfChanged(e *syncEntry, name string, c sharedCopy) {
 // opened just before, else, or when that pane is gone, in a new tab of session, by anchor, with --keep-focus so the tab that has focus
 // keeps it; each to close by its window. A pane of another host's copy starts here in the home directory,
 // as the copy's directory is the host's. One that fails is logged and the rest still go.
-func (ls *layoutSync) apply(cfg config.Config, session string, c sharedCopy, change sharedChange, sessions []ProviderSession, cwd string, anchor int) error {
+func (ls *layoutSync) apply(cfg config.Config, session string, c sharedCopy, change sharedChange, sessions []ProviderSession, cwd string, anchor term.ID) error {
 	var errs []error
-	windows := map[string]int{}
+	windows := map[string]term.ID{}
 	maps.Copy(windows, c.at.Window)
 	for _, id := range change.Close {
 		if win, ok := windows[id]; ok {
@@ -444,7 +444,7 @@ func (ls *layoutSync) apply(cfg config.Config, session string, c sharedCopy, cha
 			l.Place, l.Anchor, l.TabTitle = term.PlaceTab, anchor, add.Title
 			return l
 		}
-		var win int
+		var win term.ID
 		of, split := windows[add.SplitOf]
 		if split = split && add.SplitOf != ""; split {
 			l := at
@@ -480,7 +480,7 @@ func (ls *layoutSync) apply(cfg config.Config, session string, c sharedCopy, cha
 
 // shareLayouts runs a pass with sh's provider and windows, when the provider lists its sessions and opens
 // them, which is what a layout names. A pass another sidebar is running is left to it.
-func shareLayouts(ls *layoutSync, sh Shared, self int) {
+func shareLayouts(ls *layoutSync, sh Shared, self term.ID) {
 	if sh.Config == nil || sh.Provider == nil || !sh.Provider.Caps[CapList] || !sh.Provider.Caps[CapOpen] {
 		return
 	}

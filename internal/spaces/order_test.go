@@ -80,7 +80,7 @@ func TestOrderState(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	cfg := config.Config{}
 	view := func() Order {
-		o := Shared{Config: &cfg}.View(0).Order
+		o := Shared{Config: &cfg}.View("").Order
 		return Order{Mode: o.Mode, Worktrees: o.Worktrees}
 	}
 	if got, want := view(), (Order{Mode: SortManual, Worktrees: map[string][]string{}}); !reflect.DeepEqual(got, want) {

@@ -71,7 +71,7 @@ type focusSettledMsg struct {
 type sidebar struct {
 	th     *look.Theme
 	cfg    config.Config
-	self   int
+	self   term.ID
 	spaces []spaces.Space
 	others []spaces.Space
 	folded map[string]bool
@@ -147,7 +147,7 @@ type sidebar struct {
 	// The window of the status entry the mouse rests on, drawn in full as a popup, or 0. It ends when the
 	// mouse leaves the dock, which kitty says only in pixel mouse mode, and else hoverIdle after the last
 	// move.
-	hover   int
+	hover   term.ID
 	hoverAt time.Time
 	// The spaces row the mouse rests on, by rowKey, or "". Its details show as a popup, hoverShown, once
 	// rowHoverDelay passes with the mouse still on it, and end as a status entry's do. hoverGen tells the
@@ -208,7 +208,7 @@ type sidebar struct {
 	adHoc   []spaces.KeptSpace
 }
 
-func newSidebar(self int) *sidebar {
+func newSidebar(self term.ID) *sidebar {
 	th := look.New(true)
 	filters := spaces.LoadFilters()
 	return &sidebar{
@@ -356,7 +356,7 @@ func (m *sidebar) openWindowCmd(s status.Status) tea.Cmd {
 		// What it finished or failed at is seen. kitty clears it as the window gets focus; Rex's daemon
 		// sees focus move only within a session, not to the session switched to.
 		if hasFinished(s) {
-			if err := term.Current().ClearStatus([]int{s.Window}, finishedStates...); err != nil {
+			if err := term.Current().ClearStatus([]term.ID{s.Window}, finishedStates...); err != nil {
 				return failedMsg{err}
 			}
 		}
@@ -524,7 +524,7 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.remote && time.Since(m.remoteAt) > remoteIdle {
 			m.remote = false
 		}
-		if (m.hover != 0 || m.hoverRow != "" || m.hoverError) && time.Since(m.hoverAt) > hoverIdle {
+		if (m.hover != "" || m.hoverRow != "" || m.hoverError) && time.Since(m.hoverAt) > hoverIdle {
 			m.unhover()
 		}
 		m.ticks++
@@ -714,7 +714,7 @@ func (m *sidebar) pageRows() int {
 // leave gives keyboard focus back to the window the sidebar took it from.
 func (m *sidebar) leave() tea.Cmd {
 	st := m.kitty
-	if st.Home == 0 {
+	if st.Home == "" {
 		return nil
 	}
 	return func() tea.Msg {

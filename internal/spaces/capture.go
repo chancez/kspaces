@@ -30,7 +30,7 @@ type CapturedTab struct {
 // CaptureSession is wt's session's tabs, and the index among them of this tab: the one window self is
 // in, when it is one of them, such as the sidebar's tab for a form for it, else the one the session
 // focused most recently. A session with no windows is an error.
-func CaptureSession(cfg config.Config, wt Worktree, self int) ([]CapturedTab, int, error) {
+func CaptureSession(cfg config.Config, wt Worktree, self term.ID) ([]CapturedTab, int, error) {
 	all, err := listTabs()
 	if err != nil {
 		return nil, 0, err
@@ -49,7 +49,7 @@ func CaptureSession(cfg config.Config, wt Worktree, self int) ([]CapturedTab, in
 
 // sessionTabs are the tabs of tabs with a window of session's, not counting kspaces' own, and the index
 // among them of the one self is in, else of the one with the session's most recently focused window.
-func sessionTabs(tabs []term.Tab, session string, self int) ([]term.Tab, int) {
+func sessionTabs(tabs []term.Tab, session string, self term.ID) ([]term.Tab, int) {
 	var out []term.Tab
 	this, recent, at := -1, 0, -1.0
 	for _, tab := range tabs {
@@ -79,7 +79,7 @@ func sessionTabs(tabs []term.Tab, session string, self int) ([]term.Tab, int) {
 // providerShows are the provider's sessions by the windows that show them, for windows that are its
 // clients, such as a multiplexer's attach, whose own program says nothing of what runs. None when the
 // provider lists no sessions or cannot now, which saves the layout from what kitty knows alone.
-func providerShows(provider []string, tabs []term.Tab) map[int]ProviderSession {
+func providerShows(provider []string, tabs []term.Tab) map[term.ID]ProviderSession {
 	if !ProviderCapabilities(provider)[CapList] {
 		return nil
 	}
@@ -88,7 +88,7 @@ func providerShows(provider []string, tabs []term.Tab) map[int]ProviderSession {
 		logs.Error("listing the session provider's sessions", err)
 		return nil
 	}
-	shows := map[int]ProviderSession{}
+	shows := map[term.ID]ProviderSession{}
 	for _, s := range st.Sessions {
 		for _, id := range s.Windows {
 			shows[id] = s
@@ -98,15 +98,15 @@ func providerShows(provider []string, tabs []term.Tab) map[int]ProviderSession {
 }
 
 // captureTab is tab as a layout's tab in wt, with the provider's sessions by the windows that show them.
-func captureTab(tab term.Tab, wt Worktree, shows map[int]ProviderSession) CapturedTab {
-	windows := map[int]term.Pane{}
+func captureTab(tab term.Tab, wt Worktree, shows map[term.ID]ProviderSession) CapturedTab {
+	windows := map[term.ID]term.Pane{}
 	for _, w := range tab.Panes {
 		windows[w.ID] = w
 	}
 	// Each group's window is the first that is not kspaces' own: an overlay comes after the window it is
 	// over. A group of only kspaces' own, a form or a picker, is no pane.
-	groups := map[int]term.Pane{}
-	var order []int
+	groups := map[term.ID]term.Pane{}
+	var order []term.ID
 	for _, g := range tab.Groups {
 		for _, id := range g.Panes {
 			if w, ok := windows[id]; ok && !w.Own {
@@ -117,10 +117,10 @@ func captureTab(tab term.Tab, wt Worktree, shows map[int]ProviderSession) Captur
 		}
 	}
 	var out CapturedTab
-	var panes []int
+	var panes []term.ID
 	if tab.Layout == config.SplitsLayout && tab.Tree != nil {
 		root := unmaximize(tab)
-		root = prune(root, func(g int) bool { _, ok := groups[g]; return ok })
+		root = prune(root, func(g term.ID) bool { _, ok := groups[g]; return ok })
 		panes, out.Tab.Panes = splitPanes(root)
 	} else {
 		if tab.Layout != config.SplitsLayout {
@@ -192,7 +192,7 @@ func clone(s *term.Split) *term.Split {
 }
 
 // prune is s without the groups keep says no to, a pair left with one side being that side.
-func prune(s *term.Split, keep func(group int) bool) *term.Split {
+func prune(s *term.Split, keep func(group term.ID) bool) *term.Split {
 	switch {
 	case s == nil:
 		return nil
@@ -218,17 +218,17 @@ func prune(s *term.Split, keep func(group int) bool) *term.Split {
 // first window is the first of its One, which the pane for the first window of its Two splits, right of
 // it when the pair is side by side, else below, taking 1-bias of the room; then each side is built the same
 // from its first window. kitty's --bias on a split sets the pair's bias, so the tree comes back as it was.
-func splitPanes(root *term.Split) ([]int, []config.Pane) {
+func splitPanes(root *term.Split) ([]term.ID, []config.Pane) {
 	if root == nil {
 		return nil, nil
 	}
-	first := func(s *term.Split) int {
+	first := func(s *term.Split) term.ID {
 		for !s.IsGroup() {
 			s = s.One
 		}
 		return s.Group
 	}
-	groups, panes := []int{first(root)}, []config.Pane{{}}
+	groups, panes := []term.ID{first(root)}, []config.Pane{{}}
 	var build func(s *term.Split, at int)
 	build = func(s *term.Split, at int) {
 		if s.IsGroup() {

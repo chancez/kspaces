@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"sync/atomic"
 
@@ -125,7 +124,7 @@ func (t *Terminal) ScreenText(pane term.ID) (string, error) {
 			return err
 		}
 		if !ok {
-			return fmt.Errorf("rex: there is no pane %d", pane)
+			return fmt.Errorf("rex: there is no pane %s", pane)
 		}
 		text, err = t.screenText(ctx, r, true)
 		return err
@@ -201,11 +200,11 @@ func (t *Terminal) Popup(p term.Popup, from term.ID, mark string, args ...string
 func popupSpec(p term.Popup, from term.ID, mark string, argv []string) launchSpec {
 	s := launchSpec{Type: "overlay", Vars: map[string]string{mark: "1"}, Argv: argv}
 	switch {
-	case p.Panel && from != 0:
+	case p.Panel && from != "":
 		s.Type, s.Columns, s.Lines = "os-panel", p.Columns, p.Lines
 		s.Vars[kitty.PopupVar] = "1"
-		s.Env = []string{fmt.Sprintf("%s=%d", kitty.FromEnv, from)}
-	case p.Float && from != 0:
+		s.Env = []string{kitty.FromEnv + "=" + from}
+	case p.Float && from != "":
 		s.Type, s.FloatSize = "float-tab", p.Size
 	}
 	return s
@@ -223,12 +222,12 @@ func (t *Terminal) ScreenSize(pane term.ID) (int, int, error) {
 			return err
 		}
 		if !ok {
-			return fmt.Errorf("rex: there is no pane %d", pane)
+			return fmt.Errorf("rex: there is no pane %s", pane)
 		}
 		return t.c.Call(ctx, "block.method", map[string]any{"session_id": r.Session, "block_id": r.Block, "method": "size"}, &size)
 	})
 	if err == nil && (size.Columns <= 0 || size.Rows <= 0) {
-		err = fmt.Errorf("rex: pane %d has no size", pane)
+		err = fmt.Errorf("rex: pane %s has no size", pane)
 	}
 	return size.Columns, size.Rows, err
 }
@@ -264,17 +263,11 @@ func (t *Terminal) Snapshot() (term.Snapshot, error) {
 	if err != nil {
 		return term.Snapshot{}, err
 	}
-	return kitty.SnapshotOf(l.data), nil
+	return l.snap, nil
 }
 
 // From is the pane the popup kspaces runs in is for, as Popup's panel says.
-func (t *Terminal) From() term.ID {
-	id, err := strconv.Atoi(os.Getenv(kitty.FromEnv))
-	if err != nil || id <= 0 {
-		return 0
-	}
-	return id
-}
+func (t *Terminal) From() term.ID { return os.Getenv(kitty.FromEnv) }
 
 func (t *Terminal) Acted() bool { return t.acted.Load() }
 

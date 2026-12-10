@@ -17,6 +17,7 @@ import (
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/spacestest"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // testLayouts are a plain layout and the one I use, claude with gr on its right and a shell below it,
@@ -204,7 +205,7 @@ func TestLayoutForm(t *testing.T) {
 	cfg := testLayouts(t)
 	space := spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
 	wt := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
-	open := kitty.State{Sessions: map[string]int{"gr@fix": 7}}
+	open := kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}
 	screen := func(fields []string, says ...string) []string {
 		lines := append([]string{"", "  Open a layout in gr@fix", ""}, fields...)
 		lines = append(lines, "")
@@ -298,7 +299,7 @@ func TestLayoutFormShell(t *testing.T) {
 		calls := fakeKittenWindows(t, "gr@fix", ids...)
 		st := kitty.State{}
 		if ids != nil {
-			st.Sessions = map[string]int{"gr@fix": 7}
+			st.Sessions = map[string]term.ID{"gr@fix": "7"}
 		}
 		f := newLayoutForm(cfg, space, wt, st, "plain", nil)
 		f.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
@@ -352,7 +353,7 @@ func TestLayoutFormList(t *testing.T) {
 	}})
 	space := spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
 	wt := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
-	f := newLayoutForm(cfg, space, wt, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, "plain", nil)
+	f := newLayoutForm(cfg, space, wt, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, "plain", nil)
 	f.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
 	open := func(field string, rows ...string) []string {
 		lines := append([]string{"", "  Open a layout in gr@fix", "", "  layout     < " + field + " >  left/right change  space list"}, rows...)
@@ -433,7 +434,7 @@ func TestLayoutFormListScrolls(t *testing.T) {
 	}
 	space := spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
 	wt := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
-	f := newLayoutForm(cfg, space, wt, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, "l1", nil)
+	f := newLayoutForm(cfg, space, wt, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, "l1", nil)
 	f.Update(tea.WindowSizeMsg{Width: 70, Height: 12})
 	f.Update(keyMsg("space"))
 	screen := func(rows ...string) []string {
@@ -858,8 +859,8 @@ func TestPickWithoutLayout(t *testing.T) {
 	}
 	snap := fixture(time.Now())
 	snap.Config = &cfg
-	m := newPicker(0, ScopeSpaces)
-	m.getText = func(int) (string, error) { return "", nil }
+	m := newPicker("", ScopeSpaces)
+	m.getText = func(term.ID) (string, error) { return "", nil }
 	m.Update(tea.WindowSizeMsg{Width: 50, Height: 6})
 	m.Update(snap)
 	typeInto(m, "kitty")

@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // Narrow keeps the rows, as BuildRows lists them, that keep says to: a linked or missing worktree when
@@ -85,7 +86,7 @@ func AttentionRows(rows []Row, statuses []status.Status) []Row {
 
 // OpenRows keeps the rows whose session has windows, open being kitty.State.Sessions, with their spaces'
 // rows for context, as AttentionRows does.
-func OpenRows(rows []Row, open map[string]int) []Row {
+func OpenRows(rows []Row, open map[string]term.ID) []Row {
 	return sessionRows(rows, false, func(session string) bool {
 		_, ok := open[session]
 		return ok

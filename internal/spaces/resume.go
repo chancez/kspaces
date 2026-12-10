@@ -79,7 +79,7 @@ func openKept(cfg config.Config, wt Worktree) bool {
 		return false
 	}
 	ls := &layoutSync{open: openCommand, k: liveShared{}}
-	if err := ls.apply(cfg, wt.Session, sharedCopy{host: host}, change, sessions, wt.Path, 0); err != nil {
+	if err := ls.apply(cfg, wt.Session, sharedCopy{host: host}, change, sessions, wt.Path, ""); err != nil {
 		logs.Error("opening the layout of "+wt.Session, err)
 	}
 	return true

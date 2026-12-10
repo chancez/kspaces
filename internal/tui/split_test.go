@@ -41,7 +41,7 @@ func TestDragSplit(t *testing.T) {
 	}
 
 	// A new sidebar opens at it, and moving without the button no longer drags.
-	next := newSidebar(0)
+	next := newSidebar("")
 	next.Update(tea.WindowSizeMsg{Width: 30, Height: 40})
 	if got, want := next.layout(), (layout{spaces: 25, status: 10, statusTop: 29}); got != want {
 		t.Errorf("next sidebar's layout = %+v, want %+v", got, want)

@@ -184,7 +184,7 @@ func TestAttentionFilterNothing(t *testing.T) {
 	e.m.Update(tea.FocusMsg{})
 	e.press("f")
 	snap := fixture(time.Now())
-	snap.Kitty.Statuses = []status.Status{{Window: 23, Session: "default", Record: status.Record{State: "idle", App: "claude"}}}
+	snap.Kitty.Statuses = []status.Status{{Window: "23", Session: "default", Record: status.Record{State: "idle", App: "claude"}}}
 	e.m.Update(snap)
 	want := []string{filteredTitle("active"), "", "Nothing needs you"}
 	if got := e.spacesScreen(); !reflect.DeepEqual(got, want) {

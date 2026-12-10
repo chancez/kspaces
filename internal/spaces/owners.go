@@ -10,6 +10,7 @@ import (
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/owners"
 	"github.com/chancez/kspaces/internal/rexkitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // kspaces on kitty and on Rex share a host's spaces, and a session is either's at a time, see package
@@ -76,7 +77,7 @@ func elsewhereFor(o owners.Owners) map[string]bool {
 // sessions they show left running, for Rex's cm tabs. A claim Rex no longer holds the session of is left,
 // so windows kitty restores are not closed for a claim long gone. Only the sidebar of the OS window the
 // session's windows are in does it, so several sidebars do it once.
-func releaseClaimed(sh Shared, self int) {
+func releaseClaimed(sh Shared, self term.ID) {
 	if !kitty.Kitty() || sh.Config == nil {
 		return
 	}

@@ -29,8 +29,7 @@ func TestReply(t *testing.T) {
 		{"reply", "7", "fix it\nplease"},
 		{"reply", "7", ""},
 		{"reply", "--no-enter", "7", `1\n`},
-		{"reply", "x", "hi"},
-		{"reply", "0", "hi"},
+		{"reply", "", "hi"},
 		{"reply", "99"},
 	} {
 		var out bytes.Buffer
@@ -42,7 +41,7 @@ func TestReply(t *testing.T) {
 		}
 		errs = append(errs, msg)
 	}
-	if want := []string{"<nil>", "<nil>", "<nil>", `window id "x" is not a number above 0`, `window id "0" is not a number above 0`, "no window 99"}; !reflect.DeepEqual(errs, want) {
+	if want := []string{"<nil>", "<nil>", "<nil>", "a window id is needed", "no window 99"}; !reflect.DeepEqual(errs, want) {
 		t.Errorf("errors %q, want %q", errs, want)
 	}
 	data, err := os.ReadFile(log)

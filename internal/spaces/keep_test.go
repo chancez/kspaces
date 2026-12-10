@@ -371,7 +371,7 @@ func TestSettleKept(t *testing.T) {
 	}
 	st := &ProviderState{Sessions: []ProviderSession{
 		{ID: "a", Name: "build", State: "shelved"},
-		{ID: "b", Name: "web", State: "running", Windows: []int{20}},
+		{ID: "b", Name: "web", State: "running", Windows: PaneIDs{"20"}},
 		{ID: "c", Name: "tests", State: "shelved"},
 	}}
 	data := []kitty.OSWindow{{Tabs: []kitty.Tab{{Windows: []kitty.Window{

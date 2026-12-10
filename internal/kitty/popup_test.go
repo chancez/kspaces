@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // fakeKitten puts a kitten on PATH that records each call, its arguments one a line, prints ls for
@@ -68,19 +70,19 @@ func TestLaunchPopup(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		p      Popup
-		from   int
+		from   term.ID
 		refuse string
 		kind   string
 		want   [][]string
 	}{
-		{"overlay", Popup{}, 11, "", "", [][]string{overlayLaunch}},
-		{"overlay over the active window", Popup{}, 0, "", "", [][]string{{"@", "launch", "--type=overlay", "--var=kspaces_form=1", exe, "new", "/src/gr"}}},
-		{"panel", panel, 11, "", "", [][]string{panelLaunch}},
+		{"overlay", Popup{}, "11", "", "", [][]string{overlayLaunch}},
+		{"overlay over the active window", Popup{}, "", "", "", [][]string{{"@", "launch", "--type=overlay", "--var=kspaces_form=1", exe, "new", "/src/gr"}}},
+		{"panel", panel, "11", "", "", [][]string{panelLaunch}},
 		// With no window to be for, it would be for no session.
-		{"panel for no window", panel, 0, "", "", [][]string{{"@", "launch", "--type=overlay", "--var=kspaces_form=1", exe, "new", "/src/gr"}}},
-		{"panel refused", panel, 11, "Creating desktop panels is not supported on this platform", "panel", [][]string{panelLaunch, overlayLaunch}},
-		{"float", float, 11, "", "", [][]string{floatLaunch}},
-		{"float refused", float, 11, "unknown type float-tab", "floating window", [][]string{floatLaunch, overlayLaunch}},
+		{"panel for no window", panel, "", "", "", [][]string{{"@", "launch", "--type=overlay", "--var=kspaces_form=1", exe, "new", "/src/gr"}}},
+		{"panel refused", panel, "11", "Creating desktop panels is not supported on this platform", "panel", [][]string{panelLaunch, overlayLaunch}},
+		{"float", float, "11", "", "", [][]string{floatLaunch}},
+		{"float refused", float, "11", "unknown type float-tab", "floating window", [][]string{floatLaunch, overlayLaunch}},
 	} {
 		calls := fakeKitten(t, "", c.refuse)
 		acted.Store(false)

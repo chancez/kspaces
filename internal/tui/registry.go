@@ -38,8 +38,8 @@ type hiddenSubject struct{ host string }
 // that shows it, and its host's for another host's copy.
 type tabSubject struct {
 	session string
-	tab     int
-	window  int
+	tab     term.ID
+	window  term.ID
 	host    string
 	// kept is a tab the host keeps of a copy with no windows here, opened with the copy, wt, at its place
 	// among them, index.
@@ -532,7 +532,7 @@ var (
 		Section: sectionSession,
 		Applies: func(_ *sidebar, s statusSubject) bool { return hasFinished(s.status) },
 		Run: func(m *sidebar, s statusSubject) tea.Cmd {
-			return m.clearCmd([]int{s.status.Window}, finishedStates...)
+			return m.clearCmd([]term.ID{s.status.Window}, finishedStates...)
 		},
 	}
 )
@@ -1857,7 +1857,7 @@ func (m *sidebar) entryTarget(i int) (interact.Target[*sidebar], bool) {
 		return hostHeaders.Target(hostSubject{host: m.rows[i].Host}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].Tab != nil:
 		r := m.rows[i]
-		return tabRows.Target(tabSubject{session: r.Worktree.Session, tab: r.Tab.ID, window: r.Tab.Window, host: r.Host, kept: r.Kept, wt: *r.Worktree, index: r.Tab.ID}), true
+		return tabRows.Target(tabSubject{session: r.Worktree.Session, tab: r.Tab.ID, window: r.Tab.Window, host: r.Host, kept: r.Kept, wt: *r.Worktree, index: r.Tab.Index}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].HiddenWorktrees:
 		return hiddenWorktreeRows.Target(hiddenWorktreesSubject{host: m.rows[i].Host, root: m.rows[i].Space.Root}), true
 	case i >= 0 && i < len(m.rows) && m.rows[i].Group != nil && m.rows[i].Group.Hidden:

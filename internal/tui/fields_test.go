@@ -12,13 +12,14 @@ import (
 	"github.com/chancez/kspaces/internal/gittest"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
 var (
 	clickSpace = spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
 	clickWt    = spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
-	clickOpen  = kitty.State{Sessions: map[string]int{"gr@fix": 7}}
+	clickOpen  = kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}
 )
 
 // A click on a run form's field, its label or its box, focuses it as tab would, and one in its text puts

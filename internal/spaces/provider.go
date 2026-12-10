@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os/exec"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/chancez/kspaces/internal/config"
@@ -40,8 +41,8 @@ type Capabilities map[string]bool
 // ProviderWindow is a window as the provider is told of it, what it needs to say which of them shows
 // which of its sessions, or which it keeps: its process, its program, a launch wrapper's user variable.
 type ProviderWindow struct {
-	ID  int `json:"id"`
-	PID int `json:"pid"`
+	ID  PaneID `json:"id"`
+	PID int    `json:"pid"`
 	// The window's program, as `kitten @ ls` reports it.
 	Cmdline []string `json:"cmdline"`
 	// The programs in the foreground of its terminal, each a command line.
@@ -51,8 +52,8 @@ type ProviderWindow struct {
 }
 
 // providerWindow is w as the provider is told of it.
-func providerWindow(id, pid int, cmdline []string, fg [][]string, vars map[string]string, cwd string) ProviderWindow {
-	pw := ProviderWindow{ID: id, PID: pid, Cmdline: cmdline, Foreground: append([][]string{}, fg...), UserVars: vars, Cwd: cwd}
+func providerWindow(id term.ID, pid int, cmdline []string, fg [][]string, vars map[string]string, cwd string) ProviderWindow {
+	pw := ProviderWindow{ID: PaneID(id), PID: pid, Cmdline: cmdline, Foreground: append([][]string{}, fg...), UserVars: vars, Cwd: cwd}
 	if pw.Cmdline == nil {
 		pw.Cmdline = []string{}
 	}
@@ -221,7 +222,62 @@ type ProviderSession struct {
 	Status string            `json:"status"`
 	Tags   map[string]string `json:"tags"`
 	// Windows are the ids of the windows that show it; none is detached.
-	Windows []int `json:"windows"`
+	Windows PaneIDs `json:"windows"`
+}
+
+// PaneID is a pane's ID as the provider protocol has it: a number for one of kitty's, which is all a
+// provider has been told of, else a string.
+type PaneID term.ID
+
+func (id PaneID) MarshalJSON() ([]byte, error) {
+	if _, err := strconv.Atoi(string(id)); err == nil {
+		return []byte(id), nil
+	}
+	return json.Marshal(string(id))
+}
+
+func (id *PaneID) UnmarshalJSON(data []byte) error {
+	var n json.Number
+	if err := json.Unmarshal(data, &n); err == nil {
+		*id = PaneID(n)
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return fmt.Errorf("a pane id is a number or a string, not %s", data)
+	}
+	*id = PaneID(s)
+	return nil
+}
+
+// PaneIDs are panes' IDs as the provider protocol has them, see PaneID.
+type PaneIDs []term.ID
+
+func (ids PaneIDs) MarshalJSON() ([]byte, error) {
+	if ids == nil {
+		return []byte("null"), nil
+	}
+	out := make([]PaneID, len(ids))
+	for i, id := range ids {
+		out[i] = PaneID(id)
+	}
+	return json.Marshal(out)
+}
+
+func (ids *PaneIDs) UnmarshalJSON(data []byte) error {
+	var in []PaneID
+	if err := json.Unmarshal(data, &in); err != nil {
+		return err
+	}
+	if in == nil {
+		*ids = nil
+		return nil
+	}
+	*ids = make(PaneIDs, len(in))
+	for i, id := range in {
+		(*ids)[i] = term.ID(id)
+	}
+	return nil
 }
 
 // SpaceName is the space the session is in, default for none.

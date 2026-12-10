@@ -58,7 +58,7 @@ func Fates(caps Capabilities, keeps bool) []Fate {
 }
 
 // windowsOf are the ids of session's windows in data, kspaces' own left out.
-func windowsOf(data term.Snapshot, session string) []int { return data.SessionPanes(session) }
+func windowsOf(data term.Snapshot, session string) []term.ID { return data.SessionPanes(session) }
 
 // ClosingSessions are the provider's sessions in st that the kitty session's windows in data show, and,
 // for a linked worktree's session SPACE@DIR, those of SPACE whose worktree tag is DIR, whose directory is
@@ -71,7 +71,7 @@ func ClosingSessions(st *ProviderState, data term.Snapshot, session string, work
 	space, dir, linked := strings.Cut(session, "@")
 	var out []ProviderSession
 	for _, s := range st.Sessions {
-		shown := slices.ContainsFunc(s.Windows, func(id int) bool { return slices.Contains(ids, id) })
+		shown := slices.ContainsFunc(s.Windows, func(id term.ID) bool { return slices.Contains(ids, id) })
 		tagged := worktree && linked && dir != "" && s.SpaceName() == space && s.Tags["worktree"] == dir
 		if shown || tagged {
 			out = append(out, s)

@@ -98,7 +98,7 @@ func TestFiltersSaved(t *testing.T) {
 	if got, want := spaces.LoadFilters(), (state.Filters{Open: true, Awake: true}); got != want {
 		t.Fatalf("saved %+v, want %+v", got, want)
 	}
-	again := &sidebarEnv{t: t, m: newSidebar(0)}
+	again := &sidebarEnv{t: t, m: newSidebar("")}
 	again.m.Update(tea.WindowSizeMsg{Width: 30, Height: 40})
 	again.m.Update(fixture(time.Now()))
 	if got, want := again.spacesScreen(), e.spacesScreen(); !reflect.DeepEqual(got, want) {

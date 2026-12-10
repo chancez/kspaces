@@ -31,8 +31,11 @@ var LaunchVars = []string{"kspaces_space", "kspaces_worktree", "kspaces_host", "
 
 // ownWindow reports whether w is one of kspaces' own, a dock, form or picker, which mark themselves with a
 // user variable starting kspaces, as the saved sessions leave them out; a launch variable is not one.
-func ownWindow(w Window) bool {
-	for k := range w.UserVars {
+func ownWindow(w Window) bool { return OwnVars(w.UserVars) }
+
+// OwnVars says whether a window with the user variables vars is one of kspaces' own, see ownWindow.
+func OwnVars(vars map[string]string) bool {
+	for k := range vars {
 		if strings.HasPrefix(k, dockVar) && !slices.Contains(LaunchVars, k) {
 			return true
 		}
@@ -149,11 +152,11 @@ type SessionTab = term.SessionTab
 
 // FocusedWindow stands for the window with keyboard focus, for a command run from a kitty mapping rather
 // than from a window of its own.
-const FocusedWindow = -1
+const FocusedWindow = term.FocusedPane
 
 // LoadState reads kitty's state as seen from the window selfWindowID, or from the focused window when that
 // is FocusedWindow.
-func LoadState(selfWindowID int) (State, error) {
+func LoadState(selfWindowID term.ID) (State, error) {
 	data, err := ListWindows()
 	if err != nil {
 		return State{}, err
@@ -178,7 +181,7 @@ func ListWindows() ([]OSWindow, error) {
 // StateOf is kitty's state in data as seen from the window selfWindowID, or from the focused window when
 // that is FocusedWindow. In a panel its tab is the one of the window the panel was opened from, see
 // PanelFrom: the panel's own is in no session.
-func StateOf(data []OSWindow, selfWindowID int) State {
+func StateOf(data []OSWindow, selfWindowID term.ID) State {
 	if selfWindowID == FocusedWindow {
 		selfWindowID = keyboardWindow(data)
 	}
@@ -186,8 +189,8 @@ func StateOf(data []OSWindow, selfWindowID int) State {
 }
 
 // keyboardWindow is the window that has the keyboard: the active window of the active tab of the focused
-// OS window, or of the one focused last when kitty itself does not have focus. Zero when there is none.
-func keyboardWindow(data []OSWindow) int {
+// OS window, or of the one focused last when kitty itself does not have focus. "" when there is none.
+func keyboardWindow(data []OSWindow) term.ID {
 	var osw *OSWindow
 	for i := range data {
 		if data[i].IsFocused || (osw == nil && data[i].LastFocused) {
@@ -195,7 +198,7 @@ func keyboardWindow(data []OSWindow) int {
 		}
 	}
 	if osw == nil {
-		return 0
+		return ""
 	}
 	for _, tab := range osw.Tabs {
 		if !tab.IsActive {
@@ -203,16 +206,33 @@ func keyboardWindow(data []OSWindow) int {
 		}
 		for _, w := range tab.Windows {
 			if w.IsActive {
-				return w.ID
+				return idOf(w.ID)
 			}
 		}
 	}
-	return 0
+	return ""
+}
+
+// idOf is kitty's id n as a term.ID, "" for 0, which kitty gives nothing.
+func idOf(n int) term.ID {
+	if n == 0 {
+		return ""
+	}
+	return strconv.Itoa(n)
+}
+
+// idsOf are ids as term.IDs.
+func idsOf(ids []int) []term.ID {
+	out := make([]term.ID, len(ids))
+	for i, n := range ids {
+		out[i] = idOf(n)
+	}
+	return out
 }
 
 // stateFrom is StateOf for the window self, its tab the one of the window from, or self's when from is
 // zero.
-func stateFrom(data []OSWindow, self, from int) State {
+func stateFrom(data []OSWindow, self, from term.ID) State {
 	return term.StateOf(SnapshotOf(data), self, from)
 }
 
@@ -235,9 +255,9 @@ func SnapshotOf(data []OSWindow) term.Snapshot {
 
 // tabOf is the tab as a term.Tab, but its panes.
 func tabOf(tab Tab) term.Tab {
-	t := term.Tab{ID: tab.ID, Active: tab.IsActive, Title: tab.Title, TitleSet: tab.TitleOverridden, Layout: tab.Layout, Tree: splitOf(tab.LayoutState.Pairs)}
+	t := term.Tab{ID: idOf(tab.ID), Active: tab.IsActive, Title: tab.Title, TitleSet: tab.TitleOverridden, Layout: tab.Layout, Tree: splitOf(tab.LayoutState.Pairs)}
 	for _, g := range tab.LayoutState.AllWindows.WindowGroups {
-		t.Groups = append(t.Groups, term.Group{ID: g.ID, Panes: g.WindowIDs})
+		t.Groups = append(t.Groups, term.Group{ID: idOf(g.ID), Panes: idsOf(g.WindowIDs)})
 	}
 	t.ActiveGroup = tab.LayoutState.AllWindows.ActiveGroupIdx
 	for _, m := range tab.LayoutState.Maximized {
@@ -255,7 +275,7 @@ func splitOf(s *Split) *term.Split {
 	if s == nil {
 		return nil
 	}
-	return &term.Split{Group: s.Group, Horizontal: s.Horizontal, Bias: s.Bias, One: splitOf(s.One), Two: splitOf(s.Two)}
+	return &term.Split{Group: idOf(s.Group), Horizontal: s.Horizontal, Bias: s.Bias, One: splitOf(s.One), Two: splitOf(s.Two)}
 }
 
 // paneOf is the window w as a pane. The sidebar's dock and the menu float, which follow the active tab,
@@ -264,7 +284,7 @@ func paneOf(w Window) term.Pane {
 	_, isDock := w.UserVars[dockVar]
 	_, isMenu := w.UserVars[MenuVar]
 	p := term.Pane{
-		ID: w.ID, Session: w.SessionName, Title: w.Title, Cwd: w.Cwd, Program: w.Cmdline, PID: w.PID,
+		ID: idOf(w.ID), Session: w.SessionName, Title: w.Title, Cwd: w.Cwd, Program: w.Cmdline, PID: w.PID,
 		Vars: w.UserVars, Own: ownWindow(w), Aside: isDock || isMenu, Active: w.IsActive,
 		FocusedAt: w.LastFocusedAt, Statuses: w.ProgramStatus, LastCommand: w.LastReportedCmdline, AtPrompt: w.AtPrompt,
 	}
@@ -274,13 +294,16 @@ func paneOf(w Window) term.Pane {
 	return p
 }
 
-// SelfWindowID is the kitty window kspaces runs in, zero when it runs in none.
-func SelfWindowID() int {
-	id, err := strconv.Atoi(os.Getenv("KITTY_WINDOW_ID"))
-	if err != nil {
-		return 0
+// SelfWindowID is the kitty window kspaces runs in, "" when it runs in none.
+func SelfWindowID() term.ID { return envID("KITTY_WINDOW_ID") }
+
+// envID is the window id the environment variable name holds, "" for none.
+func envID(name string) term.ID {
+	id, err := strconv.Atoi(os.Getenv(name))
+	if err != nil || id <= 0 {
+		return ""
 	}
-	return id
+	return strconv.Itoa(id)
 }
 
 // FromEnv tells kspaces in a panel which window it was opened from. A panel is an OS window of its own,
@@ -291,19 +314,13 @@ const FromEnv = "KSPACES_FROM"
 // can hide its tab bar.
 const PopupVar = "kspaces_popup"
 
-// PanelFrom is the window the panel kspaces runs in was opened from, zero when it runs in no panel.
-func PanelFrom() int {
-	id, err := strconv.Atoi(os.Getenv(FromEnv))
-	if err != nil || id <= 0 {
-		return 0
-	}
-	return id
-}
+// PanelFrom is the window the panel kspaces runs in was opened from, "" when it runs in no panel.
+func PanelFrom() term.ID { return envID(FromEnv) }
 
 // ThisWindowID is the window kspaces works for: in a panel the one it was opened from, else the one it
 // runs in.
-func ThisWindowID() int {
-	if from := PanelFrom(); from != 0 {
+func ThisWindowID() term.ID {
+	if from := PanelFrom(); from != "" {
 		return from
 	}
 	return SelfWindowID()
@@ -318,12 +335,12 @@ type Popup = term.Popup
 // A panel is told from in FromEnv; a float is in from's tab, as an overlay is. When kitty cannot open a
 // panel, as on GNOME's Wayland or before kitty had them, or a float, before kitty had them, it opens as an
 // overlay, and the error says so. The popup takes the keyboard, which counts as acting, see Acted.
-func LaunchPopup(p Popup, from int, v string, args ...string) error {
+func LaunchPopup(p Popup, from term.ID, v string, args ...string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	if (p.Panel || p.Float) && from != 0 {
+	if (p.Panel || p.Float) && from != "" {
 		launch, kind := panelLaunch(p, from, v), "panel"
 		if p.Float {
 			launch, kind = floatLaunch(p, from, v), "floating window"
@@ -350,10 +367,10 @@ func LaunchPopup(p Popup, from int, v string, args ...string) error {
 type PopupRefused = term.PopupRefused
 
 // overlayLaunch is the launch command of an overlay over from, see LaunchPopup.
-func overlayLaunch(from int, v string) []string {
+func overlayLaunch(from term.ID, v string) []string {
 	launch := []string{"launch", "--type=overlay", "--var=" + v + "=1"}
-	if from != 0 {
-		launch = append(launch, "--next-to", fmt.Sprintf("id:%d", from))
+	if from != "" {
+		launch = append(launch, "--next-to", "id:"+from)
 	}
 	return launch
 }
@@ -361,7 +378,7 @@ func overlayLaunch(from int, v string) []string {
 // panelLaunch is the launch command of p's panel for from, see LaunchPopup. It takes the keyboard while
 // it is open, and sits above other windows, over a full screen one too on Wayland. Nothing puts it in a
 // session, so the watcher docks no sidebar in it, and it saves with none.
-func panelLaunch(p Popup, from int, v string) []string {
+func panelLaunch(p Popup, from term.ID, v string) []string {
 	return []string{
 		"launch", "--type=os-panel",
 		"--os-panel", "edge=center-sized",
@@ -370,7 +387,7 @@ func panelLaunch(p Popup, from int, v string) []string {
 		"--os-panel", "focus-policy=exclusive",
 		"--os-panel", "layer=overlay",
 		"--var=" + v + "=1", "--var=" + PopupVar + "=1",
-		"--env", fmt.Sprintf("%s=%d", FromEnv, from),
+		"--env", FromEnv + "=" + from,
 	}
 }
 
@@ -381,9 +398,9 @@ const floatSpec = "modal=yes border-width=1pt border-radius=8pt shadow=24px shad
 // floatLaunch is the launch command of p's float over from's tab, see LaunchPopup: a tab --match finds,
 // as --next-to does not choose a float's. It is modal, so it keeps the keyboard until it closes, which
 // gives it back to the window below. A modal window is never saved in a session.
-func floatLaunch(p Popup, from int, v string) []string {
+func floatLaunch(p Popup, from term.ID, v string) []string {
 	return []string{
-		"launch", "--type=float-tab", "--match", fmt.Sprintf("window_id:%d", from),
+		"launch", "--type=float-tab", "--match", "window_id:" + from,
 		"--float-spec", "size=" + p.Size + " " + floatSpec,
 		"--var=" + v + "=1",
 	}
@@ -398,13 +415,13 @@ const menuFloatSpec = "anchor=top-left border-width=1pt border-radius=6pt shadow
 // LaunchMenuFloat runs this kspaces with args in a hidden window floating over the OS window of the window
 // sidebar, and says which window it is. The window shows itself when it has a menu to show, see
 // SetFloatSpec. A kitty before floats refuses it.
-func LaunchMenuFloat(sidebar int, args ...string) (int, error) {
+func LaunchMenuFloat(sidebar term.ID, args ...string) (term.ID, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	launch := []string{
-		"launch", "--type=float-os-window", "--match", fmt.Sprintf("window_id:%d", sidebar), "--keep-focus",
+		"launch", "--type=float-os-window", "--match", "window_id:" + sidebar, "--keep-focus",
 		"--float-spec", "hidden=yes size=20x4 " + menuFloatSpec, "--var=" + MenuVar + "=1",
 	}
 	// kitty starts it in its own environment, so it logs where the sidebar does.
@@ -416,9 +433,9 @@ func LaunchMenuFloat(sidebar int, args ...string) (int, error) {
 	launch = append(launch, exe)
 	out, err := kitten(append(launch, args...)...)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
-	return strconv.Atoi(strings.TrimSpace(string(out)))
+	return strings.TrimSpace(string(out)), nil
 }
 
 // LaunchForm runs this kspaces with args, such as `new ROOT`, in a popup for the window of the sidebar's
@@ -477,15 +494,15 @@ func SetSession(match, name string) error {
 // SetWindowSession moves the window id to the kitty session name, as kitty's set-session does: its tab
 // goes too when no other window in it stays in another session, else the window stays in that tab. kitty
 // before set-session refuses.
-func SetWindowSession(id int, name string) error {
-	_, err := kitten("set-session", "--match", fmt.Sprintf("id:%d", id), name)
+func SetWindowSession(id term.ID, name string) error {
+	_, err := kitten("set-session", "--match", "id:"+id, name)
 	return err
 }
 
 // DetachWindow moves the window id to a new tab of its own, which has the window's session. The keyboard
 // goes along unless keepFocus.
-func DetachWindow(id int, keepFocus bool) error {
-	args := []string{"detach-window", "--match", fmt.Sprintf("id:%d", id), "--target-tab", "new"}
+func DetachWindow(id term.ID, keepFocus bool) error {
+	args := []string{"detach-window", "--match", "id:" + id, "--target-tab", "new"}
 	if keepFocus {
 		args = append(args, "--stay-in-tab")
 	}
@@ -494,8 +511,8 @@ func DetachWindow(id int, keepFocus bool) error {
 }
 
 // SetWindowVars sets the user variables vars, each KEY=VALUE, or KEY to unset it, on the window id.
-func SetWindowVars(id int, vars ...string) error {
-	_, err := kitten(append([]string{"set-user-vars", "--match", fmt.Sprintf("id:%d", id)}, vars...)...)
+func SetWindowVars(id term.ID, vars ...string) error {
+	_, err := kitten(append([]string{"set-user-vars", "--match", "id:" + id}, vars...)...)
 	return err
 }
 
@@ -511,23 +528,21 @@ func SaveSessions(sessions ...string) error {
 }
 
 // FocusWindow focuses the window id.
-func FocusWindow(id int) error {
+func FocusWindow(id term.ID) error {
 	acted.Store(true)
-	_, err := kitten("focus-window", "--match", fmt.Sprintf("id:%d", id))
+	_, err := kitten("focus-window", "--match", "id:"+id)
 	return err
 }
 
 // ClearStatus removes the program status records of windows ids in states, or in any state with none, as
 // focusing a window does for its done and error ones, but leaving the focus where it is. It runs
 // kspaces.conf's kspaces_clear_status, which kspaces_clear_status.py installs.
-func ClearStatus(ids []int, states ...string) error {
+func ClearStatus(ids []term.ID, states ...string) error {
 	args := []string{"action", "kspaces_clear_status"}
 	if len(states) > 0 {
 		args = append(args, "--state", strings.Join(states, ","))
 	}
-	for _, id := range ids {
-		args = append(args, strconv.Itoa(id))
-	}
+	args = append(args, ids...)
 	_, err := kitten(args...)
 	return err
 }
@@ -554,7 +569,7 @@ var left atomic.Bool
 // outside a panel.
 func LeavePanel() error {
 	from := PanelFrom()
-	if from == 0 || left.Load() {
+	if from == "" || left.Load() {
 		return nil
 	}
 	if err := FocusWindow(from); err != nil {
@@ -570,17 +585,17 @@ func LeavePanel() error {
 			return nil
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("kitty did not move its focus to window %d, so this panel would have taken the session", from)
+			return fmt.Errorf("kitty did not move its focus to window %s, so this panel would have taken the session", from)
 		}
 	}
 }
 
 // osWindowFocused says whether the OS window that has the window id has kitty's focus.
-func osWindowFocused(data []OSWindow, id int) bool {
+func osWindowFocused(data []OSWindow, id term.ID) bool {
 	for _, osw := range data {
 		for _, tab := range osw.Tabs {
 			for _, w := range tab.Windows {
-				if w.ID == id {
+				if idOf(w.ID) == id {
 					return osw.IsFocused
 				}
 			}
@@ -591,8 +606,8 @@ func osWindowFocused(data []OSWindow, id int) bool {
 
 // GotoLayout sets the layout of the tab window id is in. Remote control rather than the goto_layout
 // action, which only logs a layout that is not in enabled_layouts.
-func GotoLayout(id int, layout string) error {
-	_, err := kitten("goto-layout", fmt.Sprintf("--match=window_id:%d", id), layout)
+func GotoLayout(id term.ID, layout string) error {
+	_, err := kitten("goto-layout", "--match=window_id:"+id, layout)
 	return err
 }
 
@@ -612,11 +627,11 @@ func SessionWindows(data []OSWindow, session string) []int {
 }
 
 // FindWindow is the window id in data, if it is there.
-func FindWindow(data []OSWindow, id int) (Window, bool) {
+func FindWindow(data []OSWindow, id term.ID) (Window, bool) {
 	for _, osw := range data {
 		for _, tab := range osw.Tabs {
 			for _, w := range tab.Windows {
-				if w.ID == id {
+				if idOf(w.ID) == id {
 					return w, true
 				}
 			}
@@ -659,8 +674,8 @@ func SidebarWidths(data []OSWindow) []int {
 
 // ScreenCells is how many columns and lines of window id's cells fit the work area of its monitor, as the
 // kitten at path, kspaces_screen.py, says.
-func ScreenCells(path string, id int) (int, int, error) {
-	out, err := kitten("kitten", "--match", fmt.Sprintf("id:%d", id), path)
+func ScreenCells(path string, id term.ID) (int, int, error) {
+	out, err := kitten("kitten", "--match", "id:"+id, path)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -669,26 +684,26 @@ func ScreenCells(path string, id int) (int, int, error) {
 		Lines   int `json:"lines"`
 	}
 	if err := json.Unmarshal(out, &screen); err != nil || screen.Columns <= 0 || screen.Lines <= 0 {
-		return 0, 0, fmt.Errorf("%s gave no screen size for window %d: %q", filepath.Base(path), id, out)
+		return 0, 0, fmt.Errorf("%s gave no screen size for window %s: %q", filepath.Base(path), id, out)
 	}
 	return screen.Columns, screen.Lines, nil
 }
 
 // ScreenText is what window id has on its screen, its colors and styles as SGR sequences.
-func ScreenText(id int) (string, error) {
-	out, err := kitten("get-text", "--match", fmt.Sprintf("id:%d", id), "--ansi", "--extent", "screen")
+func ScreenText(id term.ID) (string, error) {
+	out, err := kitten("get-text", "--match", "id:"+id, "--ansi", "--extent", "screen")
 	return string(out), err
 }
 
 // SendText writes text to the program in window id, as typing it would, then a carriage return, which is
 // what Enter sends, with enter. kitten reads its text with bash's $'...' escapes, so a backslash is
 // doubled to go as one; -- keeps text that starts with a dash from being taken for an option.
-func SendText(id int, text string, enter bool) error {
+func SendText(id term.ID, text string, enter bool) error {
 	text = strings.ReplaceAll(text, `\`, `\\`)
 	if enter {
 		text += `\r`
 	}
-	_, err := kitten("send-text", "--match", fmt.Sprintf("id:%d", id), "--", text)
+	_, err := kitten("send-text", "--match", "id:"+id, "--", text)
 	return err
 }
 
@@ -696,12 +711,12 @@ func SendText(id int, text string, enter bool) error {
 // LeavePanel, and runs on the window the panel was opened from, unless args start with a --match of their
 // own, as it would run on an overlay over that window.
 func Action(args ...string) error {
-	if from := PanelFrom(); from != 0 {
+	if from := PanelFrom(); from != "" {
 		if err := LeavePanel(); err != nil {
 			return err
 		}
 		if !strings.HasPrefix(args[0], "--match") {
-			args = append([]string{fmt.Sprintf("--match=id:%d", from)}, args...)
+			args = append([]string{"--match=id:" + from}, args...)
 		}
 	}
 	acted.Store(true)
@@ -710,15 +725,15 @@ func Action(args ...string) error {
 }
 
 // KeyboardWindow is the window with the keyboard: the active window of the active tab of the focused OS
-// window, else of the one focused last. Zero when none is.
-func KeyboardWindow(data []OSWindow) int { return keyboardWindow(data) }
+// window, else of the one focused last. "" when none is.
+func KeyboardWindow(data []OSWindow) term.ID { return keyboardWindow(data) }
 
 // OSWindowOf is the index in data of the OS window holding the window id, -1 when none does.
-func OSWindowOf(data []OSWindow, id int) int {
+func OSWindowOf(data []OSWindow, id term.ID) int {
 	for i, osw := range data {
 		for _, tab := range osw.Tabs {
 			for _, w := range tab.Windows {
-				if w.ID == id {
+				if idOf(w.ID) == id {
 					return i
 				}
 			}
@@ -728,20 +743,20 @@ func OSWindowOf(data []OSWindow, id int) int {
 }
 
 // SetWindowVar sets the user variable key to value on the window id.
-func SetWindowVar(id int, key, value string) error {
-	_, err := kitten("set-user-vars", "--match", fmt.Sprintf("id:%d", id), key+"="+value)
+func SetWindowVar(id term.ID, key, value string) error {
+	_, err := kitten("set-user-vars", "--match", "id:"+id, key+"="+value)
 	return err
 }
 
 // CloseTab closes the tab id and its windows, as closing them by hand would, so a watcher on close runs
 // for each.
-func CloseTab(id int) error {
-	_, err := kitten("close-tab", "--ignore-no-match", "--match", fmt.Sprintf("id:%d", id))
+func CloseTab(id term.ID) error {
+	_, err := kitten("close-tab", "--ignore-no-match", "--match", "id:"+id)
 	return err
 }
 
 // CloseWindow closes the window id, as closing it by hand would, so a watcher on close runs for it.
-func CloseWindow(id int) error {
-	_, err := kitten("close-window", "--ignore-no-match", "--match", fmt.Sprintf("id:%d", id))
+func CloseWindow(id term.ID) error {
+	_, err := kitten("close-window", "--ignore-no-match", "--match", "id:"+id)
 	return err
 }

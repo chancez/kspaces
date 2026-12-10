@@ -10,7 +10,7 @@ import (
 
 // Pane is a kitty window as the picker lists it: where it is and what runs in it.
 type Pane struct {
-	Window int
+	Window term.ID
 	// Its session, empty for a window in none.
 	Session string
 	Title   string
@@ -32,7 +32,7 @@ func Panes(cfg config.Config) ([]Pane, error) {
 }
 
 // panesOf is Panes from tabs, with the provider's sessions by the windows that show them.
-func panesOf(tabs []term.Tab, shows map[int]ProviderSession) []Pane {
+func panesOf(tabs []term.Tab, shows map[term.ID]ProviderSession) []Pane {
 	var out []Pane
 	for _, tab := range tabs {
 		for _, w := range tab.Panes {

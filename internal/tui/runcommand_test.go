@@ -19,6 +19,7 @@ import (
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/spacestest"
 	"github.com/chancez/kspaces/internal/state"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // testCommands are a command with a required input and one with none.
@@ -131,7 +132,7 @@ func TestRunForm(t *testing.T) {
 	cfg.Launch = []string{"launch"}
 	space := spaces.Space{Name: "gr", Root: "/src/gr", Worktrees: []spaces.Worktree{{Path: "/src/gr", Branch: "main", Session: "gr"}}}
 	wt := spaces.Worktree{Path: "/src/gr/.worktrees/fix", Branch: "fix", Session: "gr@fix"}
-	open := kitty.State{Sessions: map[string]int{"gr@fix": 7}}
+	open := kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}
 	screen := func(fields []string, says ...string) []string {
 		lines := append([]string{"", "  Run in gr@fix", ""}, fields...)
 		lines = append(lines, "")

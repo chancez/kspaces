@@ -49,7 +49,7 @@ func (w *spaceWatch) changed(st *ProviderState) []ProviderSession {
 // spaceMove is a window to move: the provider session it shows, where to open it instead, whether it has
 // the keyboard, which goes with it, and whether its tab has other windows, which stay.
 type spaceMove struct {
-	Window  int
+	Window  term.ID
 	Session ProviderSession
 	Target  Worktree
 	Focused bool
@@ -65,7 +65,7 @@ func sessionSpace(session string) string {
 // planMoves are the moves for the sessions whose space changed, of their windows in the OS window of self:
 // that sidebar's, so each window has one sidebar to move it when several run. A window already in its
 // session's space stays, as does one of kspaces' own.
-func planMoves(changed []ProviderSession, spaces []Space, st kitty.State, data term.Snapshot, self int) []spaceMove {
+func planMoves(changed []ProviderSession, spaces []Space, st kitty.State, data term.Snapshot, self term.ID) []spaceMove {
 	mine := data.DisplayOf(self)
 	keyboard := data.KeyboardPane()
 	var out []spaceMove
@@ -158,7 +158,7 @@ func behindActions(cfg config.Config, st kitty.State, wt Worktree, s ProviderSes
 }
 
 // behindLaunch is behindActions' launch, given what the provider says opens the session.
-func behindLaunch(cfg config.Config, wt Worktree, anchor int, argv []string, cwd string) term.Launch {
+func behindLaunch(cfg config.Config, wt Worktree, anchor term.ID, argv []string, cwd string) term.Launch {
 	cwd = cmp.Or(cwd, wt.Path)
 	if cwd == "" {
 		cwd, _ = os.UserHomeDir()
@@ -168,7 +168,7 @@ func behindLaunch(cfg config.Config, wt Worktree, anchor int, argv []string, cwd
 
 // followSpaces moves the windows of sessions whose space changed since the last poll, see spaceWatch. A move
 // that fails is logged and not tried again: the session's new space is recorded either way.
-func followSpaces(w *spaceWatch, sh Shared, self int) {
+func followSpaces(w *spaceWatch, sh Shared, self term.ID) {
 	if sh.Config == nil || sh.Provider == nil {
 		return
 	}
@@ -179,7 +179,7 @@ func followSpaces(w *spaceWatch, sh Shared, self int) {
 	snap := sh.View(self)
 	for _, m := range planMoves(changed, snap.Spaces, snap.Kitty, sh.Windows, self) {
 		if err := moveWindow(*sh.Config, snap.Kitty, m); err != nil {
-			logs.Error(fmt.Sprintf("moving window %d of %s to %s", m.Window, m.Session.Name, m.Target.Session), err)
+			logs.Error(fmt.Sprintf("moving window %s of %s to %s", m.Window, m.Session.Name, m.Target.Session), err)
 		}
 	}
 }

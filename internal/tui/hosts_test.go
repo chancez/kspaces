@@ -323,7 +323,7 @@ func TestByHostKeepsFolds(t *testing.T) {
 	e.m.Update(tea.FocusMsg{})
 	e.m.cursor = e.hostHeaderRow("nas")
 	e.press("space")
-	if got, want := newSidebar(0).hostsFolded, map[string]bool{"nas": true}; !reflect.DeepEqual(got, want) {
+	if got, want := newSidebar("").hostsFolded, map[string]bool{"nas": true}; !reflect.DeepEqual(got, want) {
 		t.Errorf("a new sidebar has %v folded, want %v", got, want)
 	}
 }
@@ -769,10 +769,10 @@ func TestByHostHiddenGroupStatuses(t *testing.T) {
 	white := snap.Remotes["white"]
 	white.Spaces[0].Group = "lab"
 	snap.Remotes["white"] = white
-	snap.Kitty.Statuses = append(snap.Kitty.Statuses, status.Status{Window: 30, Session: "white:homelab@dns", Record: status.Record{State: "blocked"}})
+	snap.Kitty.Statuses = append(snap.Kitty.Statuses, status.Status{Window: "30", Session: "white:homelab@dns", Record: status.Record{State: "blocked"}})
 	e.m.Update(snap)
-	windows := func() []int {
-		var out []int
+	windows := func() []string {
+		var out []string
 		for _, s := range e.m.kitty.Statuses {
 			out = append(out, s.Window)
 		}
@@ -782,8 +782,8 @@ func TestByHostHiddenGroupStatuses(t *testing.T) {
 	e.m.toggleHidden("white", "lab")
 	hidden := windows()
 	e.m.toggleHidden("white", "lab")
-	got := [][]int{before, hidden, windows()}
-	if want := [][]int{{20, 21, 22, 23, 30}, {20, 21, 22, 23}, {20, 21, 22, 23, 30}}; !reflect.DeepEqual(got, want) {
+	got := [][]string{before, hidden, windows()}
+	if want := [][]string{{"20", "21", "22", "23", "30"}, {"20", "21", "22", "23"}, {"20", "21", "22", "23", "30"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/state"
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/interact"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
@@ -49,19 +50,19 @@ func fixture(now time.Time) spaces.Snapshot {
 		Others: []spaces.Space{{Name: "default", Worktrees: []spaces.Worktree{{Session: "default"}}}},
 		Folded: map[string]bool{"/src/docs": true},
 		Kitty: kitty.State{
-			Sessions: map[string]int{"gr": 10, "gr@dev": 11, "default": 12, "docs@notes": 13},
+			Sessions: map[string]term.ID{"gr": "10", "gr@dev": "11", "default": "12", "docs@notes": "13"},
 			Windows:  map[string]int{"gr": 1, "gr@dev": 2, "default": 1, "docs@notes": 1},
 			Current:  "gr@dev",
-			Home:     11,
+			Home:     "11",
 			Statuses: []status.Status{
 				{
-					Window: 20, Session: "gr@dev",
+					Window: "20", Session: "gr@dev",
 					Record: status.Record{ID: "deploy", State: "blocked", Kind: "permission", App: "claude", Title: "approve", Since: now.Add(-5 * time.Minute)},
 					Others: []status.Record{{ID: "build", State: "working"}},
 				},
-				{Window: 21, WindowTitle: "scratch", Record: status.Record{State: "error", Msg: "exit 1"}},
-				{Window: 22, Session: "docs@notes", Record: status.Record{State: "working", App: "make", Progress: &progress, Since: now.Add(-3 * time.Hour)}},
-				{Window: 23, Session: "default", Record: status.Record{State: "idle", App: "claude"}},
+				{Window: "21", WindowTitle: "scratch", Record: status.Record{State: "error", Msg: "exit 1"}},
+				{Window: "22", Session: "docs@notes", Record: status.Record{State: "working", App: "make", Progress: &progress, Since: now.Add(-3 * time.Hour)}},
+				{Window: "23", Session: "default", Record: status.Record{State: "idle", App: "claude"}},
 			},
 		},
 	}
@@ -80,7 +81,7 @@ func newSidebarEnv(t *testing.T) *sidebarEnv {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	// A host of the test's own, in memory, whose spaces no other test sees.
 	spaces.UseHost(nil)
-	e := &sidebarEnv{t: t, m: newSidebar(0)}
+	e := &sidebarEnv{t: t, m: newSidebar("")}
 	e.m.Update(tea.WindowSizeMsg{Width: 30, Height: 40})
 	e.m.Update(fixture(time.Now()))
 	e.m.render()
@@ -173,14 +174,14 @@ func (e *sidebarEnv) row(session string) int {
 }
 
 // entry is the cursor index of the status entry of window id.
-func (e *sidebarEnv) entry(window int) int {
+func (e *sidebarEnv) entry(window term.ID) int {
 	e.t.Helper()
 	for j, s := range e.m.kitty.Statuses {
 		if s.Window == window {
 			return len(e.m.rows) + j
 		}
 	}
-	e.t.Fatalf("no status entry for window %d", window)
+	e.t.Fatalf("no status entry for window %s", window)
 	return 0
 }
 
@@ -721,7 +722,7 @@ func TestHoverPopup(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newSidebarEnv(t)
 		e.splitStatus(15)
-		e.hover(fmt.Sprintf(entryZone, e.entry(20)))
+		e.hover(fmt.Sprintf(entryZone, e.entry("20")))
 		_, top := e.zone(popupZone)
 		rule := strings.Repeat("\u2500", 30)
 		want := []string{blocked + "dev                   +1 5m", "   claude", "   wants permission", "   approve", "   id deploy", "   working build", rule}
@@ -744,12 +745,12 @@ func TestHoverPopup(t *testing.T) {
 		}
 
 		// Moving onto a spaces row closes it, and so does the mouse leaving the window.
-		e.hover(fmt.Sprintf(entryZone, e.entry(20)))
+		e.hover(fmt.Sprintf(entryZone, e.entry("20")))
 		e.hover(fmt.Sprintf(entryZone, e.row("kitty")))
 		if e.m.hovered() >= 0 {
 			t.Error("the popup stayed with the mouse on a spaces row")
 		}
-		e.hover(fmt.Sprintf(entryZone, e.entry(20)))
+		e.hover(fmt.Sprintf(entryZone, e.entry("20")))
 		e.m.Update(mouseLeftMsg{})
 		e.m.render()
 		if e.m.hovered() >= 0 {
@@ -757,7 +758,7 @@ func TestHoverPopup(t *testing.T) {
 		}
 
 		// Losing focus closes it, as the mouse leaving for a window focus follows it to does on Rex.
-		e.hover(fmt.Sprintf(entryZone, e.entry(20)))
+		e.hover(fmt.Sprintf(entryZone, e.entry("20")))
 		e.m.Update(tea.BlurMsg{})
 		e.m.render()
 		if e.m.hovered() >= 0 {
@@ -766,8 +767,8 @@ func TestHoverPopup(t *testing.T) {
 
 		// An entry whose details its summary already shows has no popup: the failed one's message, the
 		// working one's progress, the idle one's program.
-		var popups []int
-		for _, w := range []int{21, 22, 23} {
+		var popups []term.ID
+		for _, w := range []term.ID{"21", "22", "23"} {
 			e.hover(fmt.Sprintf(entryZone, e.entry(w)))
 			if e.m.hovered() >= 0 {
 				popups = append(popups, w)
@@ -778,9 +779,9 @@ func TestHoverPopup(t *testing.T) {
 		}
 
 		// A click on the popup opens its entry, not the one it covers.
-		e.hover(fmt.Sprintf(entryZone, e.entry(20)))
+		e.hover(fmt.Sprintf(entryZone, e.entry("20")))
 		_, top = e.zone(popupZone)
-		if cmd := e.clickAt(4, top+5, tea.MouseLeft); cmd == nil || e.m.cursor != e.entry(20) || e.m.hovered() >= 0 {
+		if cmd := e.clickAt(4, top+5, tea.MouseLeft); cmd == nil || e.m.cursor != e.entry("20") || e.m.hovered() >= 0 {
 			t.Errorf("click on the popup: opened %v, cursor %d, popup %d", cmd != nil, e.m.cursor, e.m.hovered())
 		}
 	})
@@ -862,7 +863,7 @@ func TestRowHoverPopup(t *testing.T) {
 
 		// Moving onto a status entry closes it, and so does the mouse leaving the window.
 		rest("gr@fix")()
-		e.hover(fmt.Sprintf(entryZone, e.entry(21)))
+		e.hover(fmt.Sprintf(entryZone, e.entry("21")))
 		if got := popup(); got != nil {
 			t.Errorf("the popup stayed with the mouse on a status entry:\n%q", got)
 		}

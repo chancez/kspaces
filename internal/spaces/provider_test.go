@@ -77,13 +77,13 @@ func TestListSessions(t *testing.T) {
 		{"id": "a1", "name": "build", "space": "gr", "state": "running", "busy": true, "title": "vim", "command": "vim x",
 		 "cwd": "/src/gr", "status": "blocked", "tags": {"worktree": "fix"}, "windows": [3], "extra": 1},
 		{"id": "b2", "name": "old", "state": "shelved", "host": "server"}]}`}, nil)
-	windows := []ProviderWindow{{ID: 3, PID: 99, Cmdline: []string{"mux", "attach"}, Foreground: [][]string{{"vim", "x"}}, UserVars: map[string]string{"k": "v"}, Cwd: "/src"}}
+	windows := []ProviderWindow{{ID: "3", PID: 99, Cmdline: []string{"mux", "attach"}, Foreground: [][]string{{"vim", "x"}}, UserVars: map[string]string{"k": "v"}, Cwd: "/src"}}
 	got, err := listSessions([]string{"prov"}, windows)
 	want := &ProviderState{
 		Spaces: []string{"default", "gr"},
 		Sessions: []ProviderSession{
 			{ID: "a1", Name: "build", Space: "gr", State: "running", Busy: true, Title: "vim", Command: "vim x", Cwd: "/src/gr",
-				Status: "blocked", Tags: map[string]string{"worktree": "fix"}, Windows: []int{3}},
+				Status: "blocked", Tags: map[string]string{"worktree": "fix"}, Windows: PaneIDs{"3"}},
 			{ID: "b2", Name: "old", State: "shelved", Host: "server"},
 		},
 	}
@@ -145,9 +145,9 @@ func TestProviderShows(t *testing.T) {
 		"capabilities": `{"capabilities": ["list"]}`,
 		"list":         `{"sessions": [{"id": "a1", "name": "build", "command": "make", "windows": [1, 2]}, {"id": "b2", "name": "idle"}]}`,
 	}, nil)
-	tabs := []term.Tab{{Panes: []term.Pane{{ID: 1, PID: 7}, {ID: 2}, {ID: 3, Vars: map[string]string{"kspaces": "1"}, Own: true}}}}
-	build := ProviderSession{ID: "a1", Name: "build", Command: "make", Windows: []int{1, 2}}
-	if got, want := providerShows([]string{"prov"}, tabs), map[int]ProviderSession{1: build, 2: build}; !reflect.DeepEqual(got, want) {
+	tabs := []term.Tab{{Panes: []term.Pane{{ID: "1", PID: 7}, {ID: "2"}, {ID: "3", Vars: map[string]string{"kspaces": "1"}, Own: true}}}}
+	build := ProviderSession{ID: "a1", Name: "build", Command: "make", Windows: PaneIDs{"1", "2"}}
+	if got, want := providerShows([]string{"prov"}, tabs), map[term.ID]ProviderSession{"1": build, "2": build}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %#v, want %#v", got, want)
 	}
 	w := func(id, pid float64) map[string]any {

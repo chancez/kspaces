@@ -88,7 +88,7 @@ func TestFieldVimCursor(t *testing.T) {
 	}
 	f := newLayoutForm(testLayouts(t), clickSpace, clickWt, clickOpen, "agent", nil)
 	f.theme().SetVim(true)
-	p, _ := stubPopup(f, 11, false)
+	p, _ := stubPopup(f, "11", false)
 	p.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
 	p.Update(keyMsg("tab"))
 	typeInto(p, "fix it")

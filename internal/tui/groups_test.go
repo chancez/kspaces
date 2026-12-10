@@ -231,18 +231,18 @@ func TestGroupsMenu(t *testing.T) {
 	}
 	type state struct {
 		Screen  []string
-		Windows []int
+		Windows []string
 		Hidden  []string
 	}
 	now := func() state {
-		var windows []int
+		var windows []string
 		for _, s := range e.m.kitty.Statuses {
 			windows = append(windows, s.Window)
 		}
 		return state{e.spacesScreen(), windows, savedHidden()}
 	}
 	e.click(fmt.Sprintf(menuZone, 8), tea.MouseLeft)
-	hidden := state{groupsScreen("", homeHeader, groupKitty), []int{21, 23}, []string{"work"}}
+	hidden := state{groupsScreen("", homeHeader, groupKitty), []string{"21", "23"}, []string{"work"}}
 	if got := now(); e.m.menu != nil || !reflect.DeepEqual(got, hidden) {
 		t.Errorf("work hidden, menu open %v:\n%#v\nwant\n%#v", e.m.menu != nil, got, hidden)
 	}
@@ -270,7 +270,7 @@ func TestGroupsMenu(t *testing.T) {
 
 	e.click(sortZone, tea.MouseRight)
 	e.click(fmt.Sprintf(menuZone, 8), tea.MouseLeft)
-	shown := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupDocs, "", homeHeader, groupKitty), []int{20, 21, 22, 23}, nil}
+	shown := state{groupsScreen("", workHeader, groupGr[0], groupGr[1], groupGr[2], "", groupDocs, "", homeHeader, groupKitty), []string{"20", "21", "22", "23"}, nil}
 	if got := now(); !reflect.DeepEqual(got, shown) {
 		t.Errorf("work shown:\n%#v\nwant\n%#v", got, shown)
 	}
@@ -371,7 +371,7 @@ func TestDragAcrossGroups(t *testing.T) {
 
 // The picker names a grouped space's entries after its group, so a query finds them by it.
 func TestPickerGroups(t *testing.T) {
-	m := newPicker(0, ScopeSpaces)
+	m := newPicker("", ScopeSpaces)
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 40})
 	m.Update(groupsFixture())
 	got := pickerScreen(m)[6:13]

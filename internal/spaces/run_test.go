@@ -11,6 +11,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A command opens as the first tab of a session with no windows, wherever it is set to open. In a session
@@ -60,7 +61,7 @@ func TestRunActions(t *testing.T) {
 		for _, open := range config.Opens {
 			r := Run{Command: cmd, Inputs: map[string]string{"prompt": "fix it's $HOME"}, Open: open, Links: Links{PR: 12, Issue: 4}}
 			got[open] = result{
-				Open:   mustRunActions(t, cfg, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, space, wt, r),
+				Open:   mustRunActions(t, cfg, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, space, wt, r),
 				Closed: mustRunActions(t, cfg, kitty.State{}, space, wt, r),
 			}
 		}
@@ -73,7 +74,7 @@ func TestRunActions(t *testing.T) {
 	r := Run{Command: cmd, Inputs: map[string]string{"prompt": "fix it's $HOME"}, Open: "split", Links: Links{PR: 12, Issue: 4}, Stay: true}
 	cfg := config.Config{Launch: []string{"launch"}}
 	got := result{
-		Open:   mustRunActions(t, cfg, kitty.State{Sessions: map[string]int{"gr@fix": 7}}, space, wt, r),
+		Open:   mustRunActions(t, cfg, kitty.State{Sessions: map[string]term.ID{"gr@fix": "7"}}, space, wt, r),
 		Closed: mustRunActions(t, cfg, kitty.State{}, space, wt, r),
 	}
 	at = append(at, "--keep-focus")

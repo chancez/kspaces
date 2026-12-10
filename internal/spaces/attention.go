@@ -60,7 +60,7 @@ func Shown(local []Space, hidden map[string]bool, remotes map[string]RemoteView,
 // attentionStep is the status delta places from the window current among those that need me, wrapping
 // around, or false when none does. From a window that is not one of them, a step forward lands on the most
 // urgent and a step back on the least.
-func attentionStep(statuses []status.Status, current, delta int) (status.Status, bool) {
+func attentionStep(statuses []status.Status, current term.ID, delta int) (status.Status, bool) {
 	need := Attention(statuses)
 	if len(need) == 0 {
 		return status.Status{}, false

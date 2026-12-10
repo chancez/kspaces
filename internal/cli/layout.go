@@ -9,6 +9,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui"
 )
 
@@ -16,17 +17,17 @@ func (a *app) layoutCommand() *cobra.Command {
 	var (
 		yes    bool
 		inputs []string
-		window int
+		window term.ID
 	)
 	cmd := &cobra.Command{
 		Use:   "layout NAME [PATH]",
 		Short: "Open the configured layout NAME's tabs in the session of the worktree at PATH, the current directory's by default, after filling in its inputs in a form",
 		Args:  cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if window != 0 && len(args) > 1 {
+			if window != "" && len(args) > 1 {
 				return errors.New("--from opens the layout in the window's worktree; give no PATH")
 			}
-			if window != 0 {
+			if window != "" {
 				return a.popupForWorktree(window, func(cfg config.Config, st kitty.State, s spaces.Space, wt spaces.Worktree) error {
 					if _, ok := s.ConfigOf(cfg).Layout(args[0]); !ok {
 						return fmt.Errorf("no layout %s in the config", args[0])
@@ -63,17 +64,17 @@ func (a *app) layoutCommand() *cobra.Command {
 
 func (a *app) layoutSaveCommand() *cobra.Command {
 	var tab bool
-	var window int
+	var window term.ID
 	var host string
 	cmd := &cobra.Command{
 		Use:   "save [NAME] [PATH]",
 		Short: "Save the tabs of the session of the worktree at PATH, the current directory's by default, as the layout NAME in the config, after choosing what each pane runs in a form",
 		Args:  cobra.MaximumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if window != 0 && len(args) > 0 {
+			if window != "" && len(args) > 0 {
 				return errors.New("--from saves the session of the window's worktree, named in the form; give no NAME or PATH")
 			}
-			if window != 0 {
+			if window != "" {
 				return a.popupFor(window, func(cfg config.Config, st kitty.State) error {
 					if h, session, ok := spaces.HostCopy(cfg, st.Current); ok {
 						return spaces.AskSaveLayoutCopy(cfg, st, h, session)

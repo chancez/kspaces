@@ -8,6 +8,7 @@ import (
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/status"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui/look"
 )
 
@@ -241,7 +242,7 @@ func (m *sidebar) renderTab(i int) string {
 }
 
 // windowState is the state of the status entry of the window id, empty for none.
-func windowState(statuses []status.Status, id int) string {
+func windowState(statuses []status.Status, id term.ID) string {
 	for _, s := range statuses {
 		if s.Window == id {
 			return s.State

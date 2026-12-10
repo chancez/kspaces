@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,13 +23,13 @@ type fakeShareKitty struct {
 	session string
 	tabs    [][]string
 	next    int
-	ids     map[string]int
+	ids     map[string]term.ID
 	// unlisted are sessions whose windows the provider does not list yet.
 	unlisted map[string]bool
 }
 
 func newFakeShareKitty(session string, tabs ...[]string) *fakeShareKitty {
-	k := &fakeShareKitty{session: session, next: 100, ids: map[string]int{}}
+	k := &fakeShareKitty{session: session, next: 100, ids: map[string]term.ID{}}
 	for _, t := range tabs {
 		k.tabs = append(k.tabs, nil)
 		for _, s := range t {
@@ -38,11 +39,11 @@ func newFakeShareKitty(session string, tabs ...[]string) *fakeShareKitty {
 	return k
 }
 
-func (k *fakeShareKitty) add(tab int, s string) int {
+func (k *fakeShareKitty) add(tab int, s string) term.ID {
 	k.next++
 	k.tabs[tab] = append(k.tabs[tab], s)
-	k.ids[s] = k.next
-	return k.next
+	k.ids[s] = strconv.Itoa(k.next)
+	return k.ids[s]
 }
 
 // fullTabs are k's tabs as `kitten @ ls` has them.
@@ -52,28 +53,28 @@ func (k *fakeShareKitty) fullTabs() ([]term.Tab, error) {
 		if len(t) == 0 {
 			continue
 		}
-		tab := term.Tab{ID: i + 1, Layout: "stack"}
+		tab := term.Tab{ID: strconv.Itoa(i + 1), Layout: "stack"}
 		for _, s := range t {
 			id := k.ids[s]
 			tab.Panes = append(tab.Panes, term.Pane{ID: id, Session: k.session})
-			tab.Groups = append(tab.Groups, term.Group{ID: id, Panes: []int{id}})
+			tab.Groups = append(tab.Groups, term.Group{ID: id, Panes: []term.ID{id}})
 		}
 		out = append(out, tab)
 	}
 	return out, nil
 }
 
-func (k *fakeShareKitty) Launch(_ string, l term.Launch) (int, error) {
+func (k *fakeShareKitty) Launch(_ string, l term.Launch) (term.ID, error) {
 	args := kitty.LaunchArgs(l)
 	s := args[len(args)-1]
 	if slices.Contains(args, "--type=tab") {
 		k.tabs = append(k.tabs, nil)
 		return k.add(len(k.tabs)-1, s), nil
 	}
-	var of int
+	var of term.ID
 	for _, a := range args {
 		if v, ok := strings.CutPrefix(a, "--next-to=id:"); ok {
-			fmt.Sscan(v, &of)
+			of = v
 		}
 	}
 	for i, t := range k.tabs {
@@ -83,12 +84,12 @@ func (k *fakeShareKitty) Launch(_ string, l term.Launch) (int, error) {
 			}
 		}
 	}
-	return 0, fmt.Errorf("no window %d", of)
+	return "", fmt.Errorf("no window %s", of)
 }
 
-func (k *fakeShareKitty) GotoLayout(int, string) error { return nil }
+func (k *fakeShareKitty) GotoLayout(term.ID, string) error { return nil }
 
-func (k *fakeShareKitty) Close(id int) error {
+func (k *fakeShareKitty) Close(id term.ID) error {
 	for i, t := range k.tabs {
 		k.tabs[i] = slices.DeleteFunc(t, func(s string) bool { return k.ids[s] == id })
 	}
@@ -191,7 +192,7 @@ func (m *machine) sessions() []ProviderSession {
 			if !ok {
 				host = ""
 			}
-			out = append(out, ProviderSession{ID: s, Name: s, Space: "gr", Host: host, State: "running", Windows: []int{m.k.ids[s]}})
+			out = append(out, ProviderSession{ID: s, Name: s, Space: "gr", Host: host, State: "running", Windows: PaneIDs{m.k.ids[s]}})
 		}
 	}
 	return out
@@ -204,7 +205,7 @@ var syncCfg = config.Config{Hosts: map[string]config.HostSettings{"white": {}, "
 func (m *machine) pass(t *testing.T) {
 	t.Helper()
 	*m.now = m.now.Add(5 * time.Second)
-	if err := m.ls.pass(syncCfg, m.sessions(), func(string) string { return "/src/gr/dev" }, map[string]int{}); err != nil {
+	if err := m.ls.pass(syncCfg, m.sessions(), func(string) string { return "/src/gr/dev" }, map[string]term.ID{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -393,34 +394,34 @@ func TestLayoutSyncWaitsForOpenedPanes(t *testing.T) {
 // machine's in another host's copy is not that host's, and a copy of a host the config does not name has
 // nowhere to be kept.
 func TestSharedCopies(t *testing.T) {
-	tab := func(id int, session string, windows ...int) term.Tab {
+	tab := func(id term.ID, session string, windows ...term.ID) term.Tab {
 		ft := term.Tab{ID: id, Layout: "stack"}
 		for _, w := range windows {
 			ft.Panes = append(ft.Panes, term.Pane{ID: w, Session: session})
-			ft.Groups = append(ft.Groups, term.Group{ID: w, Panes: []int{w}})
+			ft.Groups = append(ft.Groups, term.Group{ID: w, Panes: []term.ID{w}})
 		}
 		return ft
 	}
-	tabs := []term.Tab{tab(1, "startup", 11), tab(2, "gr@dev", 21, 22), tab(3, "default", 31), tab(4, "white:homelab", 41, 42), tab(5, "nas:gr", 51)}
+	tabs := []term.Tab{tab("1", "startup", "11"), tab("2", "gr@dev", "21", "22"), tab("3", "default", "31"), tab("4", "white:homelab", "41", "42"), tab("5", "nas:gr", "51")}
 	sessions := []ProviderSession{
-		{ID: "@a", Windows: []int{11}},
-		{ID: "@b", Space: "gr", Windows: []int{21}},
-		{ID: "@c", Space: "docs", Windows: []int{22}},
-		{ID: "@d", Windows: []int{31}},
-		{ID: "white:@e", Space: "homelab", Host: "white", Windows: []int{41}},
-		{ID: "@f", Space: "homelab", Windows: []int{42}},
-		{ID: "nas:@g", Space: "gr", Host: "nas", Windows: []int{51}},
+		{ID: "@a", Windows: PaneIDs{"11"}},
+		{ID: "@b", Space: "gr", Windows: PaneIDs{"21"}},
+		{ID: "@c", Space: "docs", Windows: PaneIDs{"22"}},
+		{ID: "@d", Windows: PaneIDs{"31"}},
+		{ID: "white:@e", Space: "homelab", Host: "white", Windows: PaneIDs{"41"}},
+		{ID: "@f", Space: "homelab", Windows: PaneIDs{"42"}},
+		{ID: "nas:@g", Space: "gr", Host: "nas", Windows: PaneIDs{"51"}},
 	}
 	got := sharedCopies(config.Config{Hosts: map[string]config.HostSettings{"white": {}}}, tabs, sessions)
 	stack := func(id string) SharedLayout {
 		return SharedLayout{Version: 1, Sessions: []string{id}, Tabs: []SharedTab{{Layout: "stack", Panes: []SharedPane{{Session: 0}}}}}
 	}
 	empty := SharedLayout{Version: 1, Sessions: []string{}, Tabs: []SharedTab{}}
-	none := sharedLocal{Window: map[string]int{}, Tab: map[string]int{}}
+	none := sharedLocal{Window: map[string]term.ID{}, Tab: map[string]term.ID{}}
 	want := map[string]sharedCopy{
-		"gr@dev":        {key: "gr@dev", layout: stack("@b"), at: sharedLocal{Window: map[string]int{"@b": 21}, Tab: map[string]int{"@b": 2}}},
+		"gr@dev":        {key: "gr@dev", layout: stack("@b"), at: sharedLocal{Window: map[string]term.ID{"@b": "21"}, Tab: map[string]term.ID{"@b": "2"}}},
 		"startup":       {key: "startup", layout: empty, at: none},
-		"white:homelab": {host: "white", key: "homelab", layout: stack("@e"), at: sharedLocal{Window: map[string]int{"@e": 41}, Tab: map[string]int{"@e": 4}}},
+		"white:homelab": {host: "white", key: "homelab", layout: stack("@e"), at: sharedLocal{Window: map[string]term.ID{"@e": "41"}, Tab: map[string]term.ID{"@e": "4"}}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("shared %+v\nwant   %+v", got, want)
@@ -438,10 +439,10 @@ func TestApplySplitOfClosedPane(t *testing.T) {
 		k: k,
 	}
 	// @a's window, 101, as listed, then closed.
-	c := sharedCopy{at: sharedLocal{Window: map[string]int{"@a": 101}}}
-	k.tabs[0], k.ids = nil, map[string]int{}
+	c := sharedCopy{at: sharedLocal{Window: map[string]term.ID{"@a": "101"}}}
+	k.tabs[0], k.ids = nil, map[string]term.ID{}
 	change := sharedChange{Open: []sharedAdd{{Session: "@b", SplitOf: "@a", Split: "right"}}}
-	err := ls.apply(config.Config{}, "gr", c, change, nil, "/src/gr", 0)
+	err := ls.apply(config.Config{}, "gr", c, change, nil, "/src/gr", "")
 	if got, want := []any{err, k.tabs}, []any{error(nil), [][]string{nil, {"@b"}}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
