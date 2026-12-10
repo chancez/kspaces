@@ -6,7 +6,7 @@ argument-hint: "[what to hand off, or the command to show]"
 
 # kspaces
 
-kspaces gives every git worktree its own kitty session, listed in a sidebar. Two recipes start something
+kspaces gives every git worktree its own session, in kitty or Rex, listed in a sidebar. Two recipes start something
 in one: **hand off** and **show**. Both open in the background, so the user's focus stays where it is and
 the new tab appears in the sidebar for them to switch to.
 
@@ -15,8 +15,9 @@ the request that invoked this, say what: a piece of work to hand off, or a comma
 recipe from that, and fill in what they leave open (space, branch name, the prompt) from the
 conversation. Ask only when the request names neither a task nor a command.
 
-Check first that kspaces can drive kitty here: `kspaces new --help` lists `--yes`, and `$KITTY_WINDOW_ID`
-is set. Without either, say so and fall back to doing the work in place.
+Check first that kspaces can drive a terminal here: `kspaces current` prints this worktree's space and
+session. It works in a kitty or Rex pane, and in a cm session either shows. When it fails, say so with its
+error and fall back to doing the work in place.
 
 ## Hand off
 
