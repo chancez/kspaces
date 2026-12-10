@@ -17,6 +17,7 @@ import (
 	"github.com/chancez/kspaces/internal/rexkitty"
 	"github.com/chancez/kspaces/internal/server"
 	"github.com/chancez/kspaces/internal/spaces"
+	"github.com/chancez/kspaces/internal/term"
 	"github.com/chancez/kspaces/internal/tui"
 )
 
@@ -48,8 +49,11 @@ func Execute(ctx context.Context) int {
 		// neither's, whichever terminal's process started it.
 		os.Unsetenv(config.TerminalEnv)
 	case rexkitty.Active():
-		// In Rex, Rex stands in for kitty, see docs/rex/port.md.
-		kitty.UseTerminal(rexkitty.FromEnv())
+		// In Rex, kspaces drives Rex; what still asks kitty directly, Rex answers as kitty, see
+		// docs/rex/port.md.
+		t := rexkitty.FromEnv()
+		term.Use(t)
+		kitty.UseTerminal(t)
 		// What this process starts runs on Rex too, and the config is read as for Rex, see config.ForRex.
 		os.Setenv(config.TerminalEnv, config.TerminalRex)
 	}

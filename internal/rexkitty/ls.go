@@ -273,21 +273,24 @@ func (l listing) match(expr string) ([]ref, error) {
 		}
 		return nil, nil
 	case "session":
-		name := strings.TrimSuffix(strings.TrimPrefix(value, "^"), "$")
-		name = unquoteMeta(name)
-		var out []ref
-		for _, osw := range l.data {
-			for _, tab := range osw.Tabs {
-				for _, w := range tab.Windows {
-					if w.SessionName == name {
-						out = append(out, l.blocks[w.ID])
-					}
+		return l.sessionBlocks(unquoteMeta(strings.TrimSuffix(strings.TrimPrefix(value, "^"), "$"))), nil
+	}
+	return nil, fmt.Errorf("rex: --match %s is not supported", expr)
+}
+
+// sessionBlocks are the blocks of the session name, in order.
+func (l listing) sessionBlocks(name string) []ref {
+	var out []ref
+	for _, osw := range l.data {
+		for _, tab := range osw.Tabs {
+			for _, w := range tab.Windows {
+				if w.SessionName == name {
+					out = append(out, l.blocks[w.ID])
 				}
 			}
 		}
-		return out, nil
 	}
-	return nil, fmt.Errorf("rex: --match %s is not supported", expr)
+	return out
 }
 
 // unquoteMeta undoes regexp.QuoteMeta, which kspaces quotes a session's name with in a match.

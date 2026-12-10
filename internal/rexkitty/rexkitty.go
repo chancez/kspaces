@@ -31,10 +31,12 @@ type Terminal struct {
 	// last is the latest listing, which ids in later commands are looked up in, and listed again when one
 	// is not in it.
 	last *listing
+	// acted says it focused a pane, launched one, opened a popup or switched sessions, see Acted.
+	acted *acted
 }
 
 // New is the Rex server c as kitty, seen from the block self, "" for none.
-func New(c rex.Client, self string) *Terminal { return &Terminal{c: c, self: self} }
+func New(c rex.Client, self string) *Terminal { return &Terminal{c: c, self: self, acted: new(acted)} }
 
 // FocusEnv names the block whose session counts as the one the app shows, for a process in no block, as
 // kitty's focused OS window: Rex does not say which session the app shows. See Run.
@@ -94,9 +96,7 @@ func (t *Terminal) Remote(args ...string) ([]byte, error) {
 	case "close-window":
 		return nil, t.closeWindows(ctx, rest)
 	case "close-tab":
-		return nil, t.forEach(ctx, rest, true, func(r ref) error {
-			return t.c.Call(ctx, "session.close_window", map[string]any{"session_id": r.Session, "window_id": r.Window}, nil)
-		})
+		return nil, t.forEach(ctx, rest, true, func(r ref) error { return t.closeTab(ctx, r) })
 	case "set-user-vars":
 		return nil, t.setVars(ctx, rest)
 	case "set-session":
@@ -311,19 +311,31 @@ func (t *Terminal) closeWindows(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		name = unquoteMeta(strings.TrimSuffix(strings.TrimPrefix(name, "^"), "$"))
-		id := l.session(name)
-		if id == "" {
-			return nil
-		}
-		if err := t.c.Call(ctx, "session.destroy", map[string]any{"session_id": id}, nil); err != nil {
-			return err
-		}
-		return update(func(s *store) { delete(s.Names, id) })
+		return t.destroySession(ctx, l, unquoteMeta(strings.TrimSuffix(strings.TrimPrefix(name, "^"), "$")))
 	}
-	return t.forEach(ctx, args, false, func(r ref) error {
-		return t.c.Call(ctx, "block.close", map[string]any{"session_id": r.Session, "block_id": r.Block}, nil)
-	})
+	return t.forEach(ctx, args, false, func(r ref) error { return t.closeBlock(ctx, r) })
+}
+
+// destroySession closes the session name, as l has it, and forgets its name.
+func (t *Terminal) destroySession(ctx context.Context, l listing, name string) error {
+	id := l.session(name)
+	if id == "" {
+		return nil
+	}
+	if err := t.c.Call(ctx, "session.destroy", map[string]any{"session_id": id}, nil); err != nil {
+		return err
+	}
+	return update(func(s *store) { delete(s.Names, id) })
+}
+
+// closeBlock closes the block r.
+func (t *Terminal) closeBlock(ctx context.Context, r ref) error {
+	return t.c.Call(ctx, "block.close", map[string]any{"session_id": r.Session, "block_id": r.Block}, nil)
+}
+
+// closeTab closes the tab of the block r.
+func (t *Terminal) closeTab(ctx context.Context, r ref) error {
+	return t.c.Call(ctx, "session.close_window", map[string]any{"session_id": r.Session, "window_id": r.Window}, nil)
 }
 
 // setVars sets or unsets, KEY=VALUE or KEY, the user variables of the blocks args match.
@@ -332,6 +344,11 @@ func (t *Terminal) setVars(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	return setBlockVars(refs, vars)
+}
+
+// setBlockVars sets or unsets, KEY=VALUE or KEY, the user variables of the blocks refs.
+func setBlockVars(refs []ref, vars []string) error {
 	return update(func(s *store) {
 		for _, r := range refs {
 			m := s.Vars[r.Block]
@@ -382,7 +399,12 @@ func (t *Terminal) setSession(ctx context.Context, args []string) error {
 	if len(rest) != 1 {
 		return errors.New("rex: set-session takes one session name")
 	}
-	to, err := t.sessionNamed(ctx, rest[0])
+	return t.moveTabs(ctx, refs, rest[0])
+}
+
+// moveTabs moves the tabs of the blocks refs to the session name, made when there is none.
+func (t *Terminal) moveTabs(ctx context.Context, refs []ref, name string) error {
+	to, err := t.sessionNamed(ctx, name)
 	if err != nil {
 		return err
 	}
@@ -405,7 +427,12 @@ func (t *Terminal) setSession(ctx context.Context, args []string) error {
 func (t *Terminal) detach(ctx context.Context, args []string) error {
 	opts, _ := options(args, "match", "target-tab")
 	keep := last(opts, "stay-in-tab") == "true"
-	return t.forEach(ctx, args, false, func(r ref) error {
+	return t.forEach(ctx, args, false, func(r ref) error { return t.detachBlock(ctx, r, keep) })
+}
+
+// detachBlock moves the block r to a tab of its own, the keyboard going along unless keep.
+func (t *Terminal) detachBlock(ctx context.Context, r ref, keep bool) error {
+	{
 		var res struct {
 			BlockIDs []string `json:"block_ids"`
 		}
@@ -421,7 +448,7 @@ func (t *Terminal) detach(ctx context.Context, args []string) error {
 			return err
 		}
 		return t.c.Call(ctx, "block.close", map[string]any{"session_id": r.Session, "block_id": res.BlockIDs[0]}, nil)
-	})
+	}
 }
 
 // getText is the screen of the block args match, its colors as escape sequences with --ansi.
@@ -434,9 +461,14 @@ func (t *Terminal) getText(ctx context.Context, args []string) ([]byte, error) {
 	if len(refs) == 0 {
 		return nil, errors.New("rex: get-text matched no window")
 	}
-	r := refs[0]
+	text, err := t.screenText(ctx, refs[0], last(opts, "ansi") == "true")
+	return []byte(text), err
+}
+
+// screenText is the screen of the block r, its colors as escape sequences with ansi.
+func (t *Terminal) screenText(ctx context.Context, r ref, ansi bool) (string, error) {
 	format := "text"
-	if last(opts, "ansi") == "true" {
+	if ansi {
 		format = "vt"
 	}
 	var size struct {
@@ -448,14 +480,14 @@ func (t *Terminal) getText(ctx context.Context, args []string) ([]byte, error) {
 	}
 	in := map[string]any{"session_id": r.Session, "block_id": r.Block, "method": "format", "args": map[string]any{"format": format, "trim": true}}
 	if err := t.c.Call(ctx, "block.method", in, &out); err != nil {
-		return nil, err
+		return "", err
 	}
 	text := out.Text
 	// kitty's screen extent is the screen's lines, without the scrollback.
 	if lines := strings.Split(text, "\n"); size.Rows > 0 && len(lines) > size.Rows {
 		text = strings.Join(lines[len(lines)-size.Rows:], "\n")
 	}
-	return []byte(text), nil
+	return text, nil
 }
 
 // sendText types text into the block args match, read with bash's $'...' escapes as kitten reads it.
@@ -467,10 +499,15 @@ func (t *Terminal) sendText(ctx context.Context, args []string) error {
 	text := unescapeText(strings.Join(rest, " "))
 	var errs []error
 	for _, r := range refs {
-		in := map[string]any{"session_id": r.Session, "block_id": r.Block, "method": "write", "args": map[string]any{"data": text}}
-		errs = append(errs, t.c.Call(ctx, "block.method", in, nil))
+		errs = append(errs, t.writeText(ctx, r, text))
 	}
 	return errors.Join(errs...)
+}
+
+// writeText types text into the block r.
+func (t *Terminal) writeText(ctx context.Context, r ref, text string) error {
+	in := map[string]any{"session_id": r.Session, "block_id": r.Block, "method": "write", "args": map[string]any{"data": text}}
+	return t.c.Call(ctx, "block.method", in, nil)
 }
 
 // unescapeText reads the escapes kitty's send-text does: \\, \r, \n, \t and \e.
@@ -516,6 +553,11 @@ func (t *Terminal) clearStatus(ctx context.Context, args []string) error {
 		}
 		nums = append(nums, n)
 	}
+	return t.clearStatuses(ctx, nums, states)
+}
+
+// clearStatuses clears the program status records of the blocks nums in states, or in any, see clearStatus.
+func (t *Terminal) clearStatuses(ctx context.Context, nums []int, states []string) error {
 	snap, err := readSnapshot(ctx, t.c)
 	if err != nil {
 		return err

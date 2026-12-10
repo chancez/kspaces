@@ -106,19 +106,35 @@ func (t *Terminal) launch(ctx context.Context, on string, args []string) ([]byte
 	if spec.NextTo != "" {
 		on = spec.NextTo
 	}
-	l, err := t.current(ctx, matchIDs(on)...)
+	at := 0
+	if on != "" {
+		ids := matchIDs(on)
+		if len(ids) != 1 {
+			return nil, fmt.Errorf("rex: launch next to %s is not supported", on)
+		}
+		at = ids[0]
+	}
+	id, err := t.open(ctx, spec, at)
 	if err != nil {
 		return nil, err
 	}
+	return []byte(strconv.Itoa(id)), nil
+}
+
+// open opens what spec launches, beside or over the block at, or kspaces' own block for 0, and is the id
+// of the block it opened.
+func (t *Terminal) open(ctx context.Context, spec launchSpec, at int) (int, error) {
+	var ids []int
+	if at != 0 {
+		ids = []int{at}
+	}
+	l, err := t.current(ctx, ids...)
+	if err != nil {
+		return 0, err
+	}
 	var anchor *ref
-	if on != "" {
-		refs, err := l.match(on)
-		if err != nil {
-			return nil, err
-		}
-		if len(refs) > 0 {
-			anchor = &refs[0]
-		}
+	if r, ok := l.blocks[at]; ok && at != 0 {
+		anchor = &r
 	}
 	if anchor == nil && t.self != "" {
 		if r, ok := l.blocks[ID(t.self)]; ok {
@@ -129,12 +145,12 @@ func (t *Terminal) launch(ctx context.Context, on string, args []string) ([]byte
 	switch {
 	case spec.Session != "":
 		if session, err = t.sessionNamed(ctx, spec.Session); err != nil {
-			return nil, err
+			return 0, err
 		}
 	case anchor != nil:
 		session = anchor.Session
 	default:
-		return nil, errors.New("rex: launch with no session to open in")
+		return 0, errors.New("rex: launch with no session to open in")
 	}
 	block := spec.block()
 	var id string
@@ -151,14 +167,14 @@ func (t *Terminal) launch(ctx context.Context, on string, args []string) ([]byte
 		id, err = t.newSplit(ctx, *anchor, spec, block)
 	case "overlay", "os-panel", "float-tab":
 		if anchor == nil {
-			return nil, fmt.Errorf("rex: a launch --type=%s needs a window to float over", spec.Type)
+			return 0, fmt.Errorf("rex: a launch --type=%s needs a window to float over", spec.Type)
 		}
 		id, err = t.newFloat(ctx, l, *anchor, spec, block)
 	default:
-		return nil, fmt.Errorf("rex: launch --type=%s is not supported", spec.Type)
+		return 0, fmt.Errorf("rex: launch --type=%s is not supported", spec.Type)
 	}
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	t.last = nil
 	if err := update(func(s *store) {
@@ -175,9 +191,9 @@ func (t *Terminal) launch(ctx context.Context, on string, args []string) ([]byte
 			s.Envs[id] = spec.Env
 		}
 	}); err != nil {
-		return nil, err
+		return 0, err
 	}
-	return []byte(strconv.Itoa(ID(id))), nil
+	return ID(id), nil
 }
 
 // launchSpec is what launch reads of its options.
