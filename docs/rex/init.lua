@@ -109,3 +109,19 @@ rex.action {
     end
   end,
 }
+
+-- What comes back after Rex's server restarts, in the panes it restores (see Rex's resume rules). The
+-- sidebar runs kspaces again, rather than the shell Rex starts in a pane by default. A cm tab's panes
+-- attach to their cm sessions again, which outlive the server; cm tabs are those kitty handed over.
+rex.set("resume.trust.kspaces-sidebar", { command = { "kspaces", "sidebar" }, detect = true })
+rex.set("resume.trust.cm-attach", {
+  command = { "cm", "attach", rex.match.name },
+  flags = {
+    ["--if-running"] = { "keep", values = 1 },
+    ["--on-restore"] = { "keep", values = 1 },
+    ["--in-shell"] = "keep",
+    ["--tag"] = { "keep", values = 1 },
+    ["--dir"] = { "keep", values = 1 },
+  },
+  detect = true,
+})
