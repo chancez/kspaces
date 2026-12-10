@@ -357,3 +357,17 @@ func TestSocketExists(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// A sidebar Rex restored, its label kept but a shell in it, goes; one running kspaces, and any other
+// block, stays.
+func TestRestoredSidebars(t *testing.T) {
+	v := rex.View{Windows: []rex.Window{
+		{Layers: []rex.Layer{{Blocks: []rex.Block{{ID: "block:side", Label: SidebarLabel}, {ID: "block:sh", Label: "shell"}}}}},
+		{Layers: []rex.Layer{{Blocks: []rex.Block{{ID: "block:live", Label: SidebarLabel}, {ID: "block:vim"}}}}},
+	}}
+	runs := map[string]bool{"block:live": true}
+	got := restoredSidebars(v, func(b string) bool { return runs[b] })
+	if want := []string{"block:side"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

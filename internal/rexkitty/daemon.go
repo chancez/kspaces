@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -70,16 +71,19 @@ func (d Daemon) Run(ctx context.Context) error {
 	share := time.NewTicker(2 * time.Second)
 	defer share.Stop()
 	var sh sharing
-	sessions, err := d.Client.Sessions(ctx)
-	if err != nil {
-		return err
-	}
-	for _, s := range sessions {
-		pending[s.ID] = true
-	}
-	settle.Reset(0)
+	// restored are the sessions to look for sidebars Rex restored, as it does a block's label, but not
+	// what ran in it, see closeRestored: each the daemon finds as it connects.
+	restored := map[string]bool{}
 	go publishSnapshots(ctx, d.Client)
 	for {
+		sessions, err := d.Client.Sessions(ctx)
+		if err != nil {
+			return err
+		}
+		for _, s := range sessions {
+			pending[s.ID], restored[s.ID] = true, true
+		}
+		settle.Reset(0)
 		events, err := d.Client.Events(ctx)
 		if err != nil {
 			return err
@@ -108,6 +112,12 @@ func (d Daemon) Run(ctx context.Context) error {
 					logs.Error("reading the rex store", err)
 				}
 				for id := range pending {
+					if restored[id] {
+						delete(restored, id)
+						if err := d.closeRestored(ctx, id); err != nil {
+							logs.Error("closing the sidebars Rex restored in "+id, err)
+						}
+					}
 					_, ours := st.Names[id]
 					if closed[id] && d.Dock != nil && (d.All || ours) {
 						if gone, err := d.closeLonely(ctx, id); err != nil {
@@ -386,6 +396,49 @@ func (d Daemon) share(ctx context.Context, sh *sharing) error {
 }
 
 func heldCM(held map[string]owners.Held, name string) bool { return held[name].CM }
+
+// closeRestored closes the session's sidebars that do not run kspaces, so the dock puts one that does in
+// their place: Rex restores a block's label when its server starts again, but runs a shell in it. A
+// sidebar the daemon just docked runs a shell too, until it runs kspaces, so it asks only as it connects.
+func (d Daemon) closeRestored(ctx context.Context, session string) error {
+	v, err := d.Client.View(ctx, session)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, b := range restoredSidebars(v, func(block string) bool { return d.runsKspaces(ctx, session, block) }) {
+		errs = append(errs, d.Client.Call(ctx, "block.close", map[string]any{"session_id": session, "block_id": b}, nil))
+	}
+	return errors.Join(errs...)
+}
+
+// restoredSidebars are the blocks of v labeled as the sidebar that do not run kspaces, as runs says.
+func restoredSidebars(v rex.View, runs func(block string) bool) []string {
+	var out []string
+	for _, w := range v.Windows {
+		for _, l := range w.Layers {
+			for _, b := range l.Blocks {
+				if b.Label == SidebarLabel && !runs(b.ID) {
+					out = append(out, b.ID)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// runsKspaces says whether the block's program is kspaces, true when Rex cannot say.
+func (d Daemon) runsKspaces(ctx context.Context, session, block string) bool {
+	var p struct {
+		Child *process `json:"child"`
+	}
+	in := map[string]any{"session_id": session, "block_id": block, "method": "process"}
+	if err := d.Client.Call(ctx, "block.method", in, &p); err != nil || p.Child == nil {
+		return true
+	}
+	// kspaces, or a build of it, such as kspaces-dev.
+	return strings.HasPrefix(filepath.Base(p.Child.program()), "kspaces")
+}
 
 // closeLonely closes the session's tabs that have nothing but the sidebar left once their last pane
 // closed, and the session itself when none of its tabs has more, as kitty ends a session whose last window
