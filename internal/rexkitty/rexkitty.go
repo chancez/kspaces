@@ -34,6 +34,8 @@ type Terminal struct {
 	last *listing
 	// acted says it focused a pane, launched one, opened a popup or switched sessions, see Acted.
 	acted *acted
+	// showing is the session the app shows, as this process last knew it, see showing.
+	showing string
 }
 
 // New is the Rex server c as kitty, seen from the block self, "" for none.
@@ -186,7 +188,7 @@ func (t *Terminal) current(ctx context.Context, ids ...term.ID) (listing, error)
 	return t.list(ctx)
 }
 
-// focus focuses the block r and shows its session in the app.
+// focus focuses the block r and shows its session in the app, see show.
 func (t *Terminal) focus(ctx context.Context, r ref) error {
 	if err := t.c.Call(ctx, "session.focus_block", map[string]any{"session_id": r.Session, "block_id": r.Block}, nil); err != nil {
 		return err
@@ -195,10 +197,15 @@ func (t *Terminal) focus(ctx context.Context, r ref) error {
 }
 
 // show shows the session in the Rex app, which needs Remote Control on there. With no app to show it in,
-// or KSPACES_REX_NOSHOW set, there is nothing to do.
+// or KSPACES_REX_NOSHOW set, there is nothing to do, and the session the app shows already is not shown
+// again: each time the app is told to, it sizes the session's panes for its switch, and a program in
+// one, such as Neovim, lays itself out again for every size.
 func (t *Terminal) show(ctx context.Context, session string) error {
 	// For trying kspaces on Rex without moving the app from what it shows.
 	if os.Getenv("KSPACES_REX_NOSHOW") != "" {
+		return nil
+	}
+	if session == t.appSession(ctx) {
 		return nil
 	}
 	client, err := t.c.AppClient(ctx)
@@ -208,6 +215,7 @@ func (t *Terminal) show(ctx context.Context, session string) error {
 	if err := t.c.Do(ctx, client, "session.select", map[string]string{"session_id": session}); err != nil {
 		return err
 	}
+	t.showing = session
 	// Rex says nothing of the app switching, so the block it shows is recorded as focused now.
 	if v, err := t.c.View(ctx, session); err == nil {
 		if w := v.Window(v.ActiveWindowID); w != nil {
@@ -215,6 +223,23 @@ func (t *Terminal) show(ctx context.Context, session string) error {
 		}
 	}
 	return nil
+}
+
+// appSession is the session the app shows, as far as this process knows: the one it last showed, else the
+// session of the block it runs in, or of the one an action ran for, FocusEnv, which is the app's. ""
+// when it cannot say.
+func (t *Terminal) appSession(ctx context.Context) string {
+	if t.showing != "" {
+		return t.showing
+	}
+	block := cmp.Or(t.shown, t.self)
+	if block == "" {
+		return ""
+	}
+	if l, err := t.current(ctx, block); err == nil {
+		t.showing = l.blocks[block].Session
+	}
+	return t.showing
 }
 
 // destroySession closes the session name, as l has it, and forgets its name.
