@@ -22,8 +22,8 @@ import (
 // ErrRunning is that another daemon holds the lock.
 var ErrRunning = errors.New("a kspaces rex daemon is already running")
 
-// ErrReplaced is that kspaces was installed again while the daemon ran: it closed the sidebars, which run
-// the old kspaces, for the daemon started in its place to dock new ones.
+// ErrReplaced is that kspaces was installed again while the daemon ran, for it to start the new one in its
+// place; each sidebar starts it in its own pane.
 var ErrReplaced = errors.New("kspaces was replaced")
 
 // dockEvents are the session events after which a tab of the session may have no sidebar.
@@ -94,8 +94,8 @@ func (d Daemon) Run(ctx context.Context) error {
 			case <-ctx.Done():
 				return nil
 			case <-share.C:
+				// The sidebars start the new kspaces in their own panes, see the sidebar's tick.
 				if replaced != nil && replaced() {
-					d.closeSidebars(ctx)
 					return ErrReplaced
 				}
 				if err := d.share(ctx, &sh); err != nil {
@@ -539,26 +539,6 @@ func (d Daemon) replaceWithCM(ctx context.Context, session, block, name, space, 
 		return err
 	}
 	return d.Client.Call(ctx, "block.close", map[string]any{"session_id": session, "block_id": block}, nil)
-}
-
-// closeSidebars closes the sidebar of every session, as they run the kspaces that was replaced.
-func (d Daemon) closeSidebars(ctx context.Context) {
-	sessions, err := d.Client.Sessions(ctx)
-	if err != nil {
-		logs.Error("closing the sidebars of a kspaces replaced", err)
-		return
-	}
-	for _, s := range sessions {
-		v, err := d.Client.View(ctx, s.ID)
-		if err != nil {
-			continue
-		}
-		for _, block := range sidebars(v) {
-			if err := d.Client.Call(ctx, "block.close", map[string]any{"session_id": s.ID, "block_id": block}, nil); err != nil {
-				logs.Error("closing the sidebar of "+s.ID, err)
-			}
-		}
-	}
 }
 
 // exeChanged is whether the file at path was replaced since it was called, as installing kspaces again

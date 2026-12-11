@@ -520,6 +520,11 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tickMsg:
 		if !m.updated && m.exeChanged != nil && m.exeChanged() {
 			m.updated = true
+			// On Rex the sidebar starts the new kspaces in its own pane at once: one docked in its
+			// place would have the tab's panes resized around it.
+			if !kitty.Kitty() {
+				return m, m.reload()
+			}
 		}
 		if m.remote && time.Since(m.remoteAt) > remoteIdle {
 			m.remote = false
