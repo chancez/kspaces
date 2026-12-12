@@ -29,6 +29,10 @@ type OpenOptions struct {
 // process is creating or removing is refused, see MarkPending. Opened from no windows, its provider
 // sessions no window shows then open in tabs of their own, see AdoptOrphans.
 func OpenWorktree(cfg config.Config, st term.State, wt Worktree, opts OpenOptions) error {
+	// On Rex, another host's copy opens in that host's Rex, whose sessions the app shows beside this one's.
+	if wt.Host != "" && !kitty.Kitty() {
+		return openOnHost(cfg, wt, opts)
+	}
 	err := openWorktree(cfg, st, wt, opts)
 	if err == nil {
 		adoptAfter(cfg, st, wt)
@@ -38,6 +42,16 @@ func OpenWorktree(cfg config.Config, st term.State, wt Worktree, opts OpenOption
 		err = claim(wt.Session)
 	}
 	return err
+}
+
+// openOnHost has wt's host open its session in its Rex, see OpenOnHost.
+func openOnHost(cfg config.Config, wt Worktree, opts OpenOptions) error {
+	h, hangUp, err := HostOf(cfg, wt.Host)
+	if err != nil {
+		return err
+	}
+	defer hangUp()
+	return h.OpenSession(wt.Path, opts)
 }
 
 func openWorktree(cfg config.Config, st term.State, wt Worktree, opts OpenOptions) error {

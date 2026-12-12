@@ -16,8 +16,8 @@ import (
 // edits, and the host data's gone. 4 added what another machine's forms ask of the host's spaces: their
 // branches, PRs and issues and the worktrees made of them, the worktrees to clean up, their own files to
 // trust and save layouts to, the provider's sessions of a copy to end, and a repository to take out of the
-// config.
-const Protocol = 5
+// config. 6 added open-session, another machine's Rex opening a copy in the host's Rex.
+const Protocol = 6
 
 // message is one line of the protocol: a request, with an id and a method, its response, with the id and
 // a result or an error, or a push, with a method and no id.
@@ -60,6 +60,8 @@ const (
 	// spaces.EndOnHost.
 	methodClosing     = "closing"
 	methodEndSessions = "end-sessions"
+	// Another machine's Rex opening a copy in the host's Rex, see spaces.OpenOnHost.
+	methodOpenSession = "open-session"
 	// The layouts of the host's copies, see spaces.CopyLayout.
 	methodLoadLayouts = "load-layouts"
 	methodSaveLayout  = "save-layout"
@@ -148,6 +150,13 @@ type saveSpaceLayoutParams struct {
 type sessionParams struct {
 	Session string      `json:"session"`
 	Fate    spaces.Fate `json:"fate,omitempty"`
+}
+
+// openSessionParams are an open-session's: the worktree's path, empty for the home directory, and whether
+// to open it with one tab, see spaces.OpenOptions.
+type openSessionParams struct {
+	Path     string `json:"path,omitempty"`
+	NoLayout bool   `json:"no_layout,omitempty"`
 }
 
 // removeWorktreeParams are a remove-worktree's: the worktree's path and how to remove it, see

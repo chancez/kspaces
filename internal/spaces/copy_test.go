@@ -2,12 +2,14 @@ package spaces
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"testing"
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // A copy's first tab is a shell the launch wrapper puts on the host, when the provider says it does, and
@@ -135,5 +137,41 @@ func TestFindCopyAt(t *testing.T) {
 		if _, err := FindCopy(cfg, "white", path); err == nil || err.Error() != "white has no worktree at "+path {
 			t.Errorf("%s: %v", path, err)
 		}
+	}
+}
+
+// openingHost is a host that records the sessions it is asked to open.
+type openingHost struct {
+	Host
+	opened *[]string
+}
+
+func (h openingHost) OpenSession(path string, opts OpenOptions) error {
+	*h.opened = append(*h.opened, fmt.Sprintf("%s %v", path, opts.NoLayout))
+	return nil
+}
+
+// On Rex, a copy opens in its host's Rex, by its path there, with nothing opened here.
+func TestOpenCopyOnRex(t *testing.T) {
+	var opened []string
+	UseRemotes(func(name string, h config.HostSettings) Host { return openingHost{opened: &opened} })
+	t.Cleanup(func() { UseRemotes(nil) })
+	prev := term.Current()
+	term.Use(stubTerminal{})
+	t.Cleanup(func() { term.Use(prev) })
+	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}}}
+	for _, c := range []struct {
+		wt   Worktree
+		opts OpenOptions
+	}{
+		{Worktree{Path: "/home/me/gr/.worktrees/dev", Session: "white:gr@dev", Host: "white"}, OpenOptions{}},
+		{Worktree{Session: "white:default", Host: "white"}, OpenOptions{NoLayout: true}},
+	} {
+		if err := OpenWorktree(cfg, term.State{}, c.wt, c.opts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []string{"/home/me/gr/.worktrees/dev false", " true"}; !reflect.DeepEqual(opened, want) {
+		t.Errorf("opened %q, want %q", opened, want)
 	}
 }

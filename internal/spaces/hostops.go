@@ -2,6 +2,8 @@ package spaces
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
 	"slices"
 	"strings"
 
@@ -132,4 +134,30 @@ func EndOnHost(cfg config.Config, session string, fate Fate) error {
 		return fmt.Errorf("the session provider cannot %s the sessions of %s", fate, session)
 	}
 	return ApplyFate(cfg.Provider, c.Caps, fate, c.Sessions[session])
+}
+
+// OpenOnHost opens the session of the worktree at path, the home directory's for "", in this host's Rex,
+// as `kspaces open` in a Rex terminal does, and shows it in the Rex app: another machine's app, which
+// shows this host's sessions beside its own. It runs kspaces for it, as the terminal a process drives is
+// chosen as it starts, and the server is neither terminal's.
+func OpenOnHost(path string, opts OpenOptions) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if path == "" {
+		if path, err = os.UserHomeDir(); err != nil {
+			return err
+		}
+	}
+	args := []string{"open"}
+	if opts.NoLayout {
+		args = append(args, "--no-layout")
+	}
+	cmd := exec.Command(exe, append(args, path)...)
+	cmd.Env = append(os.Environ(), config.TerminalEnv+"=rex")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("kspaces open %s: %w: %s", path, err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }

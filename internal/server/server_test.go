@@ -164,6 +164,13 @@ func (h *fakeHost) EndSessions(session string, fate spaces.Fate) error {
 	return nil
 }
 
+func (h *fakeHost) OpenSession(path string, opts spaces.OpenOptions) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.asked = append(h.asked, fmt.Sprintf("open %s %v", path, opts.NoLayout))
+	return nil
+}
+
 func (h *fakeHost) LoadLayouts(known []spaces.CopyLayout) ([]spaces.CopyLayout, error) {
 	return h.store.LoadLayouts(known)
 }
@@ -734,9 +741,10 @@ func TestClientNewWorktreeForms(t *testing.T) {
 			t.Errorf("Closing = %+v, want %+v", closing, wantClosing)
 		}
 		must(c.EndSessions("gr@dev", spaces.FateShelve))
+		must(c.OpenSession("/src/gr/.worktrees/dev", spaces.OpenOptions{NoLayout: true}))
 		must(c.SaveSpaceLayout("/src/gr", config.Layout{Name: "review", Tabs: []config.LayoutTab{{Panes: []config.Pane{{Command: "claude"}}}}}, true, false))
 		wantAsked := []string{"new-pr /src/gr {Number:8 Title:Feat HeadRef:feat Owner:fork Cross:true Remote:origin Branch:feat Exists:false}",
-			"new-issue /src/gr 3 me/3-crash dev", `trust /src/gr "layout = \"x\"\n" false`, `trust /src/gr "" true`, "end gr@dev shelve", "save-layout /src/gr review 1 true false"}
+			"new-issue /src/gr 3 me/3-crash dev", `trust /src/gr "layout = \"x\"\n" false`, `trust /src/gr "" true`, "end gr@dev shelve", "open /src/gr/.worktrees/dev true", "save-layout /src/gr review 1 true false"}
 		if !reflect.DeepEqual(h.asked, wantAsked) {
 			t.Errorf("asked %q, want %q", h.asked, wantAsked)
 		}

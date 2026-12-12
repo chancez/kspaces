@@ -358,6 +358,12 @@ func (c *serverConn) answer(msg message) (any, error) {
 			return h.Closing(p.Session)
 		}
 		return struct{}{}, h.EndSessions(p.Session, p.Fate)
+	case methodOpenSession:
+		var p openSessionParams
+		if err := json.Unmarshal(msg.Params, &p); err != nil {
+			return nil, err
+		}
+		return struct{}{}, h.OpenSession(p.Path, spaces.OpenOptions{NoLayout: p.NoLayout})
 	case methodRemoveWorktree:
 		var p removeWorktreeParams
 		if err := json.Unmarshal(msg.Params, &p); err != nil {
