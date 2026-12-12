@@ -8,11 +8,26 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/chancez/kspaces/internal/logs"
 )
+
+// RexSocket is where this host's Rex server listens, as its rex finds it.
+func RexSocket() string {
+	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
+		return filepath.Join(d, "rex", "server.sock")
+	}
+	return ""
+}
+
+// LocalRexSocket is where a front end forwards host's Rex server to, over the ssh it forwards its sidebar
+// with: rex's own ssh to a host, made again for each call, takes half a second.
+func LocalRexSocket(host string) string {
+	return filepath.Join("/tmp", "kspaces-"+strconv.Itoa(os.Getuid())+"-rex-"+host+".sock")
+}
 
 // Prepare readies Dir for the front end name and is the path its ssh forwards to: a socket of name's left
 // by an ssh that did not end cleanly is removed, as the host's sshd would refuse to bind over it.
@@ -32,13 +47,13 @@ func Prepare(name string) (string, error) {
 }
 
 // Forward keeps local, a socket this machine serves, forwarded to host, as dest reaches it with ssh, under
-// name, until ctx is done: once the link goes, as when this machine sleeps, it is made again. kspaces is the
-// kspaces to run there, for Prepare.
-func Forward(ctx context.Context, name, dest, kspaces, local string) {
+// name, and host's Rex server forwarded here, to LocalRexSocket, until ctx is done: once the link goes, as
+// when this machine sleeps, it is made again. kspaces is the kspaces to run there, for Prepare.
+func Forward(ctx context.Context, name, host, dest, kspaces, local string) {
 	wait := 5 * time.Second
 	for ctx.Err() == nil {
 		start := time.Now()
-		if err := forward(ctx, name, dest, kspaces, local); err != nil && ctx.Err() == nil {
+		if err := forward(ctx, name, host, dest, kspaces, local); err != nil && ctx.Err() == nil {
 			logs.Error("forwarding the sidebar to "+dest, err)
 		}
 		if time.Since(start) > time.Minute {
@@ -52,7 +67,7 @@ func Forward(ctx context.Context, name, dest, kspaces, local string) {
 	}
 }
 
-func forward(ctx context.Context, name, dest, kspaces, local string) error {
+func forward(ctx context.Context, name, host, dest, kspaces, local string) error {
 	opts := []string{"-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3"}
 	var stderr bytes.Buffer
 	prep := exec.CommandContext(ctx, "ssh", append(opts, dest, kspaces, "mirror", "prepare", name)...)
@@ -61,9 +76,14 @@ func forward(ctx context.Context, name, dest, kspaces, local string) error {
 	if err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))
 	}
-	remote := strings.TrimSpace(string(out))
+	// The mirror's socket there, then its Rex server's.
+	remote, rexSocket, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	args := append(opts, "-N", "-o", "ExitOnForwardFailure=yes", "-o", "StreamLocalBindUnlink=yes", "-R", remote+":"+local)
+	if rexSocket != "" {
+		args = append(args, "-L", LocalRexSocket(host)+":"+rexSocket)
+	}
 	stderr.Reset()
-	cmd := exec.CommandContext(ctx, "ssh", append(opts, "-N", "-o", "ExitOnForwardFailure=yes", "-R", remote+":"+local, dest)...)
+	cmd := exec.CommandContext(ctx, "ssh", append(args, dest)...)
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))

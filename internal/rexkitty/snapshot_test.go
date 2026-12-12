@@ -99,7 +99,7 @@ func TestWatchPublished(t *testing.T) {
 // On the machine you work from, the snapshot has the sessions of the hosts it mirrors to, each its copy.
 func TestHostSessions(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	if err := PublishHosts([]string{"white"}); err != nil {
+	if err := PublishHosts(map[string]string{"white": "white"}); err != nil {
 		t.Fatal(err)
 	}
 	snap, err := readSnapshot(context.Background(), fakeRex(t, "server"))

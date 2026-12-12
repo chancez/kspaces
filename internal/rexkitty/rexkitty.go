@@ -134,10 +134,11 @@ func rexSocket() string {
 	return "unix:" + filepath.Join(home, "Library", "Application Support", "rex", "server.sock")
 }
 
-// on is the client of server's Rex, "" for this machine's.
-func (t *Terminal) on(server string) rex.Client {
+// on is the client of the Rex server of host, "" for this machine's: the one PublishHosts names, else as
+// rex reaches it.
+func (t *Terminal) on(host string) rex.Client {
 	c := t.c
-	c.Server = server
+	c.Server = cmp.Or(hostServers()[host], host)
 	return c
 }
 

@@ -30,7 +30,7 @@ func (a *app) mirrorCommand() *cobra.Command {
 	}
 	cmd.AddCommand(&cobra.Command{
 		Use:   "prepare NAME",
-		Short: "Ready the socket the front end NAME forwards here, and print its path",
+		Short: "Ready the socket the front end NAME forwards here, and print its path, then the Rex server's",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path, err := mirror.Prepare(args[0])
@@ -38,6 +38,7 @@ func (a *app) mirrorCommand() *cobra.Command {
 				return err
 			}
 			fmt.Fprintln(a.stdout, path)
+			fmt.Fprintln(a.stdout, mirror.RexSocket())
 			return nil
 		},
 	})
@@ -108,15 +109,15 @@ func serveMirror(ctx context.Context, exe string) {
 		}), config.TerminalEnv+"=rex", mirror.MirroredEnv+"="+h.Host, "TERM=xterm-256color")
 		return cmd
 	})
-	var hosts []string
+	hosts := map[string]string{}
 	for host, h := range cfg.Hosts {
 		if host != name {
-			hosts = append(hosts, host)
-			go mirror.Forward(ctx, name, h.Destination(host), h.Command(), path)
+			hosts[host] = "unix://" + mirror.LocalRexSocket(host)
+			go mirror.Forward(ctx, name, host, h.Destination(host), h.Command(), path)
 		}
 	}
-	// Their sessions are listed here too, as their copies, see rexkitty.PublishHosts.
-	slices.Sort(hosts)
+	// Their sessions are listed here too, as their copies, through the Rex servers forwarded here, see
+	// rexkitty.PublishHosts.
 	if err := rexkitty.PublishHosts(hosts); err != nil {
 		logs.Error("publishing the hosts mirrored to", err)
 	}

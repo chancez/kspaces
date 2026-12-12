@@ -6,7 +6,9 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -81,13 +83,14 @@ func fetchSnapshot(ctx context.Context, c rex.Client) (snapshot, []byte, error) 
 		return nil, nil, err
 	}
 	if c.Server == "" {
-		hosts := hostServers()
+		servers := hostServers()
+		hosts := slices.Sorted(maps.Keys(servers))
 		got := make([]snapshot, len(hosts))
 		var wg sync.WaitGroup
 		for i, host := range hosts {
 			wg.Go(func() {
 				hc := c
-				hc.Server = host
+				hc.Server = servers[host]
 				ctx, cancel := context.WithTimeout(ctx, hostWait)
 				defer cancel()
 				hs, err := serverSnapshot(ctx, hc)
@@ -125,15 +128,15 @@ func serverSnapshot(ctx context.Context, c rex.Client) (snapshot, error) {
 const hostsFile = "hosts.json"
 
 // PublishHosts has the snapshot of each kspaces process here have the sessions of hosts' Rex servers too,
-// by their labels, as the machine you work from does with the hosts it mirrors its sidebar to; nil for
-// none.
-func PublishHosts(hosts []string) error {
+// each server's address by its host's name, as the machine you work from does with the hosts it mirrors
+// its sidebar to; nil for none.
+func PublishHosts(hosts map[string]string) error {
 	return writeJSON(hostsFile, hosts)
 }
 
-// hostServers are the hosts PublishHosts named.
-func hostServers() []string {
-	var hosts []string
+// hostServers are the hosts PublishHosts named, and their servers' addresses.
+func hostServers() map[string]string {
+	var hosts map[string]string
 	_ = readJSON(hostsFile, &hosts)
 	return hosts
 }
@@ -226,11 +229,11 @@ func publishSnapshots(ctx context.Context, c rex.Client) {
 	go func() {
 		watching := map[string]bool{}
 		for {
-			for _, host := range hostServers() {
+			for host, addr := range hostServers() {
 				if !watching[host] {
 					watching[host] = true
 					hc := c
-					hc.Server = host
+					hc.Server = addr
 					go watchEvents(ctx, hc, publish, nil)
 				}
 			}
