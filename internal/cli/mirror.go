@@ -106,7 +106,7 @@ func serveMirror(ctx context.Context, exe string) {
 		cmd := exec.Command(exe, "sidebar")
 		cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
 			return strings.HasPrefix(kv, "REX_BLOCK=") || strings.HasPrefix(kv, "REX_SESSION=")
-		}), config.TerminalEnv+"=rex", mirror.MirroredEnv+"="+h.Host, "TERM=xterm-256color")
+		}), config.TerminalEnv+"=rex", mirror.MirroredEnv+"="+h.Host, mirror.BlockEnv+"="+h.Block, "TERM=xterm-256color")
 		return cmd
 	})
 	hosts := map[string]string{}

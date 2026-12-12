@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chancez/kspaces/internal/mirror"
 	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -47,7 +48,8 @@ const FocusEnv = "KSPACES_REX_FOCUS"
 
 // FromEnv is the Rex server this process runs under as kitty, seen from its block, REX_BLOCK.
 func FromEnv() *Terminal {
-	t := New(rex.Client{}, cmp.Or(os.Getenv("REX_BLOCK"), cmBlockOf()))
+	// A sidebar the machine you work from serves for another host's block has that block as its own.
+	t := New(rex.Client{}, cmp.Or(os.Getenv("REX_BLOCK"), os.Getenv(mirror.BlockEnv), cmBlockOf()))
 	t.shown = os.Getenv(FocusEnv)
 	return t
 }
