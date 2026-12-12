@@ -355,6 +355,10 @@ func (d Daemon) share(ctx context.Context, sh *sharing) error {
 	held := map[string]owners.Held{}
 	var errs []error
 	for _, s := range snap {
+		// Another host's sessions are its own to share.
+		if s.Server != "" {
+			continue
+		}
 		v := s.View
 		name := sessionName(st, v)
 		h, left := owners.Held{}, 0

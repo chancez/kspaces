@@ -224,7 +224,7 @@ func (t *Terminal) ScreenSize(pane term.ID) (int, int, error) {
 		if !ok {
 			return fmt.Errorf("rex: there is no pane %s", pane)
 		}
-		return t.c.Call(ctx, "block.method", map[string]any{"session_id": r.Session, "block_id": r.Block, "method": "size"}, &size)
+		return t.on(r.Server).Call(ctx, "block.method", map[string]any{"session_id": r.Session, "block_id": r.Block, "method": "size"}, &size)
 	})
 	if err == nil && (size.Columns <= 0 || size.Rows <= 0) {
 		err = fmt.Errorf("rex: pane %s has no size", pane)

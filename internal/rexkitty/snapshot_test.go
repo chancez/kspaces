@@ -15,7 +15,9 @@ import (
 // fakeRex is a rex whose scripts return the snapshot of the one session id.
 func fakeRex(t *testing.T, id string) rex.Client {
 	bin := filepath.Join(t.TempDir(), "rex")
-	script := "#!/bin/sh\ncat >/dev/null\necho '[{\"view\": {\"session_id\": \"" + id + "\"}}]'\n"
+	// Another host's server, -S HOST, has a session of the host's name.
+	script := "#!/bin/sh\nid=" + id + "\nwhile [ $# -gt 0 ]; do [ \"$1\" = -S ] && id=$2; shift; done\ncat >/dev/null\n" +
+		"echo \"[{\\\"view\\\": {\\\"session_id\\\": \\\"$id\\\", \\\"label\\\": \\\"$id\\\"}}]\"\n"
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +64,7 @@ func TestPublishSnapshots(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 		_ = readJSON(snapshotFile, &p)
 	}
-	if got, want := p, (published{PID: os.Getpid(), Snapshot: json.RawMessage(`[{"view":{"session_id":"server"}}]`)}); !reflect.DeepEqual(got, want) {
+	if got, want := p, (published{PID: os.Getpid(), Snapshot: json.RawMessage(`[{"view":{"session_id":"server","label":"server","active_window_id":"","windows":null},"blocks":null}]`)}); !reflect.DeepEqual(got, want) {
 		t.Errorf("published %s, want %s", got.Snapshot, want.Snapshot)
 	}
 }
@@ -91,5 +93,31 @@ func TestWatchPublished(t *testing.T) {
 	case <-changed:
 	case <-time.After(2 * time.Second):
 		t.Fatal("no change heard of the new snapshot")
+	}
+}
+
+// On the machine you work from, the snapshot has the sessions of the hosts it mirrors to, each its copy.
+func TestHostSessions(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := PublishHosts([]string{"white"}); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := readSnapshot(context.Background(), fakeRex(t, "server"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := snapshot{
+		{View: rex.View{SessionID: "server", Label: "server"}},
+		{View: rex.View{SessionID: "white", Label: "white"}, Server: "white"},
+	}
+	if !reflect.DeepEqual(snap, want) {
+		t.Errorf("snapshot %+v, want %+v", snap, want)
+	}
+	l := listingOf(snap, store{}, focusTimes{}, "")
+	if want := map[string]string{"server": "server", "white": "white:white"}; !reflect.DeepEqual(l.names, want) {
+		t.Errorf("names %q, want %q", l.names, want)
+	}
+	if want := map[string]string{"server": "", "white": "white"}; !reflect.DeepEqual(l.servers, want) {
+		t.Errorf("servers %q, want %q", l.servers, want)
 	}
 }

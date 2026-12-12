@@ -134,6 +134,22 @@ func rexSocket() string {
 	return "unix:" + filepath.Join(home, "Library", "Application Support", "rex", "server.sock")
 }
 
+// on is the client of server's Rex, "" for this machine's.
+func (t *Terminal) on(server string) rex.Client {
+	c := t.c
+	c.Server = server
+	return c
+}
+
+// serverOf is the host whose Rex server has the session, by its ID, as the last listing says: "" for this
+// machine's.
+func (t *Terminal) serverOf(session string) string {
+	if t.last == nil {
+		return ""
+	}
+	return t.last.servers[session]
+}
+
 // Self is the block kspaces runs in.
 func (t *Terminal) Self() term.ID { return t.self }
 
@@ -190,7 +206,7 @@ func (t *Terminal) current(ctx context.Context, ids ...term.ID) (listing, error)
 
 // focus focuses the block r and shows its session in the app, see show.
 func (t *Terminal) focus(ctx context.Context, r ref) error {
-	if err := t.c.Call(ctx, "session.focus_block", map[string]any{"session_id": r.Session, "block_id": r.Block}, nil); err != nil {
+	if err := t.on(r.Server).Call(ctx, "session.focus_block", map[string]any{"session_id": r.Session, "block_id": r.Block}, nil); err != nil {
 		return err
 	}
 	return t.show(ctx, r.Session)
@@ -208,16 +224,17 @@ func (t *Terminal) show(ctx context.Context, session string) error {
 	if session == t.appSession(ctx) {
 		return nil
 	}
-	client, err := t.c.AppClient(ctx)
+	c := t.on(t.serverOf(session))
+	client, err := c.AppClient(ctx)
 	if err != nil || client == "" {
 		return err
 	}
-	if err := t.c.Do(ctx, client, "session.select", map[string]string{"session_id": session}); err != nil {
+	if err := c.Do(ctx, client, "session.select", map[string]string{"session_id": session}); err != nil {
 		return err
 	}
 	t.showing = session
 	// Rex says nothing of the app switching, so the block it shows is recorded as focused now.
-	if v, err := t.c.View(ctx, session); err == nil {
+	if v, err := c.View(ctx, session); err == nil {
 		if w := v.Window(v.ActiveWindowID); w != nil {
 			return Touch(w.FocusedID)
 		}
@@ -249,7 +266,7 @@ func (t *Terminal) destroySession(ctx context.Context, l listing, name string) e
 		return nil
 	}
 	t.last = nil
-	if err := t.c.Call(ctx, "session.destroy", map[string]any{"session_id": id}, nil); err != nil {
+	if err := t.on(l.servers[id]).Call(ctx, "session.destroy", map[string]any{"session_id": id}, nil); err != nil {
 		return err
 	}
 	return update(func(s *store) { delete(s.Names, id) })
@@ -258,13 +275,13 @@ func (t *Terminal) destroySession(ctx context.Context, l listing, name string) e
 // closeBlock closes the block r.
 func (t *Terminal) closeBlock(ctx context.Context, r ref) error {
 	t.last = nil
-	return t.c.Call(ctx, "block.close", map[string]any{"session_id": r.Session, "block_id": r.Block}, nil)
+	return t.on(r.Server).Call(ctx, "block.close", map[string]any{"session_id": r.Session, "block_id": r.Block}, nil)
 }
 
 // closeTab closes the tab of the block r.
 func (t *Terminal) closeTab(ctx context.Context, r ref) error {
 	t.last = nil
-	return t.c.Call(ctx, "session.close_window", map[string]any{"session_id": r.Session, "window_id": r.Window}, nil)
+	return t.on(r.Server).Call(ctx, "session.close_window", map[string]any{"session_id": r.Session, "window_id": r.Window}, nil)
 }
 
 // setBlockVars sets or unsets, KEY=VALUE or KEY, the user variables of the blocks refs.
@@ -338,17 +355,17 @@ func (t *Terminal) detachBlock(ctx context.Context, r ref, keep bool) error {
 			BlockIDs []string `json:"block_ids"`
 		}
 		in := map[string]any{"session_id": r.Session, "focus": !keep, "layout": map[string]any{"block": map[string]any{"flavor": shellFlavor, "options": map[string]any{"command": []string{"sleep", "30"}}}}}
-		if err := t.c.Call(ctx, "session.new_window", in, &res); err != nil {
+		if err := t.on(r.Server).Call(ctx, "session.new_window", in, &res); err != nil {
 			return err
 		}
 		if len(res.BlockIDs) == 0 {
 			return errors.New("rex: made no placeholder")
 		}
 		mv := map[string]any{"session_id": r.Session, "block_id": r.Block, "anchor_block_id": res.BlockIDs[0]}
-		if err := t.c.Call(ctx, "session.move_block", mv, nil); err != nil {
+		if err := t.on(r.Server).Call(ctx, "session.move_block", mv, nil); err != nil {
 			return err
 		}
-		return t.c.Call(ctx, "block.close", map[string]any{"session_id": r.Session, "block_id": res.BlockIDs[0]}, nil)
+		return t.on(r.Server).Call(ctx, "block.close", map[string]any{"session_id": r.Session, "block_id": res.BlockIDs[0]}, nil)
 	}
 }
 
@@ -361,12 +378,12 @@ func (t *Terminal) screenText(ctx context.Context, r ref, ansi bool) (string, er
 	var size struct {
 		Rows int `json:"rows"`
 	}
-	_ = t.c.Call(ctx, "block.method", map[string]any{"session_id": r.Session, "block_id": r.Block, "method": "size"}, &size)
+	_ = t.on(r.Server).Call(ctx, "block.method", map[string]any{"session_id": r.Session, "block_id": r.Block, "method": "size"}, &size)
 	var out struct {
 		Text string `json:"content"`
 	}
 	in := map[string]any{"session_id": r.Session, "block_id": r.Block, "method": "format", "args": map[string]any{"format": format, "trim": true}}
-	if err := t.c.Call(ctx, "block.method", in, &out); err != nil {
+	if err := t.on(r.Server).Call(ctx, "block.method", in, &out); err != nil {
 		return "", err
 	}
 	text := out.Text
@@ -380,7 +397,7 @@ func (t *Terminal) screenText(ctx context.Context, r ref, ansi bool) (string, er
 // writeText types text into the block r.
 func (t *Terminal) writeText(ctx context.Context, r ref, text string) error {
 	in := map[string]any{"session_id": r.Session, "block_id": r.Block, "method": "write", "args": map[string]any{"data": text}}
-	return t.c.Call(ctx, "block.method", in, nil)
+	return t.on(r.Server).Call(ctx, "block.method", in, nil)
 }
 
 // clearStatuses clears the program status records of the blocks nums in states, or in any, see clearStatus.
@@ -394,8 +411,8 @@ func (t *Terminal) clearStatuses(ctx context.Context, nums []term.ID, states []s
 		return err
 	}
 	type cleared struct {
-		session, block string
-		records        map[string]time.Time
+		session, block, server string
+		records                map[string]time.Time
 	}
 	var all []cleared
 	for _, n := range nums {
@@ -403,7 +420,7 @@ func (t *Terminal) clearStatuses(ctx context.Context, nums []term.ID, states []s
 		if !ok {
 			continue
 		}
-		c := cleared{session: r.Session, block: r.Block, records: map[string]time.Time{}}
+		c := cleared{session: r.Session, block: r.Block, server: r.Server, records: map[string]time.Time{}}
 		for _, s := range snap {
 			if b, ok := s.Blocks[r.Block]; ok && b.Status != nil {
 				for _, rec := range b.Status.Records {
@@ -431,13 +448,13 @@ func (t *Terminal) clearStatuses(ctx context.Context, nums []term.ID, states []s
 	if os.Getenv("KSPACES_REX_NOSHOW") != "" {
 		return nil
 	}
-	client, err := t.c.AppClient(ctx)
-	if err != nil || client == "" {
-		return nil
-	}
 	for _, c := range all {
+		client, err := t.on(c.server).AppClient(ctx)
+		if err != nil || client == "" {
+			continue
+		}
 		// What Rex marks wanting attention; a Rex that does not mark a block so says no, which changes nothing.
-		_ = t.c.Do(ctx, client, "client.tab.unread", map[string]string{"block_id": c.block, "unread": "false"})
+		_ = t.on(c.server).Do(ctx, client, "client.tab.unread", map[string]string{"block_id": c.block, "unread": "false"})
 	}
 	return nil
 }

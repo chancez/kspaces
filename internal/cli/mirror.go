@@ -74,6 +74,10 @@ func runSidebar(ctx context.Context) error {
 // mirror, until ctx is done.
 func serveMirror(ctx context.Context, exe string) {
 	name := mirror.Name()
+	// What a daemon before this one published, which may have been a front end then.
+	if err := rexkitty.PublishHosts(nil); err != nil {
+		logs.Error("publishing the hosts mirrored to", err)
+	}
 	for !runsApp(ctx, name) {
 		select {
 		case <-ctx.Done():
@@ -104,10 +108,21 @@ func serveMirror(ctx context.Context, exe string) {
 		}), config.TerminalEnv+"=rex", mirror.MirroredEnv+"="+h.Host, "TERM=xterm-256color")
 		return cmd
 	})
+	var hosts []string
 	for host, h := range cfg.Hosts {
 		if host != name {
+			hosts = append(hosts, host)
 			go mirror.Forward(ctx, name, h.Destination(host), h.Command(), path)
 		}
+	}
+	// Their sessions are listed here too, as their copies, see rexkitty.PublishHosts.
+	slices.Sort(hosts)
+	if err := rexkitty.PublishHosts(hosts); err != nil {
+		logs.Error("publishing the hosts mirrored to", err)
+	}
+	<-ctx.Done()
+	if err := rexkitty.PublishHosts(nil); err != nil {
+		logs.Error("publishing the hosts mirrored to", err)
 	}
 }
 

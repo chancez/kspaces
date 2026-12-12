@@ -151,27 +151,44 @@ func (h openingHost) OpenSession(session, path string, opts OpenOptions) error {
 	return nil
 }
 
-// On Rex, a copy opens in its host's Rex, by its session and path there, with nothing opened here.
+// switchingTerminal is a terminal that records the sessions it is asked to switch to.
+type switchingTerminal struct {
+	stubTerminal
+	switched *[]string
+}
+
+func (s switchingTerminal) Switch(session, file string) error {
+	*s.switched = append(*s.switched, session)
+	return nil
+}
+
+// On Rex, a copy opens in its host's Rex, by its session and path there, unless it is open already, and is
+// switched to from here.
 func TestOpenCopyOnRex(t *testing.T) {
-	var opened []string
+	var opened, switched []string
 	UseRemotes(func(name string, h config.HostSettings) Host { return openingHost{opened: &opened} })
 	t.Cleanup(func() { UseRemotes(nil) })
 	prev := term.Current()
-	term.Use(stubTerminal{})
+	term.Use(switchingTerminal{switched: &switched})
 	t.Cleanup(func() { term.Use(prev) })
 	cfg := config.Config{Hosts: map[string]config.HostSettings{"white": {}}}
+	st := term.State{Sessions: map[string]term.ID{"white:notes": "block:1"}}
 	for _, c := range []struct {
 		wt   Worktree
 		opts OpenOptions
 	}{
 		{Worktree{Path: "/home/me/gr/.worktrees/dev", Session: "white:gr@dev", Host: "white"}, OpenOptions{}},
 		{Worktree{Session: "white:default", Host: "white"}, OpenOptions{NoLayout: true}},
+		{Worktree{Path: "/home/me/notes", Session: "white:notes", Host: "white"}, OpenOptions{}},
 	} {
-		if err := OpenWorktree(cfg, term.State{}, c.wt, c.opts); err != nil {
+		if err := OpenWorktree(cfg, st, c.wt, c.opts); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if want := []string{"gr@dev /home/me/gr/.worktrees/dev false", "default  true"}; !reflect.DeepEqual(opened, want) {
 		t.Errorf("opened %q, want %q", opened, want)
+	}
+	if want := []string{"white:gr@dev", "white:default", "white:notes"}; !reflect.DeepEqual(switched, want) {
+		t.Errorf("switched %q, want %q", switched, want)
 	}
 }

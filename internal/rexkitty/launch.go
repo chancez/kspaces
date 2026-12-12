@@ -233,7 +233,7 @@ func (t *Terminal) newTab(ctx context.Context, session string, s launchSpec, blo
 	var res struct {
 		BlockIDs []string `json:"block_ids"`
 	}
-	if err := t.c.Call(ctx, "session.new_window", in, &res); err != nil {
+	if err := t.on(t.serverOf(session)).Call(ctx, "session.new_window", in, &res); err != nil {
 		return "", err
 	}
 	if len(res.BlockIDs) == 0 {
@@ -255,7 +255,7 @@ func (t *Terminal) newSplit(ctx context.Context, at ref, s launchSpec, block map
 	var res struct {
 		BlockIDs []string `json:"block_ids"`
 	}
-	if err := t.c.Call(ctx, "session.new_split", in, &res); err != nil {
+	if err := t.on(at.Server).Call(ctx, "session.new_split", in, &res); err != nil {
 		return "", err
 	}
 	if len(res.BlockIDs) == 0 {
@@ -294,14 +294,14 @@ func (t *Terminal) newFloat(ctx context.Context, l listing, at ref, s launchSpec
 	var res struct {
 		BlockIDs []string `json:"block_ids"`
 	}
-	if err := t.c.Call(ctx, "session.new_layer", in, &res); err != nil {
+	if err := t.on(at.Server).Call(ctx, "session.new_layer", in, &res); err != nil {
 		return "", err
 	}
 	if len(res.BlockIDs) == 0 {
 		return "", errors.New("rex: the new floating layer has no block")
 	}
 	// A block no app owns is sized by the size it started with; the app showing it sizes it to the layer.
-	_ = t.c.Call(ctx, "session.disown_block", map[string]any{"session_id": at.Session, "block_ids": res.BlockIDs}, nil)
+	_ = t.on(at.Server).Call(ctx, "session.disown_block", map[string]any{"session_id": at.Session, "block_ids": res.BlockIDs}, nil)
 	return res.BlockIDs[0], nil
 }
 
@@ -313,7 +313,7 @@ func (t *Terminal) tabCells(ctx context.Context, at ref) (int, int) {
 		Rows    int `json:"rows"`
 		Owner   any `json:"owner"`
 	}
-	if err := t.c.Call(ctx, "block.method", map[string]any{"session_id": at.Session, "block_id": at.Block, "method": "size"}, &size); err != nil || size.Owner == nil {
+	if err := t.on(at.Server).Call(ctx, "block.method", map[string]any{"session_id": at.Session, "block_id": at.Block, "method": "size"}, &size); err != nil || size.Owner == nil {
 		return 0, 0
 	}
 	r, ok := t.rectOf(ctx, at)
@@ -325,7 +325,7 @@ func (t *Terminal) tabCells(ctx context.Context, at ref) (int, int) {
 
 // rectOf is where the block at is in its tab, as fractions of it, false when it is not in the tiled layout.
 func (t *Terminal) rectOf(ctx context.Context, at ref) ([]float64, bool) {
-	v, err := t.c.View(ctx, at.Session)
+	v, err := t.on(at.Server).View(ctx, at.Session)
 	if err != nil {
 		return nil, false
 	}

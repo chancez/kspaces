@@ -24,6 +24,8 @@ type snapshot []snapSession
 type snapSession struct {
 	View   rex.View             `json:"view"`
 	Blocks map[string]snapBlock `json:"blocks"`
+	// Server is the host whose Rex server has the session, "" for this machine's, see hostServers.
+	Server string `json:"server,omitempty"`
 }
 
 // snapBlock is what a terminal reports: its directory, title, processes and program status.
@@ -70,19 +72,70 @@ func readSnapshot(ctx context.Context, c rex.Client) (snapshot, error) {
 	return s, err
 }
 
-// fetchSnapshot is readSnapshot, and the snapshot as JSON, to publish.
+// fetchSnapshot is readSnapshot, and the snapshot as JSON, to publish. On the machine you work from it has
+// the sessions of the hosts it mirrors its sidebar to too, see hostServers; a host that does not answer is
+// left out.
 func fetchSnapshot(ctx context.Context, c rex.Client) (snapshot, []byte, error) {
-	var raw any
-	if err := c.Script(ctx, snapshotLua, struct{}{}, &raw); err != nil {
-		return nil, nil, err
-	}
-	data, err := json.Marshal(nullEmpty(raw))
+	s, err := serverSnapshot(ctx, c)
 	if err != nil {
 		return nil, nil, err
 	}
-	var s snapshot
-	err = json.Unmarshal(data, &s)
+	if c.Server == "" {
+		hosts := hostServers()
+		got := make([]snapshot, len(hosts))
+		var wg sync.WaitGroup
+		for i, host := range hosts {
+			wg.Go(func() {
+				hc := c
+				hc.Server = host
+				ctx, cancel := context.WithTimeout(ctx, hostWait)
+				defer cancel()
+				hs, err := serverSnapshot(ctx, hc)
+				if err != nil {
+					logs.Debug("reading the sessions of "+host, "err", err)
+				}
+				for j := range hs {
+					hs[j].Server = host
+				}
+				got[i] = hs
+			})
+		}
+		wg.Wait()
+		for _, hs := range got {
+			s = append(s, hs...)
+		}
+	}
+	data, err := json.Marshal(s)
 	return s, data, err
+}
+
+// hostWait is how long a snapshot waits for another host's server.
+const hostWait = 3 * time.Second
+
+// serverSnapshot is the snapshot of c's server alone.
+func serverSnapshot(ctx context.Context, c rex.Client) (snapshot, error) {
+	var raw any
+	if err := c.Script(ctx, snapshotLua, struct{}{}, &raw); err != nil {
+		return nil, err
+	}
+	return decodeSnapshot(raw)
+}
+
+// hostsFile names the hosts whose Rex servers the snapshot has, see PublishHosts.
+const hostsFile = "hosts.json"
+
+// PublishHosts has the snapshot of each kspaces process here have the sessions of hosts' Rex servers too,
+// by their labels, as the machine you work from does with the hosts it mirrors its sidebar to; nil for
+// none.
+func PublishHosts(hosts []string) error {
+	return writeJSON(hostsFile, hosts)
+}
+
+// hostServers are the hosts PublishHosts named.
+func hostServers() []string {
+	var hosts []string
+	_ = readJSON(hostsFile, &hosts)
+	return hosts
 }
 
 // decodeSnapshot reads what the script returned. Lua has one kind of table, so an empty list comes back as
@@ -133,10 +186,15 @@ func alive(pid int) bool {
 func publishSnapshots(ctx context.Context, c rex.Client) {
 	var mu sync.Mutex
 	var last []byte
+	// The block each host's session last had focused: the daemon records this machine's, see Daemon.Run.
+	focused := map[string]string{}
 	publish := func() {
 		mu.Lock()
 		defer mu.Unlock()
-		_, data, err := fetchSnapshot(ctx, c)
+		snap, data, err := fetchSnapshot(ctx, c)
+		if err == nil {
+			touchHosts(snap, focused)
+		}
 		if err == nil && bytes.Equal(data, last) {
 			return
 		}
@@ -164,7 +222,53 @@ func publishSnapshots(ctx context.Context, c rex.Client) {
 			}
 		}
 	}()
+	// Each host's events too, once it is named.
+	go func() {
+		watching := map[string]bool{}
+		for {
+			for _, host := range hostServers() {
+				if !watching[host] {
+					watching[host] = true
+					hc := c
+					hc.Server = host
+					go watchEvents(ctx, hc, publish, nil)
+				}
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(publishEvery):
+			}
+		}
+	}()
 	watchEvents(ctx, c, publish, nil)
+}
+
+// touchHosts records as focused now each block of another host's session in snap that the session has
+// newly focused, as the daemon does for this machine's, by its session in focused.
+func touchHosts(snap snapshot, focused map[string]string) {
+	var touched []string
+	for _, s := range snap {
+		if s.Server == "" {
+			continue
+		}
+		w := s.View.Window(s.View.ActiveWindowID)
+		if w == nil || w.FocusedID == "" || focused[s.View.SessionID] == w.FocusedID {
+			continue
+		}
+		focused[s.View.SessionID] = w.FocusedID
+		touched = append(touched, w.FocusedID)
+	}
+	if len(touched) == 0 {
+		return
+	}
+	if err := updateFocus(func(t focusTimes) {
+		for _, b := range touched {
+			t[b] = now()
+		}
+	}); err != nil {
+		logs.Error("writing focus times", err)
+	}
 }
 
 // publishEvery is how often the daemon publishes a snapshot with no change reported, for what Rex reports

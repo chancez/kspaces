@@ -26,6 +26,8 @@ type ref struct {
 	// Floating is a block in a floating layer, Layer.
 	Floating bool
 	Layer    string
+	// Server is the host whose Rex server has it, "" for this machine's, see hostServers.
+	Server string
 }
 
 // listing is a snapshot in kspaces' terms, and where each pane and tab in it is in Rex.
@@ -34,8 +36,10 @@ type listing struct {
 	// blocks and tabs are where each pane and tab is, by its ID, the block's or the window's.
 	blocks map[term.ID]ref
 	tabs   map[term.ID]ref
-	// names are the session names of the sessions, by session ID.
-	names map[string]string
+	// names are the session names of the sessions, and servers the hosts whose servers have them, "" for
+	// this machine's, by session ID.
+	names   map[string]string
+	servers map[string]string
 }
 
 // sessionName is the session's kspaces name, from the store, else its label.
@@ -49,23 +53,27 @@ func sessionName(st store, v rex.View) string {
 // listingOf is snap seen from the block self, "" for none: each session is a display, the one with self
 // focused, else the one focused last. A pane is a terminal block, a tab a window, each by its ID.
 func listingOf(snap snapshot, st store, focus focusTimes, self string) listing {
-	l := listing{blocks: map[term.ID]ref{}, tabs: map[term.ID]ref{}, names: map[string]string{}}
+	l := listing{blocks: map[term.ID]ref{}, tabs: map[term.ID]ref{}, names: map[string]string{}, servers: map[string]string{}}
 	latest, latestAt := -1, 0.0
 	for _, s := range snap {
 		v := s.View
 		name := sessionName(st, v)
-		l.names[v.SessionID] = name
+		// Another host's session is its copy here, named as one, see spaces.CopyName.
+		if s.Server != "" {
+			name = s.Server + ":" + v.Label
+		}
+		l.names[v.SessionID], l.servers[v.SessionID] = name, s.Server
 		d := term.Display{}
 		for _, w := range v.Windows {
 			tab := term.Tab{ID: w.ID, Active: w.ID == v.ActiveWindowID, Layout: "splits", Title: w.Label, TitleSet: !defaultLabel(w)}
-			l.tabs[tab.ID] = ref{Session: v.SessionID, Window: w.ID}
+			l.tabs[tab.ID] = ref{Session: v.SessionID, Window: w.ID, Server: s.Server}
 			for _, layer := range w.Layers {
 				floating := layer.Kind != "tiled"
 				if !floating {
 					tab.Tree = treeOf(layer.Layout)
 				}
 				for _, b := range layer.Blocks {
-					l.blocks[b.ID] = ref{Session: v.SessionID, Window: w.ID, Block: b.ID, Floating: floating, Layer: layer.ID}
+					l.blocks[b.ID] = ref{Session: v.SessionID, Window: w.ID, Block: b.ID, Floating: floating, Layer: layer.ID, Server: s.Server}
 					if b.Creator != "com.superlogical.terminal" {
 						continue
 					}
