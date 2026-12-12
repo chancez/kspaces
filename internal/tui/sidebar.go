@@ -20,6 +20,7 @@ import (
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/mirror"
 	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/rexkitty"
 	"github.com/chancez/kspaces/internal/spaces"
@@ -54,6 +55,9 @@ const rowHoverDelay = 2 * time.Second
 const focusSettle = 100 * time.Millisecond
 
 type tickMsg struct{}
+
+// mirrorMsg is the socket of a front end that serves its sidebar here, "" for none, see mirror.
+type mirrorMsg struct{ path string }
 
 // failedMsg is an action run off the UI loop failing, as gh failing to open a PR.
 type failedMsg struct{ err error }
@@ -135,6 +139,8 @@ type sidebar struct {
 	exeChanged func() bool
 	updated    bool
 	reloading  bool
+	// probing is that the sidebar is asking whether a front end serves its sidebar here, see mirror.
+	probing bool
 	// Whether kitty has given the sidebar keyboard focus, and whether the scroll to the cursor that taking
 	// it asks for waits on focusSettle, the focusGen-th focus's.
 	focused     bool
@@ -529,14 +535,27 @@ func (m *sidebar) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.remote && time.Since(m.remoteAt) > remoteIdle {
 			m.remote = false
 		}
+		var probe tea.Cmd
+		// On Rex, a front end that starts serving its sidebar here takes this one's place: the sidebar
+		// starts again, which attaches to it, see docs/rex/mirror.md.
+		if !kitty.Kitty() && !m.probing && mirror.MayAttach() {
+			m.probing = true
+			probe = func() tea.Msg { return mirrorMsg{mirror.Available()} }
+		}
 		if (m.hover != "" || m.hoverRow != "" || m.hoverError) && time.Since(m.hoverAt) > hoverIdle {
 			m.unhover()
 		}
 		m.ticks++
 		if m.ticks%fullEvery == 0 {
-			return m, tea.Batch(m.poll(), tick())
+			return m, tea.Batch(m.poll(), tick(), probe)
 		}
-		return m, tea.Batch(m.sessionsPoll(), tick())
+		return m, tea.Batch(m.sessionsPoll(), tick(), probe)
+	case mirrorMsg:
+		m.probing = false
+		if msg.path != "" {
+			return m, m.reload()
+		}
+		return m, nil
 	case kittyFocusMsg:
 		return m, m.relist()
 	case relistedMsg:

@@ -17,7 +17,6 @@ import (
 	"github.com/chancez/kspaces/internal/server"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/term"
-	"github.com/chancez/kspaces/internal/tui"
 )
 
 // app holds what the commands write to.
@@ -109,7 +108,7 @@ kspaces.ENV.toml beside it for each of $KSPACES_ENV, by default the host's name,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		// The sidebar loads the config itself, so an error shows in its UI.
-		RunE: func(cmd *cobra.Command, _ []string) error { return tui.RunSidebar(cmd.Context()) },
+		RunE: func(cmd *cobra.Command, _ []string) error { return runSidebar(cmd.Context()) },
 	}
 	root.SetOut(a.stdout)
 	root.SetErr(a.stderr)
@@ -138,6 +137,7 @@ kspaces.ENV.toml beside it for each of $KSPACES_ENV, by default the host's name,
 		a.replyCommand(),
 		a.errorCommand(),
 		a.adoptCommand(),
+		a.mirrorCommand(),
 		a.groupCommand(),
 		a.editSpaceCommand(),
 		a.hideCommand(true),

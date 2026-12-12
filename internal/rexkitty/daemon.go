@@ -40,6 +40,8 @@ type Daemon struct {
 	All bool
 	// Exe is the kspaces binary the daemon and its sidebars run, "" to not watch it, see ErrReplaced.
 	Exe string
+	// Also runs beside the daemon, once it holds the lock, until it ends; nil for nothing.
+	Also func(ctx context.Context)
 }
 
 // Run runs the daemon until ctx is done. One runs at a time: another returns ErrRunning.
@@ -52,6 +54,9 @@ func (d Daemon) Run(ctx context.Context) error {
 	// What it starts, such as its event stream, ends with it, as it may be replaced by a new kspaces.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	if d.Also != nil {
+		go d.Also(ctx)
+	}
 	replaced := exeChanged(d.Exe)
 	// The block each session last had focused, so only a change is recorded.
 	focused := map[string]string{}

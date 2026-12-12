@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -65,6 +66,8 @@ which run the old one, and runs the new one in its place, which docks new ones.`
 			if err != nil {
 				return err
 			}
+			// The machine you work from serves its sidebar to the other hosts' sessions, see docs/rex/mirror.md.
+			d.Also = func(ctx context.Context) { serveMirror(ctx, d.Exe) }
 			switch err := d.Run(cmd.Context()); {
 			case errors.Is(err, rexkitty.ErrReplaced):
 				// The kspaces installed in its place runs on, as this daemon, with what it was started with.

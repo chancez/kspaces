@@ -1,0 +1,119 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"slices"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/mirror"
+	"github.com/chancez/kspaces/internal/rex"
+	"github.com/chancez/kspaces/internal/rexkitty"
+	"github.com/chancez/kspaces/internal/tui"
+)
+
+func (a *app) mirrorCommand() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:    "mirror",
+		Short:  "Show the sidebar of the machine you work from in this host's Rex sessions, see docs/rex/mirror.md",
+		Hidden: true,
+	}
+	cmd.AddCommand(&cobra.Command{
+		Use:   "prepare NAME",
+		Short: "Ready the socket the front end NAME forwards here, and print its path",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			path, err := mirror.Prepare(args[0])
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(a.stdout, path)
+			return nil
+		},
+	})
+	return cmd
+}
+
+// runSidebar runs the sidebar: on Rex, the front end's, mirrored, while one forwards a socket here, else
+// this host's own. Once the front end hangs up, this host's runs in a new process, as the attach's input
+// reader cannot be stopped; a front end that hung up at once is not attached to again for a while.
+func runSidebar(ctx context.Context) error {
+	if !rexkitty.Active() || !mirror.MayAttach() {
+		return tui.RunSidebar(ctx)
+	}
+	path := mirror.Available()
+	if path == "" {
+		return tui.RunSidebar(ctx)
+	}
+	start := time.Now()
+	if err := mirror.Attach(path, mirror.Name(), os.Getenv("REX_BLOCK")); err != nil {
+		logs.Error("attaching to the mirrored sidebar", err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, mirror.AfterEnv+"=") })
+	if time.Since(start) < 10*time.Second {
+		env = append(env, mirror.AfterEnv+"="+strconv.FormatInt(time.Now().Add(time.Minute).Unix(), 10))
+	}
+	return syscall.Exec(exe, os.Args, env)
+}
+
+// serveMirror has this machine, once an app runs on it, serve its sidebar to each host the config names, see
+// mirror, until ctx is done.
+func serveMirror(ctx context.Context, exe string) {
+	name := mirror.Name()
+	for !runsApp(ctx, name) {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(30 * time.Second):
+		}
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		logs.Error("loading the config to mirror the sidebar", err)
+		return
+	}
+	path := mirror.LocalSocket()
+	os.Remove(path)
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		logs.Error("serving the mirrored sidebar", err)
+		return
+	}
+	go func() {
+		<-ctx.Done()
+		ln.Close()
+	}()
+	go mirror.Serve(ln, func(h mirror.Hello) *exec.Cmd {
+		cmd := exec.Command(exe, "sidebar")
+		cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
+			return strings.HasPrefix(kv, "REX_BLOCK=") || strings.HasPrefix(kv, "REX_SESSION=")
+		}), config.TerminalEnv+"=rex", mirror.MirroredEnv+"="+h.Host, "TERM=xterm-256color")
+		return cmd
+	})
+	for host, h := range cfg.Hosts {
+		if host != name {
+			go mirror.Forward(ctx, name, h.Destination(host), h.Command(), path)
+		}
+	}
+}
+
+// runsApp reports whether a Rex app runs on this machine, name: one whose client this host's server has,
+// labeled with it. Another machine's app, as a host's server has one, is labeled with its own.
+func runsApp(ctx context.Context, name string) bool {
+	apps, err := rex.Client{}.Apps(ctx)
+	return err == nil && slices.ContainsFunc(apps, func(a rex.App) bool { return a.Label == name })
+}

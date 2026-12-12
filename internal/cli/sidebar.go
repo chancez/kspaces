@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/mirror"
 	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/tui"
 )
@@ -16,13 +17,14 @@ func (a *app) sidebarCommand() *cobra.Command {
 		Short: "Show the spaces sidebar (the default), meant to run in a kitty dock",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			// A terminal that restores its panes, as Rex does, starts the sidebar again in its own.
-			if exe, err := os.Executable(); err == nil {
+			// A terminal that restores its panes, as Rex does, starts the sidebar again in its own. One a front
+			// end serves is relayed to a pane on another host, whose own sidebar has said so.
+			if exe, err := os.Executable(); err == nil && os.Getenv(mirror.MirroredEnv) == "" {
 				if err := rex.ReportResume(os.Stdout, []string{exe, "sidebar"}); err != nil {
 					logs.Error("reporting how to resume the sidebar", err)
 				}
 			}
-			return tui.RunSidebar(cmd.Context())
+			return runSidebar(cmd.Context())
 		},
 	}
 }

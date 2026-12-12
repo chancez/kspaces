@@ -115,25 +115,42 @@ func (c Client) View(ctx context.Context, session string) (View, error) {
 
 // AppClient is the ID of the first connected Rex app, the one Do should ask, "" for none.
 func (c Client) AppClient(ctx context.Context) (string, error) {
+	apps, err := c.Apps(ctx)
+	if err != nil || len(apps) == 0 {
+		return "", err
+	}
+	return apps[0].ID, nil
+}
+
+// App is a connected Rex app's client: its ID, and its label, the name of the machine the app runs on.
+type App struct {
+	ID    string
+	Label string
+}
+
+// Apps are the connected Rex apps' clients, in the order they connected.
+func (c Client) Apps(ctx context.Context) ([]App, error) {
 	var res struct {
 		Clients []struct {
 			ID   string `json:"client_id"`
 			Info struct {
-				Kind string `json:"kind"`
-				Name string `json:"name"`
+				Kind  string `json:"kind"`
+				Name  string `json:"name"`
+				Label string `json:"label"`
 			} `json:"info"`
 			State string `json:"connection_state"`
 		} `json:"clients"`
 	}
 	if err := c.Call(ctx, "client.list", struct{}{}, &res); err != nil {
-		return "", err
+		return nil, err
 	}
+	var apps []App
 	for _, cl := range res.Clients {
 		if cl.Info.Kind == "app" && cl.Info.Name == "Rex" && cl.State == "connected" {
-			return cl.ID, nil
+			apps = append(apps, App{ID: cl.ID, Label: cl.Info.Label})
 		}
 	}
-	return "", nil
+	return apps, nil
 }
 
 // Event is one line of `rex events --json`: a session's event, or a block's inside one.
