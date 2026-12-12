@@ -121,3 +121,27 @@ func TestHostSessions(t *testing.T) {
 		t.Errorf("servers %q, want %q", l.servers, want)
 	}
 }
+
+// While the daemon runs, a fresh snapshot reads this machine's server, and has the other hosts' sessions
+// the daemon published last.
+func TestReadSnapshotPublishedHosts(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := PublishHosts(map[string]string{"white": "white"}); err != nil {
+		t.Fatal(err)
+	}
+	last := `[{"view": {"session_id": "old"}}, {"view": {"session_id": "w1", "label": "notes"}, "server": "white"}]`
+	if err := writeJSON(snapshotFile, published{PID: os.Getpid(), Snapshot: json.RawMessage(last)}); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := readSnapshot(context.Background(), fakeRex(t, "server"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := snapshot{
+		{View: rex.View{SessionID: "server", Label: "server"}},
+		{View: rex.View{SessionID: "w1", Label: "notes"}, Server: "white"},
+	}
+	if !reflect.DeepEqual(snap, want) {
+		t.Errorf("snapshot %+v, want %+v", snap, want)
+	}
+}

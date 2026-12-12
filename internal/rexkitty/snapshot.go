@@ -68,10 +68,28 @@ type statusRecord struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// readSnapshot asks the server for a snapshot, in one script.
+// readSnapshot asks the server for a snapshot, in one script. The other hosts' sessions are the ones the
+// daemon published last, while it runs: it publishes again on each change they report, and asking them
+// takes longer than this machine's.
 func readSnapshot(ctx context.Context, c rex.Client) (snapshot, error) {
-	s, _, err := fetchSnapshot(ctx, c)
-	return s, err
+	var p published
+	if err := readJSON(snapshotFile, &p); err != nil || p.PID <= 0 || !alive(p.PID) || c.Server != "" {
+		s, _, err := fetchSnapshot(ctx, c)
+		return s, err
+	}
+	s, err := serverSnapshot(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	var last snapshot
+	if err := json.Unmarshal(p.Snapshot, &last); err == nil {
+		for _, hs := range last {
+			if hs.Server != "" {
+				s = append(s, hs)
+			}
+		}
+	}
+	return s, nil
 }
 
 // fetchSnapshot is readSnapshot, and the snapshot as JSON, to publish. On the machine you work from it has
