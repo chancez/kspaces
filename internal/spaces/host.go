@@ -80,9 +80,9 @@ type Host interface {
 	// window here, comes to there, see ClosingOnHost, and EndSessions does fate to them, see EndOnHost.
 	Closing(session string) (Closing, error)
 	EndSessions(session string, fate Fate) error
-	// OpenSession opens the session of the worktree at path, the home directory's for "", in the host's
-	// Rex, and shows it in the Rex app, see OpenOnHost.
-	OpenSession(path string, opts OpenOptions) error
+	// OpenSession opens session, the host's session of the worktree at path, or of no worktree for "", in
+	// the host's Rex, and shows it in the Rex app, see OpenOnHost.
+	OpenSession(session, path string, opts OpenOptions) error
 	// LoadLayouts are the layouts of the host's copies known names at another revision than it gives, see
 	// CopyLayout.
 	LoadLayouts(known []CopyLayout) ([]CopyLayout, error)
@@ -367,9 +367,9 @@ func (h *LocalHost) EndSessions(session string, fate Fate) error {
 	return EndOnHost(cfg, session, fate)
 }
 
-// OpenSession opens the session of the worktree at path in this host's Rex, see OpenOnHost.
-func (h *LocalHost) OpenSession(path string, opts OpenOptions) error {
-	return OpenOnHost(path, opts)
+// OpenSession opens session, of the worktree at path, in this host's Rex, see OpenOnHost.
+func (h *LocalHost) OpenSession(session, path string, opts OpenOptions) error {
+	return OpenOnHost(session, path, opts)
 }
 
 // spaceHere is the space at root, one this host's config has.

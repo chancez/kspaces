@@ -152,9 +152,10 @@ type sessionParams struct {
 	Fate    spaces.Fate `json:"fate,omitempty"`
 }
 
-// openSessionParams are an open-session's: the worktree's path, empty for the home directory, and whether
-// to open it with one tab, see spaces.OpenOptions.
+// openSessionParams are an open-session's: the session, the worktree's path, empty for a session of no
+// worktree, and whether to open it with one tab, see spaces.OpenOptions.
 type openSessionParams struct {
+	Session  string `json:"session,omitempty"`
 	Path     string `json:"path,omitempty"`
 	NoLayout bool   `json:"no_layout,omitempty"`
 }

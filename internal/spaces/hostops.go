@@ -1,6 +1,7 @@
 package spaces
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
@@ -136,28 +137,38 @@ func EndOnHost(cfg config.Config, session string, fate Fate) error {
 	return ApplyFate(cfg.Provider, c.Caps, fate, c.Sessions[session])
 }
 
-// OpenOnHost opens the session of the worktree at path, the home directory's for "", in this host's Rex,
-// as `kspaces open` in a Rex terminal does, and shows it in the Rex app: another machine's app, which
-// shows this host's sessions beside its own. It runs kspaces for it, as the terminal a process drives is
-// chosen as it starts, and the server is neither terminal's.
-func OpenOnHost(path string, opts OpenOptions) error {
+// OpenOnHost opens session, of the worktree at path, in this host's Rex, as `kspaces open` in a Rex
+// terminal does, and shows it in the Rex app: another machine's app, which shows this host's sessions
+// beside its own. A session of no worktree, such as the default one, opens by its name. It runs kspaces
+// for it, as the terminal a process drives is chosen as it starts, and the server is neither terminal's.
+func OpenOnHost(session, path string, opts OpenOptions) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
-	}
-	if path == "" {
-		if path, err = os.UserHomeDir(); err != nil {
-			return err
-		}
 	}
 	args := []string{"open"}
 	if opts.NoLayout {
 		args = append(args, "--no-layout")
 	}
-	cmd := exec.Command(exe, append(args, path)...)
+	if path == "" {
+		args = append(args, "--session", cmp.Or(session, "default"))
+	} else {
+		args = append(args, path)
+	}
+	cmd := exec.Command(exe, args...)
 	cmd.Env = append(os.Environ(), config.TerminalEnv+"=rex")
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("kspaces open %s: %w: %s", path, err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("kspaces %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// OpenNamed switches to session, of no worktree, such as the default one, creating it in the home
+// directory if needed.
+func OpenNamed(cfg config.Config, session string, opts OpenOptions) error {
+	st, err := term.LoadState(term.Current().Self())
+	if err != nil {
+		return err
+	}
+	return OpenWorktree(cfg, st, Worktree{Session: session}, opts)
 }

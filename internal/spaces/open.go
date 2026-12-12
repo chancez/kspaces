@@ -51,7 +51,8 @@ func openOnHost(cfg config.Config, wt Worktree, opts OpenOptions) error {
 		return err
 	}
 	defer hangUp()
-	return h.OpenSession(wt.Path, opts)
+	_, session := SplitCopy(wt.Session)
+	return h.OpenSession(session, wt.Path, opts)
 }
 
 func openWorktree(cfg config.Config, st term.State, wt Worktree, opts OpenOptions) error {

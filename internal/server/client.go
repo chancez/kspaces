@@ -173,10 +173,10 @@ func (c *Client) EndSessions(session string, fate spaces.Fate) error {
 	return c.call(methodEndSessions, sessionParams{Session: session, Fate: fate}, nil)
 }
 
-// OpenSession has the server's host open the session of its worktree at path in its Rex, see
+// OpenSession has the server's host open its session, of its worktree at path, in its Rex, see
 // spaces.OpenOnHost.
-func (c *Client) OpenSession(path string, opts spaces.OpenOptions) error {
-	return c.call(methodOpenSession, openSessionParams{Path: path, NoLayout: opts.NoLayout}, nil)
+func (c *Client) OpenSession(session, path string, opts spaces.OpenOptions) error {
+	return c.call(methodOpenSession, openSessionParams{Session: session, Path: path, NoLayout: opts.NoLayout}, nil)
 }
 
 // RemoveWorktree has the server's host remove a worktree, see spaces.RemoveOnHost.

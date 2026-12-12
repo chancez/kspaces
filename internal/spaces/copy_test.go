@@ -146,12 +146,12 @@ type openingHost struct {
 	opened *[]string
 }
 
-func (h openingHost) OpenSession(path string, opts OpenOptions) error {
-	*h.opened = append(*h.opened, fmt.Sprintf("%s %v", path, opts.NoLayout))
+func (h openingHost) OpenSession(session, path string, opts OpenOptions) error {
+	*h.opened = append(*h.opened, fmt.Sprintf("%s %s %v", session, path, opts.NoLayout))
 	return nil
 }
 
-// On Rex, a copy opens in its host's Rex, by its path there, with nothing opened here.
+// On Rex, a copy opens in its host's Rex, by its session and path there, with nothing opened here.
 func TestOpenCopyOnRex(t *testing.T) {
 	var opened []string
 	UseRemotes(func(name string, h config.HostSettings) Host { return openingHost{opened: &opened} })
@@ -171,7 +171,7 @@ func TestOpenCopyOnRex(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if want := []string{"/home/me/gr/.worktrees/dev false", " true"}; !reflect.DeepEqual(opened, want) {
+	if want := []string{"gr@dev /home/me/gr/.worktrees/dev false", "default  true"}; !reflect.DeepEqual(opened, want) {
 		t.Errorf("opened %q, want %q", opened, want)
 	}
 }

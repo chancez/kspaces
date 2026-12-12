@@ -363,7 +363,7 @@ func (c *serverConn) answer(msg message) (any, error) {
 		if err := json.Unmarshal(msg.Params, &p); err != nil {
 			return nil, err
 		}
-		return struct{}{}, h.OpenSession(p.Path, spaces.OpenOptions{NoLayout: p.NoLayout})
+		return struct{}{}, h.OpenSession(p.Session, p.Path, spaces.OpenOptions{NoLayout: p.NoLayout})
 	case methodRemoveWorktree:
 		var p removeWorktreeParams
 		if err := json.Unmarshal(msg.Params, &p); err != nil {

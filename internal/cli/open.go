@@ -13,6 +13,7 @@ import (
 
 func (a *app) openCommand() *cobra.Command {
 	var noLayout bool
+	var session string
 	cmd := &cobra.Command{
 		Use:   "open [PATH | HOST:[SESSION | PATH]]",
 		Short: "Switch to the session of the worktree at PATH, the current directory's by default, creating it if needed",
@@ -33,6 +34,9 @@ HOST:PATH, PATH starting with / or ~, opens the host's worktree that PATH is in 
 				dir = args[0]
 			}
 			opts := spaces.OpenOptions{NoLayout: noLayout}
+			if session != "" {
+				return spaces.OpenNamed(cfg, session, opts)
+			}
 			if host, session, ok := spaces.HostCopy(cfg, dir); ok {
 				return spaces.OpenCopy(cfg, host, session, opts)
 			}
@@ -49,6 +53,9 @@ HOST:PATH, PATH starting with / or ~, opens the host's worktree that PATH is in 
 		}
 		return openCompletions(cfg, toComplete)
 	}
+	// For another machine's Rex, which has this host open a session of no worktree, see spaces.OpenOnHost.
+	cmd.Flags().StringVar(&session, "session", "", "open the session of no worktree of this name, such as default")
+	cmd.Flags().MarkHidden("session")
 	cmd.Flags().BoolVar(&noLayout, "no-layout", false, "open a session that has no windows and nothing saved to restore with one tab, not its default layout")
 	return cmd
 }
