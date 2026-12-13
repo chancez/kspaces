@@ -108,3 +108,28 @@ func TestPrepare(t *testing.T) {
 		t.Error("Prepare(other) took a socket that answers")
 	}
 }
+
+// A detached run has no terminal: the command's output comes back as it is, and it ends with the command.
+func TestRun(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "km")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	path := filepath.Join(dir, "s.sock")
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go Serve(ln, func(h Hello) *exec.Cmd {
+		return exec.Command("/bin/sh", append([]string{"-c", `[ -t 1 ] && echo tty; echo "$0 $*"`}, h.Argv...)...)
+	})
+	var out strings.Builder
+	if err := Run(path, Hello{Argv: []string{"rex", "run", "--", "recent"}}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "rex run -- recent\n"; got != want {
+		t.Errorf("output %q, want %q", got, want)
+	}
+}

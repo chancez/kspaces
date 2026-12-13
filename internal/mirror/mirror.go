@@ -29,16 +29,18 @@ import (
 
 // Hello is what an attach says first: the size of its terminal and where it is shown, and what kspaces
 // runs for it: the sidebar, else Argv, kspaces' arguments, such as a form's the mirrored sidebar opened,
-// in Cwd with Env. A probe asks only whether a sidebar would be served, and is answered without one.
+// in Cwd with Env. Detached runs Argv with no terminal, its output sent back, as a key's action runs. A
+// probe asks only whether a sidebar would be served, and is answered without one.
 type Hello struct {
-	Cols  int      `json:"cols"`
-	Rows  int      `json:"rows"`
-	Host  string   `json:"host,omitempty"`
-	Block string   `json:"block,omitempty"`
-	Argv  []string `json:"argv,omitempty"`
-	Cwd   string   `json:"cwd,omitempty"`
-	Env   []string `json:"env,omitempty"`
-	Probe bool     `json:"probe,omitempty"`
+	Cols     int      `json:"cols"`
+	Rows     int      `json:"rows"`
+	Host     string   `json:"host,omitempty"`
+	Block    string   `json:"block,omitempty"`
+	Argv     []string `json:"argv,omitempty"`
+	Cwd      string   `json:"cwd,omitempty"`
+	Env      []string `json:"env,omitempty"`
+	Detached bool     `json:"detached,omitempty"`
+	Probe    bool     `json:"probe,omitempty"`
 }
 
 // MirroredEnv names the host a sidebar a front end serves is shown on. AfterEnv is the Unix time before
@@ -120,6 +122,10 @@ func serve(c net.Conn, command func(Hello) *exec.Cmd) error {
 		return err
 	}
 	cmd := command(h)
+	if h.Detached {
+		cmd.Stdout, cmd.Stderr = c, c
+		return cmd.Run()
+	}
 	f, err := pty.StartWithSize(cmd, size(h.Cols, h.Rows))
 	if err != nil {
 		return err
@@ -212,6 +218,19 @@ func Available() string {
 		}
 	}
 	return ""
+}
+
+// Run has the front end at path run h's Argv detached, see Hello, its output written to out, until it is
+// done.
+func Run(path string, h Hello, out io.Writer) error {
+	h.Detached = true
+	c, err := dial(path, h)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	_, err = io.Copy(out, c)
+	return err
 }
 
 // Attach relays this process's terminal to what the front end at path runs for h, until it hangs up. Its

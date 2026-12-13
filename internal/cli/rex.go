@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/chancez/kspaces/internal/config"
+	"github.com/chancez/kspaces/internal/mirror"
 	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/rexkitty"
 )
@@ -123,6 +124,14 @@ func (a *app) rexRunCommand() *cobra.Command {
 takes --from, and with BLOCK's session as the one the app shows, which Rex does not say.`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// A key pressed in a session the machine you work from mirrors its sidebar to does there what it
+			// does in one of its own, see docs/rex/mirror.md.
+			if mirror.MayAttach() {
+				if path := mirror.Available(); path != "" {
+					argv := append([]string{"rex", "run", "--from", from, "--"}, args...)
+					return mirror.Run(path, mirror.Hello{Host: mirror.Name(), Argv: argv}, a.stderr)
+				}
+			}
 			exe, err := os.Executable()
 			if err != nil {
 				return err
