@@ -27,14 +27,18 @@ import (
 	"github.com/chancez/kspaces/internal/logs"
 )
 
-// Hello is what an attach says first: the size of its terminal and where it is shown. A probe asks only
-// whether a sidebar would be served, and is answered without one.
+// Hello is what an attach says first: the size of its terminal and where it is shown, and what kspaces
+// runs for it: the sidebar, else Argv, kspaces' arguments, such as a form's the mirrored sidebar opened,
+// in Cwd with Env. A probe asks only whether a sidebar would be served, and is answered without one.
 type Hello struct {
-	Cols  int    `json:"cols"`
-	Rows  int    `json:"rows"`
-	Host  string `json:"host,omitempty"`
-	Block string `json:"block,omitempty"`
-	Probe bool   `json:"probe,omitempty"`
+	Cols  int      `json:"cols"`
+	Rows  int      `json:"rows"`
+	Host  string   `json:"host,omitempty"`
+	Block string   `json:"block,omitempty"`
+	Argv  []string `json:"argv,omitempty"`
+	Cwd   string   `json:"cwd,omitempty"`
+	Env   []string `json:"env,omitempty"`
+	Probe bool     `json:"probe,omitempty"`
 }
 
 // MirroredEnv names the host a sidebar a front end serves is shown on. AfterEnv is the Unix time before
@@ -210,15 +214,16 @@ func Available() string {
 	return ""
 }
 
-// Attach relays this process's terminal to a sidebar the front end at path serves for block on host, until
-// it hangs up. Its terminal is raw meanwhile, and its resizes go along.
-func Attach(path, host, block string) error {
+// Attach relays this process's terminal to what the front end at path runs for h, until it hangs up. Its
+// terminal is raw meanwhile, and its resizes go along.
+func Attach(path string, h Hello) error {
 	in, out := os.Stdin, os.Stdout
 	cols, rows, err := term.GetSize(out.Fd())
 	if err != nil {
 		return err
 	}
-	c, err := dial(path, Hello{Cols: cols, Rows: rows, Host: host, Block: block})
+	h.Cols, h.Rows = cols, rows
+	c, err := dial(path, h)
 	if err != nil {
 		return err
 	}

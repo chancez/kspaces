@@ -1,9 +1,11 @@
 package rexkitty
 
 import (
+	"os"
 	"reflect"
 	"testing"
 
+	"github.com/chancez/kspaces/internal/mirror"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -48,5 +50,29 @@ func TestPopupSpec(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// kspaces' own program launched on another host's block runs on this machine, relayed there with its
+// directory and environment; another program runs there as it is.
+func TestRelayed(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []launchSpec{
+		launchSpec{Type: "overlay", Cwd: "/src/gr", Env: []string{"A=1"}, Argv: []string{exe, "edit-space", "gr"}}.relayed(),
+		launchSpec{Type: "window", Cwd: "/home/me", Argv: []string{"htop"}}.relayed(),
+	}
+	argv := []string{"kspaces", "mirror", "run", "--front", mirror.Name(), "--cwd", "/src/gr"}
+	for _, kv := range append(PassEnv(), "A=1") {
+		argv = append(argv, "--env", kv)
+	}
+	want := []launchSpec{
+		{Type: "overlay", Argv: append(argv, "--", "edit-space", "gr")},
+		{Type: "window", Cwd: "/home/me", Argv: []string{"htop"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("relayed\n%+v\nwant\n%+v", got, want)
 	}
 }

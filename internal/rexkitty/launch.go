@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/chancez/kspaces/internal/mirror"
 	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -77,6 +78,11 @@ func (t *Terminal) open(ctx context.Context, spec launchSpec, at term.ID) (term.
 		session = anchor.Session
 	default:
 		return "", errors.New("rex: launch with no session to open in")
+	}
+	// kspaces' own program, a form of the sidebar the machine you work from serves for another host's pane,
+	// runs here, relayed to a block there, see docs/rex/mirror.md.
+	if t.serverOf(session) != "" {
+		spec = spec.relayed()
 	}
 	block := spec.block()
 	var id string
@@ -176,6 +182,24 @@ func (s launchSpec) block() map[string]any {
 		b["label"] = s.Title
 	}
 	return b
+}
+
+// relayed is s with kspaces' own program run on this machine, relayed to the block s launches on another
+// host by `kspaces mirror run` there, in its directory and with its environment here.
+func (s launchSpec) relayed() launchSpec {
+	exe, err := os.Executable()
+	if err != nil || len(s.Argv) == 0 || s.Argv[0] != exe {
+		return s
+	}
+	argv := []string{"kspaces", "mirror", "run", "--front", mirror.Name()}
+	if s.Cwd != "" {
+		argv = append(argv, "--cwd", s.Cwd)
+	}
+	for _, kv := range append(PassEnv(), s.Env...) {
+		argv = append(argv, "--env", kv)
+	}
+	s.Argv, s.Cwd, s.Env = append(append(argv, "--"), s.Argv[1:]...), "", nil
+	return s
 }
 
 // sshFromKitten is argv with kitty's ssh kitten, which another host's copy opens with, as ssh: there is no

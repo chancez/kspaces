@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,6 +31,27 @@ func (a *app) mirrorCommand() *cobra.Command {
 		Short:  "Show the sidebar of the machine you work from in this host's Rex sessions, see docs/rex/mirror.md",
 		Hidden: true,
 	}
+	var front, cwd string
+	var env []string
+	run := &cobra.Command{
+		Use:   "run --front NAME [--cwd DIR] [--env K=V]... -- ARGS...",
+		Short: "Run kspaces ARGS on the front end NAME, relayed to this terminal, as a form its mirrored sidebar opens",
+		Args:  cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			path := filepath.Join(mirror.Dir(), front+".sock")
+			err := mirror.Attach(path, mirror.Hello{Host: mirror.Name(), Block: os.Getenv("REX_BLOCK"), Argv: args, Cwd: cwd, Env: env})
+			if err != nil {
+				// The float closes with this process: say why before it does.
+				fmt.Fprintf(a.stdout, "kspaces on %s: %v\n\n[press enter]", front, err)
+				bufio.NewReader(os.Stdin).ReadString('\n')
+			}
+			return err
+		},
+	}
+	run.Flags().StringVar(&front, "front", "", "the front end's `NAME`")
+	run.Flags().StringVar(&cwd, "cwd", "", "the directory there to run in")
+	run.Flags().StringArrayVar(&env, "env", nil, "a variable to run with, `K=V`")
+	cmd.AddCommand(run)
 	cmd.AddCommand(&cobra.Command{
 		Use:   "prepare NAME",
 		Short: "Ready the socket the front end NAME forwards here, and print its path, then the Rex server's",
@@ -58,7 +81,7 @@ func runSidebar(ctx context.Context) error {
 		return tui.RunSidebar(ctx)
 	}
 	start := time.Now()
-	if err := mirror.Attach(path, mirror.Name(), os.Getenv("REX_BLOCK")); err != nil {
+	if err := mirror.Attach(path, mirror.Hello{Host: mirror.Name(), Block: os.Getenv("REX_BLOCK")}); err != nil {
 		logs.Error("attaching to the mirrored sidebar", err)
 	}
 	exe, err := os.Executable()
@@ -104,10 +127,16 @@ func serveMirror(ctx context.Context, exe string) {
 		ln.Close()
 	}()
 	go mirror.Serve(ln, func(h mirror.Hello) *exec.Cmd {
-		cmd := exec.Command(exe, "sidebar")
+		args := []string{"sidebar"}
+		if len(h.Argv) > 0 {
+			args = h.Argv
+		}
+		cmd := exec.Command(exe, args...)
+		cmd.Dir = h.Cwd
 		cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
 			return strings.HasPrefix(kv, "REX_BLOCK=") || strings.HasPrefix(kv, "REX_SESSION=")
 		}), config.TerminalEnv+"=rex", mirror.MirroredEnv+"="+h.Host, mirror.BlockEnv+"="+h.Block, "TERM=xterm-256color")
+		cmd.Env = append(cmd.Env, h.Env...)
 		return cmd
 	})
 	// The names of their sessions, which they keep, through their kspaces servers, one link each.
