@@ -48,9 +48,9 @@ esac
 	}
 }
 
-// The app is told to show a session only when it shows another, or another tab of it: a sidebar handing
-// focus back to its own tab's pane, as it does before it switches, shows nothing, and the switch shows the
-// session once, at the pane's tab.
+// The app is told to show the tab of each pane focused, which it may have left since: a sidebar handing
+// focus back to its own tab's pane, as it does before it switches, shows nothing, and going back to its
+// session shows the session.
 func TestShowOnce(t *testing.T) {
 	c, shown := fakeApp(t)
 	tr := New(c, "b:side")
@@ -61,7 +61,7 @@ func TestShowOnce(t *testing.T) {
 		}
 		got = append(got, shown())
 	}
-	want := [][]string{{}, {"session_id=s:web", "window_id=w:web"}, {}, {"session_id=s:gr"}, {"session_id=s:gr", "window_id=w:gr2"}}
+	want := [][]string{{}, {"session_id=s:web", "window_id=w:web"}, {"session_id=s:web", "window_id=w:web"}, {"session_id=s:gr"}, {"session_id=s:gr", "window_id=w:gr2"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("shown %q, want %q", got, want)
 	}
