@@ -10,8 +10,8 @@ import (
 	"github.com/chancez/kspaces/internal/rex"
 )
 
-// fakeApp is a rex with the sessions gr, holding the sidebar side and the pane vim, and web, holding the
-// pane logs, and an app that logs each session it is told to show.
+// fakeApp is a rex with the sessions gr, holding the sidebar side and the pane vim, and in another tab the
+// pane notes, and web, holding the pane logs, and an app that logs each session it is told to show.
 func fakeApp(t *testing.T) (rex.Client, func() []string) {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
@@ -19,7 +19,9 @@ func fakeApp(t *testing.T) (rex.Client, func() []string) {
 	log := filepath.Join(dir, "shown")
 	snapshot := `[` +
 		`{"view": {"session_id": "s:gr", "active_window_id": "w:gr", "windows": [{"window_id": "w:gr", "focused_block_id": "b:vim", "layers": [{"layer_id": "l:gr", "kind": "tiled", "blocks": [` +
-		`{"block_id": "b:side", "creator_name": "com.superlogical.terminal", "label": "kspaces"}, {"block_id": "b:vim", "creator_name": "com.superlogical.terminal"}]}]}]}},` +
+		`{"block_id": "b:side", "creator_name": "com.superlogical.terminal", "label": "kspaces"}, {"block_id": "b:vim", "creator_name": "com.superlogical.terminal"}]}]},` +
+		`{"window_id": "w:gr2", "focused_block_id": "b:notes", "layers": [{"layer_id": "l:gr2", "kind": "tiled", "blocks": [` +
+		`{"block_id": "b:notes", "creator_name": "com.superlogical.terminal"}]}]}]}},` +
 		`{"view": {"session_id": "s:web", "active_window_id": "w:web", "windows": [{"window_id": "w:web", "focused_block_id": "b:logs", "layers": [{"layer_id": "l:web", "kind": "tiled", "blocks": [` +
 		`{"block_id": "b:logs", "creator_name": "com.superlogical.terminal"}]}]}]}}]`
 	script := `#!/bin/sh
@@ -32,7 +34,7 @@ case "$1 $2" in
 	client.list) echo '{"clients": [{"client_id": "c:app", "info": {"kind": "app", "name": "Rex"}, "connection_state": "connected"}]}' ;;
 	*) echo '{}' ;;
 	esac ;;
-"-C c:app") echo "$5" >> ` + log + ` ;;
+"-C c:app") shift 4; echo "$@" >> ` + log + ` ;;
 esac
 `
 	bin := filepath.Join(dir, "rex")
@@ -46,19 +48,20 @@ esac
 	}
 }
 
-// The app is told to show a session only when it shows another: a sidebar handing focus back to its own
-// tab's pane, as it does before it switches, shows nothing, and the switch shows the session once.
+// The app is told to show a session only when it shows another, or another tab of it: a sidebar handing
+// focus back to its own tab's pane, as it does before it switches, shows nothing, and the switch shows the
+// session once, at the pane's tab.
 func TestShowOnce(t *testing.T) {
 	c, shown := fakeApp(t)
 	tr := New(c, "b:side")
 	var got [][]string
-	for _, pane := range []string{"b:vim", "b:logs", "b:logs", "b:vim"} {
+	for _, pane := range []string{"b:vim", "b:logs", "b:logs", "b:vim", "b:notes"} {
 		if err := tr.Focus(pane); err != nil {
 			t.Fatal(err)
 		}
 		got = append(got, shown())
 	}
-	want := [][]string{{}, {"session_id=s:web"}, {}, {"session_id=s:gr"}}
+	want := [][]string{{}, {"session_id=s:web", "window_id=w:web"}, {}, {"session_id=s:gr"}, {"session_id=s:gr", "window_id=w:gr2"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("shown %q, want %q", got, want)
 	}

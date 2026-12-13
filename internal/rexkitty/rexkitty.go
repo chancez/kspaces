@@ -35,8 +35,10 @@ type Terminal struct {
 	last *listing
 	// acted says it focused a pane, launched one, opened a popup or switched sessions, see Acted.
 	acted *acted
-	// showing is the session the app shows, as this process last knew it, see showing.
-	showing string
+	// showing is the session the app shows, as this process last knew it, see showing, and showingTab the
+	// tab of it this process last showed, "" for one it did not say.
+	showing    string
+	showingTab string
 }
 
 // New is the Rex server c as kitty, seen from the block self, "" for none.
@@ -212,7 +214,13 @@ func (t *Terminal) focus(ctx context.Context, r ref) error {
 	if err := t.on(r.Server).Call(ctx, "session.focus_block", map[string]any{"session_id": r.Session, "block_id": r.Block}, nil); err != nil {
 		return err
 	}
-	return t.show(ctx, r.Session)
+	// The app's tab too, but for a pane of the tab kspaces runs in, as the sidebar hands focus back to
+	// before it switches: that shows nothing.
+	window := r.Window
+	if t.last != nil && t.last.blocks[t.self].Window == window {
+		window = ""
+	}
+	return t.showWindow(ctx, r.Session, window)
 }
 
 // show shows the session in the Rex app, which needs Remote Control on there. With no app to show it in,
@@ -220,11 +228,18 @@ func (t *Terminal) focus(ctx context.Context, r ref) error {
 // again: each time the app is told to, it sizes the session's panes for its switch, and a program in
 // one, such as Neovim, lays itself out again for every size.
 func (t *Terminal) show(ctx context.Context, session string) error {
+	return t.showWindow(ctx, session, "")
+}
+
+// showWindow is show, with the session's window window as the app's tab, "" for the one the app shows of
+// it: the app keeps a tab of its own, which the session's active window does not move. It is shown even
+// in the session the app shows.
+func (t *Terminal) showWindow(ctx context.Context, session, window string) error {
 	// For trying kspaces on Rex without moving the app from what it shows.
 	if os.Getenv("KSPACES_REX_NOSHOW") != "" {
 		return nil
 	}
-	if session == t.appSession(ctx) {
+	if session == t.appSession(ctx) && (window == "" || window == t.showingTab) {
 		return nil
 	}
 	c := t.on(t.serverOf(session))
@@ -232,10 +247,14 @@ func (t *Terminal) show(ctx context.Context, session string) error {
 	if err != nil || client == "" {
 		return err
 	}
-	if err := c.Do(ctx, client, "session.select", map[string]string{"session_id": session}); err != nil {
+	args := map[string]string{"session_id": session}
+	if window != "" {
+		args["window_id"] = window
+	}
+	if err := c.Do(ctx, client, "session.select", args); err != nil {
 		return err
 	}
-	t.showing = session
+	t.showing, t.showingTab = session, window
 	// Rex says nothing of the app switching, so the block it shows is recorded as focused now.
 	if v, err := c.View(ctx, session); err == nil {
 		if w := v.Window(v.ActiveWindowID); w != nil {

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -69,8 +70,8 @@ func (c Client) Call(ctx context.Context, method string, in, out any) error {
 // on in the app.
 func (c Client) Do(ctx context.Context, client, name string, args map[string]string) error {
 	argv := []string{"-C", client, "do", name}
-	for k, v := range args {
-		argv = append(argv, k+"="+v)
+	for _, k := range slices.Sorted(maps.Keys(args)) {
+		argv = append(argv, k+"="+args[k])
 	}
 	out, err := untargeted(c.cmd(ctx, argv...)).CombinedOutput()
 	if err != nil {
