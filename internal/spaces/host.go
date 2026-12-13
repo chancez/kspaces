@@ -18,6 +18,7 @@ import (
 	"github.com/chancez/kspaces/internal/git"
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/rexkitty"
 	"github.com/chancez/kspaces/internal/state"
 )
 
@@ -83,6 +84,8 @@ type Host interface {
 	// OpenSession opens session, the host's session of the worktree at path, or of no worktree for "", in
 	// the host's Rex, and shows it in the Rex app, see OpenOnHost.
 	OpenSession(session, path string, opts OpenOptions) error
+	// RexNames are the kspaces names of the host's Rex sessions, by session ID, see rexkitty.SessionNames.
+	RexNames() (map[string]string, error)
 	// LoadLayouts are the layouts of the host's copies known names at another revision than it gives, see
 	// CopyLayout.
 	LoadLayouts(known []CopyLayout) ([]CopyLayout, error)
@@ -370,6 +373,11 @@ func (h *LocalHost) EndSessions(session string, fate Fate) error {
 // OpenSession opens session, of the worktree at path, in this host's Rex, see OpenOnHost.
 func (h *LocalHost) OpenSession(session, path string, opts OpenOptions) error {
 	return OpenOnHost(session, path, opts)
+}
+
+// RexNames are the kspaces names of this host's Rex sessions, by session ID.
+func (h *LocalHost) RexNames() (map[string]string, error) {
+	return rexkitty.SessionNames()
 }
 
 // spaceHere is the space at root, one this host's config has.

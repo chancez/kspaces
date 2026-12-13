@@ -364,6 +364,8 @@ func (c *serverConn) answer(msg message) (any, error) {
 			return nil, err
 		}
 		return struct{}{}, h.OpenSession(p.Session, p.Path, spaces.OpenOptions{NoLayout: p.NoLayout})
+	case methodRexNames:
+		return h.RexNames()
 	case methodRemoveWorktree:
 		var p removeWorktreeParams
 		if err := json.Unmarshal(msg.Params, &p); err != nil {

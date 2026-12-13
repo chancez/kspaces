@@ -16,8 +16,9 @@ import (
 // edits, and the host data's gone. 4 added what another machine's forms ask of the host's spaces: their
 // branches, PRs and issues and the worktrees made of them, the worktrees to clean up, their own files to
 // trust and save layouts to, the provider's sessions of a copy to end, and a repository to take out of the
-// config. 6 added open-session, another machine's Rex opening a copy in the host's Rex.
-const Protocol = 6
+// config. 6 added open-session, another machine's Rex opening a copy in the host's Rex. 7 added rex-names,
+// the names of the host's Rex sessions.
+const Protocol = 7
 
 // message is one line of the protocol: a request, with an id and a method, its response, with the id and
 // a result or an error, or a push, with a method and no id.
@@ -62,6 +63,8 @@ const (
 	methodEndSessions = "end-sessions"
 	// Another machine's Rex opening a copy in the host's Rex, see spaces.OpenOnHost.
 	methodOpenSession = "open-session"
+	// The kspaces names of the host's Rex sessions, see rexkitty.SessionNames.
+	methodRexNames = "rex-names"
 	// The layouts of the host's copies, see spaces.CopyLayout.
 	methodLoadLayouts = "load-layouts"
 	methodSaveLayout  = "save-layout"

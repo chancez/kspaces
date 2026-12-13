@@ -96,12 +96,16 @@ func TestWatchPublished(t *testing.T) {
 	}
 }
 
-// On the machine you work from, the snapshot has the sessions of the hosts it mirrors to, each its copy.
+// On the machine you work from, the snapshot has the sessions of the hosts it mirrors to, each its copy,
+// by its kspaces name there when the host has one, else by its label.
 func TestHostSessions(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	if err := PublishHosts(map[string]string{"white": "white"}); err != nil {
 		t.Fatal(err)
 	}
+	names := map[string]string{}
+	UseHostNames(func(host string) (map[string]string, error) { return names, nil })
+	t.Cleanup(func() { UseHostNames(nil) })
 	snap, err := readSnapshot(context.Background(), fakeRex(t, "server"))
 	if err != nil {
 		t.Fatal(err)
@@ -116,6 +120,15 @@ func TestHostSessions(t *testing.T) {
 	l := listingOf(snap, store{}, focusTimes{}, "")
 	if want := map[string]string{"server": "server", "white": "white:white"}; !reflect.DeepEqual(l.names, want) {
 		t.Errorf("names %q, want %q", l.names, want)
+	}
+	// Named there since, which is asked about again every little while.
+	names["white"] = "homelab"
+	hostNames.at["white"] = time.Time{}
+	if snap, err = readSnapshot(context.Background(), fakeRex(t, "server")); err != nil {
+		t.Fatal(err)
+	}
+	if got := listingOf(snap, store{}, focusTimes{}, "").names["white"]; got != "white:homelab" {
+		t.Errorf("named %q, want white:homelab", got)
 	}
 	if want := map[string]string{"server": "", "white": "white"}; !reflect.DeepEqual(l.servers, want) {
 		t.Errorf("servers %q, want %q", l.servers, want)

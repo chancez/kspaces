@@ -26,8 +26,10 @@ type snapshot []snapSession
 type snapSession struct {
 	View   rex.View             `json:"view"`
 	Blocks map[string]snapBlock `json:"blocks"`
-	// Server is the host whose Rex server has the session, "" for this machine's, see hostServers.
+	// Server is the host whose Rex server has the session, "" for this machine's, see hostServers, and
+	// Name its kspaces name there, see UseHostNames.
 	Server string `json:"server,omitempty"`
+	Name   string `json:"name,omitempty"`
 }
 
 // snapBlock is what a terminal reports: its directory, title, processes and program status.
@@ -115,8 +117,9 @@ func fetchSnapshot(ctx context.Context, c rex.Client) (snapshot, []byte, error) 
 				if err != nil {
 					logs.Debug("reading the sessions of "+host, "err", err)
 				}
+				names := hostNames.of(host, hs)
 				for j := range hs {
-					hs[j].Server = host
+					hs[j].Server, hs[j].Name = host, names[hs[j].View.SessionID]
 				}
 				got[i] = hs
 			})
@@ -140,6 +143,58 @@ func serverSnapshot(ctx context.Context, c rex.Client) (snapshot, error) {
 		return nil, err
 	}
 	return decodeSnapshot(raw)
+}
+
+// hostNames are the kspaces names of the hosts' Rex sessions, as UseHostNames asks for them.
+var hostNames = &namesCache{byHost: map[string]map[string]string{}, seen: map[string]map[string]bool{}, at: map[string]time.Time{}}
+
+// namesCache keeps the names of each host's sessions, asking again once a session it has not seen is
+// there, or every namesEvery, as a session is named once it is made, and renamed seldom.
+type namesCache struct {
+	mu     sync.Mutex
+	ask    func(host string) (map[string]string, error)
+	byHost map[string]map[string]string
+	seen   map[string]map[string]bool
+	at     map[string]time.Time
+}
+
+const namesEvery = 30 * time.Second
+
+// UseHostNames has the machine you work from ask ask for the kspaces names of a host's Rex sessions, which
+// the host keeps: a label is what `rex session rename` changes.
+func UseHostNames(ask func(host string) (map[string]string, error)) {
+	hostNames.mu.Lock()
+	defer hostNames.mu.Unlock()
+	hostNames.ask = ask
+}
+
+func (c *namesCache) of(host string, snap snapshot) map[string]string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ask == nil {
+		return nil
+	}
+	names := c.byHost[host]
+	stale := time.Since(c.at[host]) > namesEvery
+	for _, s := range snap {
+		if !c.seen[host][s.View.SessionID] {
+			stale = true
+		}
+	}
+	if !stale {
+		return names
+	}
+	got, err := c.ask(host)
+	if err != nil {
+		logs.Debug("asking "+host+" for its sessions' names", "err", err)
+		return names
+	}
+	seen := map[string]bool{}
+	for _, s := range snap {
+		seen[s.View.SessionID] = true
+	}
+	c.byHost[host], c.seen[host], c.at[host] = got, seen, time.Now()
+	return got
 }
 
 // hostsFile names the hosts whose Rex servers the snapshot has, see PublishHosts.

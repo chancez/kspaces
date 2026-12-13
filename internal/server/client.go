@@ -179,6 +179,13 @@ func (c *Client) OpenSession(session, path string, opts spaces.OpenOptions) erro
 	return c.call(methodOpenSession, openSessionParams{Session: session, Path: path, NoLayout: opts.NoLayout}, nil)
 }
 
+// RexNames are the kspaces names of the server's host's Rex sessions, by session ID.
+func (c *Client) RexNames() (map[string]string, error) {
+	var got map[string]string
+	err := c.call(methodRexNames, struct{}{}, &got)
+	return got, err
+}
+
 // RemoveWorktree has the server's host remove a worktree, see spaces.RemoveOnHost.
 func (c *Client) RemoveWorktree(path string, opts spaces.RemoveOptions) error {
 	return c.call(methodRemoveWorktree, removeWorktreeParams{Path: path, Force: opts.Force, DeleteBranch: opts.DeleteBranch, ForceBranch: opts.ForceBranch}, nil)

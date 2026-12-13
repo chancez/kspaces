@@ -171,6 +171,10 @@ func (h *fakeHost) OpenSession(session, path string, opts spaces.OpenOptions) er
 	return nil
 }
 
+func (h *fakeHost) RexNames() (map[string]string, error) {
+	return map[string]string{"session:1": "gr@dev"}, nil
+}
+
 func (h *fakeHost) LoadLayouts(known []spaces.CopyLayout) ([]spaces.CopyLayout, error) {
 	return h.store.LoadLayouts(known)
 }
@@ -742,6 +746,11 @@ func TestClientNewWorktreeForms(t *testing.T) {
 		}
 		must(c.EndSessions("gr@dev", spaces.FateShelve))
 		must(c.OpenSession("gr@dev", "/src/gr/.worktrees/dev", spaces.OpenOptions{NoLayout: true}))
+		names, err := c.RexNames()
+		must(err)
+		if want := map[string]string{"session:1": "gr@dev"}; !reflect.DeepEqual(names, want) {
+			t.Errorf("RexNames = %v, want %v", names, want)
+		}
 		must(c.SaveSpaceLayout("/src/gr", config.Layout{Name: "review", Tabs: []config.LayoutTab{{Panes: []config.Pane{{Command: "claude"}}}}}, true, false))
 		wantAsked := []string{"new-pr /src/gr {Number:8 Title:Feat HeadRef:feat Owner:fork Cross:true Remote:origin Branch:feat Exists:false}",
 			"new-issue /src/gr 3 me/3-crash dev", `trust /src/gr "layout = \"x\"\n" false`, `trust /src/gr "" true`, "end gr@dev shelve", "open gr@dev /src/gr/.worktrees/dev true", "save-layout /src/gr review 1 true false"}

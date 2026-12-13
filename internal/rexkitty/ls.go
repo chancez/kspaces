@@ -1,6 +1,7 @@
 package rexkitty
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/url"
 	"path/filepath"
@@ -60,7 +61,7 @@ func listingOf(snap snapshot, st store, focus focusTimes, self string) listing {
 		name := sessionName(st, v)
 		// Another host's session is its copy here, named as one, see spaces.CopyName.
 		if s.Server != "" {
-			name = s.Server + ":" + v.Label
+			name = s.Server + ":" + cmp.Or(s.Name, v.Label)
 		}
 		l.names[v.SessionID], l.servers[v.SessionID] = name, s.Server
 		d := term.Display{}

@@ -19,6 +19,7 @@ import (
 	"github.com/chancez/kspaces/internal/mirror"
 	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/rexkitty"
+	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/tui"
 )
 
@@ -108,6 +109,27 @@ func serveMirror(ctx context.Context, exe string) {
 			return strings.HasPrefix(kv, "REX_BLOCK=") || strings.HasPrefix(kv, "REX_SESSION=")
 		}), config.TerminalEnv+"=rex", mirror.MirroredEnv+"="+h.Host, mirror.BlockEnv+"="+h.Block, "TERM=xterm-256color")
 		return cmd
+	})
+	// The names of their sessions, which they keep, through their kspaces servers, one link each.
+	servers := map[string]spaces.Host{}
+	for host := range cfg.Hosts {
+		if host == name {
+			continue
+		}
+		h, hangUp, err := spaces.HostOf(cfg, host)
+		if err != nil {
+			logs.Error("reaching "+host+" for its sessions' names", err)
+			continue
+		}
+		defer hangUp()
+		servers[host] = h
+	}
+	rexkitty.UseHostNames(func(host string) (map[string]string, error) {
+		h, ok := servers[host]
+		if !ok {
+			return nil, fmt.Errorf("no server of %s", host)
+		}
+		return h.RexNames()
 	})
 	hosts := map[string]string{}
 	for host, h := range cfg.Hosts {

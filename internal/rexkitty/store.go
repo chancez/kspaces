@@ -187,3 +187,10 @@ func Touch(block string) error {
 
 // now is the time as kitty's last_focused_at has it, in seconds.
 func now() float64 { return float64(time.Now().UnixNano()) / 1e9 }
+
+// SessionNames are the kspaces names of this machine's Rex sessions, by session ID: a session keeps its
+// name when its label changes, as `rex session rename` changes it.
+func SessionNames() (map[string]string, error) {
+	st, err := loadStore()
+	return st.Names, err
+}
