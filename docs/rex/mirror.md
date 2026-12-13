@@ -59,10 +59,21 @@ Two machines that both mirror to white each forward a socket. A docked sidebar a
 client that owns its block, the client that last showed it (Rex's block owner, its client's label), and
 moves on `block_owner_changed`. A client that is no host, such as the phone, keeps the last.
 
-## Steps
+## The front end's view of the hosts
 
-1. The transport and the attach: dune's sidebar shown in white's sessions, white's own as the fallback.
-   Opening works; the current session is not marked.
-2. The mirrored sidebar's own block on white: the current session, focus.
-3. Forms.
-4. More than one front end.
+The front end's ssh to a host forwards the host's Rex server here too, as rex's own ssh, made again for
+each call, takes half a second. The front end's daemon reads each host's sessions through it, and they are
+its copies here, by the names the host's kspaces server says it gives them: a label is what `rex session
+rename` changes. So its sidebar marks them open and current, recent and next go among them, and what it
+does to a block goes to the server that has it.
+
+A key pressed in a host's session runs the host's `kspaces rex run`, which has the front end run the
+action for the block, as a form is: there is no terminal, and its output comes back.
+
+A host records each front end that prepares a socket on it, and does not reach it: its own sidebar, the
+fallback, lists no front end.
+
+## Not yet
+
+- More than one front end: a docked sidebar attaches to the first socket.
+- The app switched is the first connected to the host's server.

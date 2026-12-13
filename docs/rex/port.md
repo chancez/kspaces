@@ -94,8 +94,8 @@ Checked end to end against a live server, with a config and state of their own:
   from the window's size when a tab is first docked, as Rex lays out by fractions.
 - Clearing a program status from the sidebar does nothing: only the program can clear it.
 - The float menu ([sidebar] menu = float) is kitty's; on Rex menus are inline.
-- Another host's copy runs `ssh -t HOST` in a local tab, not a session on the host's Rex server. Splits
-  in it are local shells, where kitty's ssh kitten made them on the host too.
+- Another host's copy opens as a session on that host's Rex server, which its kspaces server opens there,
+  and shows the sidebar of the machine you work from, mirrored: see docs/rex/mirror.md.
 
 ## kitty and Rex at once
 
@@ -122,5 +122,4 @@ A session is either's at a time, see internal/owners:
 
 - Talk to Rex over its WebSocket API rather than a `rex` process per call: every call is a client
   joining and leaving, which every event stream sees.
-- Another host's copy as a session on that host's Rex server, which the app shows beside this one's.
 - Label sessions in Rex's own sidebar with what git and gh say of their worktrees.
