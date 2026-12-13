@@ -245,6 +245,10 @@ func (d Daemon) Toggle(ctx context.Context) error {
 	}
 	var errs []error
 	for _, s := range snap {
+		// Another host's sidebars are its daemon's to dock.
+		if s.Server != "" {
+			continue
+		}
 		id := s.View.SessionID
 		if !hidden {
 			if _, ours := st.Names[id]; d.Dock != nil && (d.All || ours) {
@@ -316,6 +320,9 @@ func FocusSidebar(ctx context.Context, c rex.Client, block string) error {
 			}
 			if target == "" {
 				return nil
+			}
+			if s.Server != "" {
+				c.Server = hostServers()[s.Server]
 			}
 			return c.Call(ctx, "session.focus_block", map[string]any{"session_id": s.View.SessionID, "block_id": target}, nil)
 		}

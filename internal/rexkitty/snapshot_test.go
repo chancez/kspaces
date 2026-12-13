@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -156,5 +157,43 @@ func TestReadSnapshotPublishedHosts(t *testing.T) {
 	}
 	if !reflect.DeepEqual(snap, want) {
 		t.Errorf("snapshot %+v, want %+v", snap, want)
+	}
+}
+
+// Hiding the sidebar closes this machine's, and leaves another host's to that host's daemon.
+func TestToggleLeavesHosts(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := PublishHosts(map[string]string{"white": "white"}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	log := filepath.Join(dir, "calls")
+	bin := filepath.Join(dir, "rex")
+	// A snapshot of one session with a sidebar, on whichever server, and each call logged.
+	script := `#!/bin/sh
+id=server
+for a in "$@"; do [ "$prev" = -S ] && id=$a; prev=$a; done
+echo "$*" >> ` + log + `
+cat >/dev/null
+echo "[{\"view\": {\"session_id\": \"$id\", \"windows\": [{\"window_id\": \"w\", \"layers\": [{\"kind\": \"tiled\", \"blocks\": [{\"block_id\": \"b-$id\", \"label\": \"kspaces\"}]}]}]}}]"
+`
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Daemon{Client: rex.Client{Bin: bin}}).Toggle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var closed []string
+	for l := range strings.Lines(string(data)) {
+		if strings.Contains(l, "block.close") {
+			closed = append(closed, strings.TrimSpace(l))
+		}
+	}
+	if want := []string{"--autostart=false api call block.close -"}; !reflect.DeepEqual(closed, want) {
+		t.Errorf("closed %q, want %q", closed, want)
 	}
 }
