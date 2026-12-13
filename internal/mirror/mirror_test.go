@@ -74,7 +74,8 @@ func TestServe(t *testing.T) {
 	}
 }
 
-// A socket left by an ssh that did not end cleanly is removed; one that answers is not.
+// A socket left by an ssh that did not end cleanly is removed; one that answers is not. Each front end is
+// recorded.
 func TestPrepare(t *testing.T) {
 	dir, err := os.MkdirTemp("/tmp", "km")
 	if err != nil {
@@ -82,6 +83,7 @@ func TestPrepare(t *testing.T) {
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	t.Setenv("XDG_RUNTIME_DIR", dir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	stale := filepath.Join(Dir(), "dune.sock")
 	if err := os.MkdirAll(Dir(), 0o700); err != nil {
 		t.Fatal(err)
@@ -106,6 +108,9 @@ func TestPrepare(t *testing.T) {
 	}
 	if _, err := Prepare("other"); err == nil {
 		t.Error("Prepare(other) took a socket that answers")
+	}
+	if got, want := Fronts(), map[string]bool{"dune": true, "other": true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Fronts() = %v, want %v", got, want)
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gh"
 	"github.com/chancez/kspaces/internal/gitstate"
+	"github.com/chancez/kspaces/internal/mirror"
 )
 
 // Another host's data is seen as its copies: its spaces, their worktrees' sessions named after the host,
@@ -281,5 +282,21 @@ func TestRemoteConfigErr(t *testing.T) {
 	want := map[string]RemoteView{"white": {Loaded: true, ConfigErr: "kspaces.toml: unknown keys: spaces"}}
 	if !reflect.DeepEqual(views, want) {
 		t.Errorf("got %+v\nwant %+v", views, want)
+	}
+}
+
+// A host does not reach a host that mirrors its sidebar to it, which reaches it.
+func TestReachable(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	hosts := map[string]config.HostSettings{"dune": {}, "nas": {SSH: "nas.lan"}}
+	if got := reachable(hosts); !reflect.DeepEqual(got, hosts) {
+		t.Errorf("with no front ends, reachable = %v", got)
+	}
+	if _, err := mirror.Prepare("dune"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := reachable(hosts), map[string]config.HostSettings{"nas": {SSH: "nas.lan"}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("reachable = %v, want %v", got, want)
 	}
 }

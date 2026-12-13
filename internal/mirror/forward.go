@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/state"
 )
 
 // RexSocket is where this host's Rex server listens, as its rex finds it.
@@ -30,9 +31,13 @@ func LocalRexSocket(host string) string {
 }
 
 // Prepare readies Dir for the front end name and is the path its ssh forwards to: a socket of name's left
-// by an ssh that did not end cleanly is removed, as the host's sshd would refuse to bind over it.
+// by an ssh that did not end cleanly is removed, as the host's sshd would refuse to bind over it. name is
+// recorded as a front end of this host's, see Fronts.
 func Prepare(name string) (string, error) {
 	if err := os.MkdirAll(Dir(), 0o700); err != nil {
+		return "", err
+	}
+	if err := markFront(name); err != nil {
 		return "", err
 	}
 	path := filepath.Join(Dir(), name+".sock")
@@ -44,6 +49,41 @@ func Prepare(name string) (string, error) {
 		return "", err
 	}
 	return path, nil
+}
+
+// frontsDir is where a host records the front ends that mirror their sidebars to it, one empty file each.
+func frontsDir() (string, error) {
+	dir, err := state.Dir()
+	return filepath.Join(dir, "mirror-fronts"), err
+}
+
+func markFront(name string) error {
+	dir, err := frontsDir()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, name), nil, 0o600)
+}
+
+// Fronts are the front ends that have mirrored their sidebars to this host: it does not reach them, as
+// they reach it, and are what it would be reached from, see docs/rex/mirror.md.
+func Fronts() map[string]bool {
+	dir, err := frontsDir()
+	if err != nil {
+		return nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	fronts := map[string]bool{}
+	for _, e := range entries {
+		fronts[e.Name()] = true
+	}
+	return fronts
 }
 
 // Forward keeps local, a socket this machine serves, forwarded to host, as dest reaches it with ssh, under

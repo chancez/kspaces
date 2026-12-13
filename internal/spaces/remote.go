@@ -13,6 +13,7 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/gitstate"
 	"github.com/chancez/kspaces/internal/logs"
+	"github.com/chancez/kspaces/internal/mirror"
 )
 
 // Other hosts are the machines the config's [hosts] names, whose copies of their spaces the hosts tab
@@ -35,6 +36,22 @@ func remoteDialer() func(name string, h config.HostSettings) Host {
 	dialMu.Lock()
 	defer dialMu.Unlock()
 	return dialHost
+}
+
+// reachable are the hosts of hosts this host reaches: none that mirrors its sidebar here, which reaches
+// this host and not the other way, see mirror.Fronts.
+func reachable(hosts map[string]config.HostSettings) map[string]config.HostSettings {
+	fronts := mirror.Fronts()
+	if len(fronts) == 0 {
+		return hosts
+	}
+	out := map[string]config.HostSettings{}
+	for name, h := range hosts {
+		if !fronts[name] {
+			out[name] = h
+		}
+	}
+	return out
 }
 
 // RemoteHost is what is known of another host: its host data as it last loaded, nil before it has, and
@@ -404,6 +421,7 @@ const remoteLoadWait = 5 * time.Second
 // and their worktrees' git states, see RemoteViewsOf. A host's load that it no longer waits for goes on in
 // the background, and hangs up when it ends: with the late answer, or at the client's call timeout.
 func LoadRemotes(cfg config.Config) (map[string]RemoteView, map[string]gitstate.State) {
+	cfg.Hosts = reachable(cfg.Hosts)
 	if len(cfg.Hosts) == 0 || remoteDialer() == nil {
 		return nil, nil
 	}

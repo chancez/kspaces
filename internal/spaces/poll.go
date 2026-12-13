@@ -371,7 +371,7 @@ func (p *Poller) poll(pushed *HostData) Shared {
 	}
 	sh := p.load(pushed)
 	if p.remotes != nil && sh.Config != nil {
-		sh.Remotes = p.remotes.update(sh.Config.Hosts)
+		sh.Remotes = p.remotes.update(reachable(sh.Config.Hosts))
 	}
 	p.lastMu.Lock()
 	// The provider's last list until it lists again below, so windows listed in between, see Windows, do
