@@ -14,7 +14,6 @@ import (
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/mirror"
 	"github.com/chancez/kspaces/internal/rex"
-	"github.com/chancez/kspaces/internal/rexkitty"
 )
 
 func (a *app) rexCommand() *cobra.Command {
@@ -31,12 +30,12 @@ action. docs/rex/init.lua starts the daemon and binds the picker and forms.`,
 }
 
 // rexDaemon is the daemon, docking the sidebar unless noDock, in every session with all.
-func rexDaemon(noDock, all bool) (rexkitty.Daemon, error) {
+func rexDaemon(noDock, all bool) (rex.Daemon, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return rexkitty.Daemon{}, err
+		return rex.Daemon{}, err
 	}
-	d := rexkitty.Daemon{Client: rex.Client{}, All: all, Exe: exe}
+	d := rex.Daemon{Client: rex.Client{}, All: all, Exe: exe}
 	if noDock {
 		return d, nil
 	}
@@ -45,10 +44,10 @@ func rexDaemon(noDock, all bool) (rexkitty.Daemon, error) {
 		width = cfg.Sidebar.Width
 	}
 	command := []string{exe, "sidebar"}
-	if env := rexkitty.PassEnv(); len(env) > 0 {
+	if env := rex.PassEnv(); len(env) > 0 {
 		command = append(append([]string{"/usr/bin/env"}, env...), command...)
 	}
-	d.Dock = &rex.Dock{Label: rexkitty.SidebarLabel, Command: command, Columns: width, Ratio: 0.18}
+	d.Dock = &rex.Dock{Label: rex.SidebarLabel, Command: command, Columns: width, Ratio: 0.18}
 	return d, nil
 }
 
@@ -70,10 +69,10 @@ which run the old one, and runs the new one in its place, which docks new ones.`
 			// The machine you work from serves its sidebar to the other hosts' sessions, see docs/rex/mirror.md.
 			d.Also = func(ctx context.Context) { serveMirror(ctx, d.Exe) }
 			switch err := d.Run(cmd.Context()); {
-			case errors.Is(err, rexkitty.ErrReplaced):
+			case errors.Is(err, rex.ErrReplaced):
 				// The kspaces installed in its place runs on, as this daemon, with what it was started with.
 				return syscall.Exec(d.Exe, os.Args, os.Environ())
-			case errors.Is(err, rexkitty.ErrRunning):
+			case errors.Is(err, rex.ErrRunning):
 				return nil
 			default:
 				return err
@@ -109,7 +108,7 @@ func (a *app) rexFocusCommand() *cobra.Command {
 		Short: "Focus the sidebar of BLOCK's tab, or from the sidebar the pane focused last",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return rexkitty.FocusSidebar(cmd.Context(), rex.Client{}, args[0])
+			return rex.FocusSidebar(cmd.Context(), rex.Client{}, args[0])
 		},
 	}
 }
@@ -147,13 +146,13 @@ takes --from, and with BLOCK's session as the one the app shows, which Rex does 
 				args = slices.Insert(args, at, "--from", from)
 			}
 			// The block an action runs for is the one the app shows now, which Rex does not say.
-			if err := rexkitty.Touch(from); err != nil {
+			if err := rex.Touch(from); err != nil {
 				return err
 			}
 			run := exec.Command(exe, args...)
 			run.Stdout, run.Stderr = a.stdout, a.stderr
 			run.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "REX_BLOCK=") })
-			run.Env = append(run.Env, config.TerminalEnv+"="+config.TerminalRex, rexkitty.FocusEnv+"="+from)
+			run.Env = append(run.Env, config.TerminalEnv+"="+config.TerminalRex, rex.FocusEnv+"="+from)
 			return run.Run()
 		},
 	}

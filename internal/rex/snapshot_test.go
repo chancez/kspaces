@@ -1,4 +1,4 @@
-package rexkitty
+package rex
 
 import (
 	"context"
@@ -9,12 +9,10 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/chancez/kspaces/internal/rex"
 )
 
 // fakeRex is a rex whose scripts return the snapshot of the one session id.
-func fakeRex(t *testing.T, id string) rex.Client {
+func fakeRex(t *testing.T, id string) Client {
 	bin := filepath.Join(t.TempDir(), "rex")
 	// Another host's server, -S HOST, has a session of the host's name.
 	script := "#!/bin/sh\nid=" + id + "\nwhile [ $# -gt 0 ]; do [ \"$1\" = -S ] && id=$2; shift; done\ncat >/dev/null\n" +
@@ -22,7 +20,7 @@ func fakeRex(t *testing.T, id string) rex.Client {
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return rex.Client{Bin: bin}
+	return Client{Bin: bin}
 }
 
 // A poll reads the snapshot the daemon published while it runs, and reads the server when none runs.
@@ -112,8 +110,8 @@ func TestHostSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := snapshot{
-		{View: rex.View{SessionID: "server", Label: "server"}},
-		{View: rex.View{SessionID: "white", Label: "white"}, Server: "white"},
+		{View: View{SessionID: "server", Label: "server"}},
+		{View: View{SessionID: "white", Label: "white"}, Server: "white"},
 	}
 	if !reflect.DeepEqual(snap, want) {
 		t.Errorf("snapshot %+v, want %+v", snap, want)
@@ -152,8 +150,8 @@ func TestReadSnapshotPublishedHosts(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := snapshot{
-		{View: rex.View{SessionID: "server", Label: "server"}},
-		{View: rex.View{SessionID: "w1", Label: "notes"}, Server: "white"},
+		{View: View{SessionID: "server", Label: "server"}},
+		{View: View{SessionID: "w1", Label: "notes"}, Server: "white"},
 	}
 	if !reflect.DeepEqual(snap, want) {
 		t.Errorf("snapshot %+v, want %+v", snap, want)
@@ -180,7 +178,7 @@ echo "[{\"view\": {\"session_id\": \"$id\", \"windows\": [{\"window_id\": \"w\",
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := (Daemon{Client: rex.Client{Bin: bin}}).Toggle(context.Background()); err != nil {
+	if err := (Daemon{Client: Client{Bin: bin}}).Toggle(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(log)

@@ -1,4 +1,4 @@
-package rexkitty
+package rex
 
 import (
 	"bufio"
@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/chancez/kspaces/internal/kitty"
-	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -112,7 +111,7 @@ func (t *Terminal) saveSessions(ctx context.Context, dir string, names []string)
 
 // savedOf is the session v as its file keeps it: its tabs without the sidebar or anything floating, each
 // block running what resume says it reported to start it again with.
-func savedOf(v rex.View, st store, l listing, resume func(block string) []resumeRecord) savedSession {
+func savedOf(v View, st store, l listing, resume func(block string) []resumeRecord) savedSession {
 	var out savedSession
 	for _, w := range v.Windows {
 		tiled := w.Tiled()
@@ -135,7 +134,7 @@ func savedOf(v rex.View, st store, l listing, resume func(block string) []resume
 	return out
 }
 
-func savedNodeOf(n *rex.Node, blocks []rex.Block, st store, l listing, resume func(string) []resumeRecord) *savedNode {
+func savedNodeOf(n *Node, blocks []Block, st store, l listing, resume func(string) []resumeRecord) *savedNode {
 	switch {
 	case n == nil:
 		return nil

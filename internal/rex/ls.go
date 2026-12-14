@@ -1,4 +1,4 @@
-package rexkitty
+package rex
 
 import (
 	"cmp"
@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/status"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -40,7 +39,7 @@ type listing struct {
 }
 
 // sessionName is the session's kspaces name, from the store, else its label.
-func sessionName(st store, v rex.View) string {
+func sessionName(st store, v View) string {
 	if n, ok := st.Names[v.SessionID]; ok {
 		return n
 	}
@@ -104,12 +103,12 @@ func listingOf(snap snapshot, st store, focus focusTimes, self string) listing {
 }
 
 // defaultLabel reports whether w has the label Rex gives a window, Window and its ID's end.
-func defaultLabel(w rex.Window) bool {
+func defaultLabel(w Window) bool {
 	return w.Label == "" || strings.HasPrefix(w.Label, "Window ") && strings.HasSuffix(w.ID, strings.TrimPrefix(w.Label, "Window "))
 }
 
 // paneOf is the terminal block b, reporting r, as a pane of session.
-func paneOf(r snapBlock, st store, focus focusTimes, b rex.Block, session string, active bool) term.Pane {
+func paneOf(r snapBlock, st store, focus focusTimes, b Block, session string, active bool) term.Pane {
 	p := term.Pane{ID: b.ID, Active: active, Session: session, FocusedAt: focus[b.ID], Vars: map[string]string{}}
 	for k, v := range st.Vars[b.ID] {
 		p.Vars[k] = v
@@ -189,7 +188,7 @@ func localPath(p string) string {
 }
 
 // treeOf is the tiled layout n as a tab's tree of splits, each block a group of its own.
-func treeOf(n *rex.Node) *term.Split {
+func treeOf(n *Node) *term.Split {
 	switch {
 	case n == nil:
 		return nil

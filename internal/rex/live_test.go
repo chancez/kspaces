@@ -1,4 +1,4 @@
-package rexkitty
+package rex
 
 import (
 	"os"
@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -19,7 +18,7 @@ func TestLiveRex(t *testing.T) {
 	}
 	t.Setenv("KSPACES_REX_NOSHOW", "1")
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	rt := New(rex.Client{}, "")
+	rt := NewTerminal(Client{}, "")
 	step := func(name string, err error) {
 		t.Helper()
 		if err != nil {

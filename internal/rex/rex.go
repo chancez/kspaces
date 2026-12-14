@@ -1,5 +1,7 @@
-// Package rex talks to the Rex terminal's server through its command line, `rex api call` for its control
-// API and `rex events` for what happens in its sessions. See docs/rex/port.md.
+// Package rex has kspaces run on the Rex terminal. Its Client talks to Rex's server through its command
+// line, `rex api call` for its control API and `rex events` for what happens in its sessions; its Terminal
+// is Rex as a term.Terminal, its sessions, tabs and blocks as kspaces' sessions, tabs and panes; its Daemon
+// docks the sidebar and keeps what Rex does not. See docs/rex/port.md.
 package rex
 
 import (

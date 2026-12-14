@@ -1,7 +1,4 @@
-// Package rexkitty has kspaces run on the Rex terminal: it is Rex as a term.Terminal, its sessions, tabs
-// and blocks listed as kitty lists its windows, so the rest of kspaces works as it does in kitty. See
-// docs/rex/port.md for how kitty's windows, tabs and sessions map onto Rex's.
-package rexkitty
+package rex
 
 import (
 	"cmp"
@@ -16,7 +13,6 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/mirror"
-	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -25,7 +21,7 @@ const timeout = 15 * time.Second
 
 // Terminal is the Rex server, as kspaces drives it, see term.Terminal.
 type Terminal struct {
-	c rex.Client
+	c Client
 	// self is the block kspaces runs in, REX_BLOCK, "" for none.
 	self string
 	// shown is the block whose session is the focused OS window when self is "", see FocusEnv.
@@ -39,17 +35,19 @@ type Terminal struct {
 	showing string
 }
 
-// New is the Rex server c as kitty, seen from the block self, "" for none.
-func New(c rex.Client, self string) *Terminal { return &Terminal{c: c, self: self, acted: new(acted)} }
+// NewTerminal is the Rex server c as a term.Terminal, seen from the block self, "" for none.
+func NewTerminal(c Client, self string) *Terminal {
+	return &Terminal{c: c, self: self, acted: new(acted)}
+}
 
 // FocusEnv names the block whose session counts as the one the app shows, for a process in no block, as
 // kitty's focused OS window: Rex does not say which session the app shows. See Run.
 const FocusEnv = "KSPACES_REX_FOCUS"
 
-// FromEnv is the Rex server this process runs under as kitty, seen from its block, REX_BLOCK.
+// FromEnv is the Rex server this process runs under as a term.Terminal, seen from its block, REX_BLOCK.
 func FromEnv() *Terminal {
 	// A sidebar the machine you work from serves for another host's block has that block as its own.
-	t := New(rex.Client{}, cmp.Or(os.Getenv("REX_BLOCK"), os.Getenv(mirror.BlockEnv), cmBlockOf()))
+	t := NewTerminal(Client{}, cmp.Or(os.Getenv("REX_BLOCK"), os.Getenv(mirror.BlockEnv), cmBlockOf()))
 	t.shown = os.Getenv(FocusEnv)
 	return t
 }
@@ -138,7 +136,7 @@ func rexSocket() string {
 
 // on is the client of the Rex server of host, "" for this machine's: the one PublishHosts names, else as
 // rex reaches it.
-func (t *Terminal) on(host string) rex.Client {
+func (t *Terminal) on(host string) Client {
 	c := t.c
 	c.Server = cmp.Or(hostServers()[host], host)
 	return c
@@ -156,7 +154,7 @@ func (t *Terminal) serverOf(session string) string {
 // Self is the block kspaces runs in.
 func (t *Terminal) Self() term.ID { return t.self }
 
-// list is every session in kitty's terms, now.
+// list is every session as kspaces' sessions, tabs and panes, now.
 func (t *Terminal) list(ctx context.Context) (listing, error) {
 	snap, err := readSnapshot(ctx, t.c)
 	if err != nil {
@@ -165,7 +163,7 @@ func (t *Terminal) list(ctx context.Context) (listing, error) {
 	return t.listOf(snap)
 }
 
-// listLatest is every session in kitty's terms as the daemon published them last, see latestSnapshot:
+// listLatest is every session as the daemon published them last, see latestSnapshot:
 // what a poll lists.
 func (t *Terminal) listLatest(ctx context.Context) (listing, error) {
 	snap, err := latestSnapshot(ctx, t.c)
@@ -175,7 +173,7 @@ func (t *Terminal) listLatest(ctx context.Context) (listing, error) {
 	return t.listOf(snap)
 }
 
-// listOf is snap in kitty's terms.
+// listOf is snap as kspaces' sessions, tabs and panes.
 func (t *Terminal) listOf(snap snapshot) (listing, error) {
 	st, err := loadStore()
 	if err != nil {

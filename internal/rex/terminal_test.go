@@ -1,4 +1,4 @@
-package rexkitty
+package rex
 
 import (
 	"encoding/json"
@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/status"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -18,28 +17,28 @@ import (
 // fixture is two sessions: gr@fix, which kspaces opened, with a tab of the sidebar, an editor and a shell,
 // and a second tab with a form floating over it; and scratch, which it did not.
 func fixture() (snapshot, store, focusTimes) {
-	leaf := func(id string) *rex.Node { return &rex.Node{BlockID: id} }
-	term := func(id, label string) rex.Block {
-		return rex.Block{ID: id, Creator: "com.superlogical.terminal", Flavor: shellFlavor, Label: label}
+	leaf := func(id string) *Node { return &Node{BlockID: id} }
+	term := func(id, label string) Block {
+		return Block{ID: id, Creator: "com.superlogical.terminal", Flavor: shellFlavor, Label: label}
 	}
 	snap := snapshot{
 		{
-			View: rex.View{
+			View: View{
 				SessionID: "session:gr", Label: "gr@fix", ActiveWindowID: "window:a",
-				Windows: []rex.Window{
+				Windows: []Window{
 					{
 						ID: "window:a", Label: "Window a", FocusedID: "block:vim",
-						Layers: []rex.Layer{{
+						Layers: []Layer{{
 							ID: "layer:a", Kind: "tiled",
-							Layout: &rex.Node{Split: &rex.Split{ID: "split:1", Direction: "horizontal", Ratio: 0.2, Before: leaf("block:side"), After: &rex.Node{Split: &rex.Split{ID: "split:2", Direction: "vertical", Ratio: 0.7, Before: leaf("block:vim"), After: leaf("block:sh")}}}},
-							Blocks: []rex.Block{term("block:side", SidebarLabel), term("block:vim", "shell"), term("block:sh", "shell")},
+							Layout: &Node{Split: &Split{ID: "split:1", Direction: "horizontal", Ratio: 0.2, Before: leaf("block:side"), After: &Node{Split: &Split{ID: "split:2", Direction: "vertical", Ratio: 0.7, Before: leaf("block:vim"), After: leaf("block:sh")}}}},
+							Blocks: []Block{term("block:side", SidebarLabel), term("block:vim", "shell"), term("block:sh", "shell")},
 						}},
 					},
 					{
 						ID: "window:b", Label: "tests", FocusedID: "block:form",
-						Layers: []rex.Layer{
-							{ID: "layer:b", Kind: "tiled", Layout: leaf("block:test"), Blocks: []rex.Block{term("block:test", "shell")}},
-							{ID: "layer:f", Kind: "floating", Layout: leaf("block:form"), Blocks: []rex.Block{term("block:form", "shell")}},
+						Layers: []Layer{
+							{ID: "layer:b", Kind: "tiled", Layout: leaf("block:test"), Blocks: []Block{term("block:test", "shell")}},
+							{ID: "layer:f", Kind: "floating", Layout: leaf("block:form"), Blocks: []Block{term("block:form", "shell")}},
 						},
 					},
 				},
@@ -68,9 +67,9 @@ func fixture() (snapshot, store, focusTimes) {
 				},
 			},
 		},
-		{View: rex.View{
+		{View: View{
 			SessionID: "session:scratch", Label: "scratch", ActiveWindowID: "window:c",
-			Windows: []rex.Window{{ID: "window:c", Label: "Window c", FocusedID: "block:x", Layers: []rex.Layer{{ID: "layer:c", Kind: "tiled", Layout: leaf("block:x"), Blocks: []rex.Block{term("block:x", "shell")}}}}},
+			Windows: []Window{{ID: "window:c", Label: "Window c", FocusedID: "block:x", Layers: []Layer{{ID: "layer:c", Kind: "tiled", Layout: leaf("block:x"), Blocks: []Block{term("block:x", "shell")}}}}},
 		}},
 	}
 	st := store{
@@ -161,7 +160,7 @@ func TestDecodeSnapshotEmptyTables(t *testing.T) {
 		t.Fatal(err)
 	}
 	// {} as an empty list and an empty object alike.
-	want := snapshot{{View: rex.View{SessionID: "s"}, Blocks: map[string]snapBlock{"b": {Status: &struct {
+	want := snapshot{{View: View{SessionID: "s"}, Blocks: map[string]snapBlock{"b": {Status: &struct {
 		Records []statusRecord `json:"records"`
 	}{}}}}}
 	if !reflect.DeepEqual(got, want) {
@@ -361,9 +360,9 @@ func TestSocketExists(t *testing.T) {
 // A sidebar Rex restored, its label kept but a shell in it, goes; one running kspaces, and any other
 // block, stays.
 func TestRestoredSidebars(t *testing.T) {
-	v := rex.View{Windows: []rex.Window{
-		{Layers: []rex.Layer{{Blocks: []rex.Block{{ID: "block:side", Label: SidebarLabel}, {ID: "block:sh", Label: "shell"}}}}},
-		{Layers: []rex.Layer{{Blocks: []rex.Block{{ID: "block:live", Label: SidebarLabel}, {ID: "block:vim"}}}}},
+	v := View{Windows: []Window{
+		{Layers: []Layer{{Blocks: []Block{{ID: "block:side", Label: SidebarLabel}, {ID: "block:sh", Label: "shell"}}}}},
+		{Layers: []Layer{{Blocks: []Block{{ID: "block:live", Label: SidebarLabel}, {ID: "block:vim"}}}}},
 	}}
 	runs := map[string]bool{"block:live": true}
 	got := restoredSidebars(v, func(b string) bool { return runs[b] })

@@ -7,7 +7,7 @@ terminal (`REX_BLOCK`) or `KSPACES_TERMINAL=rex`, else kitty.
 
 kspaces drives its terminal through `term.Terminal` (see docs/term.md): it reads a `term.Snapshot` and
 asks the terminal to focus, close, mark, move and launch panes. `kitty.Term` does that with `kitten @`
-commands; `internal/rexkitty` does it with Rex's control API, and lists Rex's sessions in kitty's terms:
+commands; `rex.Terminal` (internal/rex) does it with Rex's control API. Rex's sessions map onto kitty's:
 
 | kitty | Rex |
 | --- | --- |

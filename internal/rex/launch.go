@@ -1,4 +1,4 @@
-package rexkitty
+package rex
 
 import (
 	"context"
@@ -11,12 +11,8 @@ import (
 	"syscall"
 
 	"github.com/chancez/kspaces/internal/mirror"
-	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/term"
 )
-
-// shellFlavor is the flavor of Rex's terminal blocks.
-const shellFlavor = "com.superlogical.terminal.shell"
 
 // gotoSession shows the session a session file names, by its name. One with no windows opens from the
 // file, see saveSessions, which then goes, with its line in the kept list, as kitty's saver drops a kept
@@ -368,8 +364,8 @@ func (t *Terminal) rectOf(ctx context.Context, at ref) ([]float64, bool) {
 	if w == nil || w.Tiled() == nil {
 		return nil, false
 	}
-	var find func(n *rex.Node) []float64
-	find = func(n *rex.Node) []float64 {
+	var find func(n *Node) []float64
+	find = func(n *Node) []float64 {
 		switch {
 		case n == nil:
 			return nil

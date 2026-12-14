@@ -1,4 +1,4 @@
-package rexkitty
+package rex
 
 import (
 	"encoding/json"

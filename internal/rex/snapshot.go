@@ -1,4 +1,4 @@
-package rexkitty
+package rex
 
 import (
 	"bytes"
@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/logs"
-	"github.com/chancez/kspaces/internal/rex"
 	"golang.org/x/sys/unix"
 )
 
@@ -24,7 +23,7 @@ var snapshotLua string
 type snapshot []snapSession
 
 type snapSession struct {
-	View   rex.View             `json:"view"`
+	View   View                 `json:"view"`
 	Blocks map[string]snapBlock `json:"blocks"`
 	// Server is the host whose Rex server has the session, "" for this machine's, see hostServers, and
 	// Name its kspaces name there, see UseHostNames.
@@ -73,7 +72,7 @@ type statusRecord struct {
 // readSnapshot asks the server for a snapshot, in one script. The other hosts' sessions are the ones the
 // daemon published last, while it runs: it publishes again on each change they report, and asking them
 // takes longer than this machine's.
-func readSnapshot(ctx context.Context, c rex.Client) (snapshot, error) {
+func readSnapshot(ctx context.Context, c Client) (snapshot, error) {
 	var p published
 	if err := readJSON(snapshotFile, &p); err != nil || p.PID <= 0 || !alive(p.PID) || c.Server != "" {
 		s, _, err := fetchSnapshot(ctx, c)
@@ -97,7 +96,7 @@ func readSnapshot(ctx context.Context, c rex.Client) (snapshot, error) {
 // fetchSnapshot is readSnapshot, and the snapshot as JSON, to publish. On the machine you work from it has
 // the sessions of the hosts it mirrors its sidebar to too, see hostServers; a host that does not answer is
 // left out.
-func fetchSnapshot(ctx context.Context, c rex.Client) (snapshot, []byte, error) {
+func fetchSnapshot(ctx context.Context, c Client) (snapshot, []byte, error) {
 	s, err := serverSnapshot(ctx, c)
 	if err != nil {
 		return nil, nil, err
@@ -137,7 +136,7 @@ func fetchSnapshot(ctx context.Context, c rex.Client) (snapshot, []byte, error) 
 const hostWait = 3 * time.Second
 
 // serverSnapshot is the snapshot of c's server alone.
-func serverSnapshot(ctx context.Context, c rex.Client) (snapshot, error) {
+func serverSnapshot(ctx context.Context, c Client) (snapshot, error) {
 	var raw any
 	if err := c.Script(ctx, snapshotLua, struct{}{}, &raw); err != nil {
 		return nil, err
@@ -239,7 +238,7 @@ type published struct {
 // latestSnapshot is the snapshot the daemon published last, while that daemon runs, else one read now.
 // Reading the server attaches to every session, which a phone showing one reads its screen again for: the
 // sidebars, polling, read what the daemon reads once a change.
-func latestSnapshot(ctx context.Context, c rex.Client) (snapshot, error) {
+func latestSnapshot(ctx context.Context, c Client) (snapshot, error) {
 	var p published
 	if err := readJSON(snapshotFile, &p); err == nil && p.PID > 0 && alive(p.PID) {
 		var s snapshot
@@ -259,7 +258,7 @@ func alive(pid int) bool {
 // publishSnapshots publishes a snapshot now, then again after each change Rex reports, and every
 // publishEvery, until ctx is done. One the same as the last is not written again, so the sidebars do not
 // list it again.
-func publishSnapshots(ctx context.Context, c rex.Client) {
+func publishSnapshots(ctx context.Context, c Client) {
 	var mu sync.Mutex
 	var last []byte
 	// The block each host's session last had focused: the daemon records this machine's, see Daemon.Run.

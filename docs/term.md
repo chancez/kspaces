@@ -167,7 +167,7 @@ Each step builds, passes the tests and can merge on its own.
    files stay spaces' to read, rename and remove, and the terminal only saves and restores them.
    kitty's menu float stays kitty's: on Rex menus are inline.
 5. Rex directly. Rex implements Terminal itself, and rexkitty's kitten emulation goes, with
-   kitty.UseTerminal. Done.
+   kitty.UseTerminal. Done; rexkitty has since joined internal/rex, as rex.Terminal and rex.Daemon.
 6. String IDs everywhere: statuses, the sidebar's zones and menus, the provider's window list. Done:
    kitty's ids are their numbers, Rex's its blocks' and windows' IDs, and Rex builds its Snapshot
    itself. The provider protocol keeps numbers for kitty's windows, see spaces.PaneID.

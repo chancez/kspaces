@@ -20,7 +20,6 @@ import (
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/mirror"
 	"github.com/chancez/kspaces/internal/rex"
-	"github.com/chancez/kspaces/internal/rexkitty"
 	"github.com/chancez/kspaces/internal/spaces"
 	"github.com/chancez/kspaces/internal/tui"
 )
@@ -73,7 +72,7 @@ func (a *app) mirrorCommand() *cobra.Command {
 // this host's own. Once the front end hangs up, this host's runs in a new process, as the attach's input
 // reader cannot be stopped; a front end that hung up at once is not attached to again for a while.
 func runSidebar(ctx context.Context) error {
-	if !rexkitty.Active() || !mirror.MayAttach() {
+	if !rex.Active() || !mirror.MayAttach() {
 		return tui.RunSidebar(ctx)
 	}
 	path := mirror.Available()
@@ -100,7 +99,7 @@ func runSidebar(ctx context.Context) error {
 func serveMirror(ctx context.Context, exe string) {
 	name := mirror.Name()
 	// What a daemon before this one published, which may have been a front end then.
-	if err := rexkitty.PublishHosts(nil); err != nil {
+	if err := rex.PublishHosts(nil); err != nil {
 		logs.Error("publishing the hosts mirrored to", err)
 	}
 	for !runsApp(ctx, name) {
@@ -153,7 +152,7 @@ func serveMirror(ctx context.Context, exe string) {
 		defer hangUp()
 		servers[host] = h
 	}
-	rexkitty.UseHostNames(func(host string) (map[string]string, error) {
+	rex.UseHostNames(func(host string) (map[string]string, error) {
 		h, ok := servers[host]
 		if !ok {
 			return nil, fmt.Errorf("no server of %s", host)
@@ -168,12 +167,12 @@ func serveMirror(ctx context.Context, exe string) {
 		}
 	}
 	// Their sessions are listed here too, as their copies, through the Rex servers forwarded here, see
-	// rexkitty.PublishHosts.
-	if err := rexkitty.PublishHosts(hosts); err != nil {
+	// rex.PublishHosts.
+	if err := rex.PublishHosts(hosts); err != nil {
 		logs.Error("publishing the hosts mirrored to", err)
 	}
 	<-ctx.Done()
-	if err := rexkitty.PublishHosts(nil); err != nil {
+	if err := rex.PublishHosts(nil); err != nil {
 		logs.Error("publishing the hosts mirrored to", err)
 	}
 }

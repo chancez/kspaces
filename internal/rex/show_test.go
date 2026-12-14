@@ -1,4 +1,4 @@
-package rexkitty
+package rex
 
 import (
 	"os"
@@ -6,13 +6,11 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/chancez/kspaces/internal/rex"
 )
 
 // fakeApp is a rex with the sessions gr, holding the sidebar side and the pane vim, and in another tab the
 // pane notes, and web, holding the pane logs, and an app that logs each session it is told to show.
-func fakeApp(t *testing.T) (rex.Client, func() []string) {
+func fakeApp(t *testing.T) (Client, func() []string) {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	dir := t.TempDir()
@@ -41,7 +39,7 @@ esac
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return rex.Client{Bin: bin}, func() []string {
+	return Client{Bin: bin}, func() []string {
 		data, _ := os.ReadFile(log)
 		os.Remove(log)
 		return strings.Fields(string(data))
@@ -53,7 +51,7 @@ esac
 // session shows the session.
 func TestShowOnce(t *testing.T) {
 	c, shown := fakeApp(t)
-	tr := New(c, "b:side")
+	tr := NewTerminal(c, "b:side")
 	var got [][]string
 	for _, pane := range []string{"b:vim", "b:logs", "b:logs", "b:vim", "b:notes"} {
 		if err := tr.Focus(pane); err != nil {

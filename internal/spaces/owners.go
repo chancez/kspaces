@@ -9,7 +9,7 @@ import (
 	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/owners"
-	"github.com/chancez/kspaces/internal/rexkitty"
+	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -107,10 +107,10 @@ func releaseClaimed(sh Shared, self term.ID) {
 }
 
 // takeOver opens wt's session on Rex from kitty's, when kitty has it open or saved, in tabs of the cm
-// sessions it shows, see rexkitty.TakeOver; false when there is nothing of kitty's to take.
+// sessions it shows, see rex.TakeOver; false when there is nothing of kitty's to take.
 func takeOver(cfg config.Config, wt Worktree) (bool, error) {
 	if kitty.Kitty() || cfg.KittySessionsDir == "" || wt.Host != "" {
 		return false, nil
 	}
-	return rexkitty.FromEnv().TakeOver(wt.Session, filepath.Join(cfg.KittySessionsDir, wt.Session+".kitty-session"))
+	return rex.FromEnv().TakeOver(wt.Session, filepath.Join(cfg.KittySessionsDir, wt.Session+".kitty-session"))
 }

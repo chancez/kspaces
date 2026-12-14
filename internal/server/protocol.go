@@ -63,7 +63,7 @@ const (
 	methodEndSessions = "end-sessions"
 	// Another machine's Rex opening a copy in the host's Rex, see spaces.OpenOnHost.
 	methodOpenSession = "open-session"
-	// The kspaces names of the host's Rex sessions, see rexkitty.SessionNames.
+	// The kspaces names of the host's Rex sessions, see rex.SessionNames.
 	methodRexNames = "rex-names"
 	// The layouts of the host's copies, see spaces.CopyLayout.
 	methodLoadLayouts = "load-layouts"

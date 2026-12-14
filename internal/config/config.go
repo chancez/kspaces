@@ -62,7 +62,7 @@ type Config struct {
 	// Launch.
 	SessionsDir string `toml:"sessions"`
 	// KittySessionsDir is kitty's sessions directory, on Rex, where SessionsDir is Rex's own: a session
-	// kitty has open, or saved, opens on Rex from its file there, see rexkitty.TakeOver.
+	// kitty has open, or saved, opens on Rex from its file there, see rex.TakeOver.
 	KittySessionsDir string `toml:"-"`
 	// The session provider: the program that owns what runs in windows and the sessions with no window, such
 	// as a multiplexer's, asked in verbs; see Session providers in docs/kitty.md. Empty keeps a session's
@@ -333,7 +333,7 @@ func Load() (Config, error) {
 	return cfg, err
 }
 
-// TerminalEnv names the terminal kspaces runs on, kitty or rex, when set; see rexkitty.Active.
+// TerminalEnv names the terminal kspaces runs on, kitty or rex, when set; see rex.Active.
 const TerminalEnv = "KSPACES_TERMINAL"
 
 // TerminalRex is TerminalEnv's value for Rex.
@@ -357,7 +357,7 @@ func (cfg Config) ForRex() Config {
 		cfg.KittySessionsDir = cfg.SessionsDir
 	}
 	// Sessions kspaces keeps, closing or suspending them, are saved here, as kitty's session saver saves them
-	// in its sessions directory; see rexkitty's session files.
+	// in its sessions directory; see package rex's session files.
 	cfg.SessionsDir, _ = RexSessionsDir()
 	cfg.Kitty.SaveSessions = cfg.SessionsDir != ""
 	cfg.Launch = defaultLaunch

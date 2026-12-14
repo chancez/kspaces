@@ -1,4 +1,4 @@
-package rexkitty
+package rex
 
 import (
 	"context"
@@ -15,7 +15,6 @@ import (
 
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/owners"
-	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -33,9 +32,9 @@ var dockEvents = []string{"active_window_changed", "window_created", "window_clo
 // of every tab of a session, as kitty docks it in each OS window, and records when each block has
 // focus, as kitty's last_focused_at.
 type Daemon struct {
-	Client rex.Client
+	Client Client
 	// Dock is the sidebar's, nil to dock none.
-	Dock *rex.Dock
+	Dock *Dock
 	// All docks it in every session, not only those kspaces opened, which have a name in the store.
 	All bool
 	// Exe is the kspaces binary the daemon and its sidebars run, "" to not watch it, see ErrReplaced.
@@ -265,7 +264,7 @@ func (d Daemon) Toggle(ctx context.Context) error {
 }
 
 // sidebars are the sidebar's blocks of the session, one in each tab.
-func sidebars(v rex.View) []string {
+func sidebars(v View) []string {
 	var out []string
 	for _, w := range v.Windows {
 		for _, l := range w.Layers {
@@ -281,7 +280,7 @@ func sidebars(v rex.View) []string {
 
 // FocusSidebar focuses the sidebar of the tab of block, or when block is the sidebar, the block of its
 // tab that had focus last, as kitty's kspaces_focus does.
-func FocusSidebar(ctx context.Context, c rex.Client, block string) error {
+func FocusSidebar(ctx context.Context, c Client, block string) error {
 	snap, err := readSnapshot(ctx, c)
 	if err != nil {
 		return err
@@ -429,7 +428,7 @@ func (d Daemon) closeRestored(ctx context.Context, session string) error {
 }
 
 // restoredSidebars are the blocks of v labeled as the sidebar that do not run kspaces, as runs says.
-func restoredSidebars(v rex.View, runs func(block string) bool) []string {
+func restoredSidebars(v View, runs func(block string) bool) []string {
 	var out []string
 	for _, w := range v.Windows {
 		for _, l := range w.Layers {
@@ -491,7 +490,7 @@ func (d Daemon) closeLonely(ctx context.Context, session string) (bool, error) {
 }
 
 // hasPanes reports whether blocks has any but the sidebar.
-func hasPanes(blocks []rex.Block) bool {
+func hasPanes(blocks []Block) bool {
 	for _, b := range blocks {
 		if b.Label != SidebarLabel {
 			return true
@@ -681,7 +680,7 @@ func (d Daemon) prune(ctx context.Context) error {
 // Watch calls changed after Rex's sessions change in a way the sidebar shows, until the returned stop: as
 // kitty's watcher tells the sidebar its focus moved. While the daemon publishes snapshots, a change is a
 // new one, which is what the sidebar lists; else it is Rex's events.
-func Watch(c rex.Client, changed func()) (stop func()) {
+func Watch(c Client, changed func()) (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
 		for ctx.Err() == nil {
@@ -733,7 +732,7 @@ func watchPublished(ctx context.Context, changed func()) {
 
 // watchEvents calls changed after Rex's sessions change, but for clients coming and going, until ctx is
 // done, or quit, asked every little while, says to.
-func watchEvents(ctx context.Context, c rex.Client, changed func(), quit func() bool) {
+func watchEvents(ctx context.Context, c Client, changed func(), quit func() bool) {
 	check := time.NewTicker(2 * time.Second)
 	defer check.Stop()
 	for ctx.Err() == nil {
@@ -773,7 +772,7 @@ func watchEvents(ctx context.Context, c rex.Client, changed func(), quit func() 
 	}
 }
 
-func rawPayload(ev rex.Event, v any) error {
+func rawPayload(ev Event, v any) error {
 	return json.Unmarshal(ev.Raw, v)
 }
 

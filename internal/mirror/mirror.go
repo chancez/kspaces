@@ -45,7 +45,7 @@ type Hello struct {
 
 // MirroredEnv names the host a sidebar a front end serves is shown on. AfterEnv is the Unix time before
 // which a sidebar does not attach again, after a front end hung up on it at once.
-// BlockEnv is the host's block it is shown in, which its snapshot has, see rexkitty.PublishHosts.
+// BlockEnv is the host's block it is shown in, which its snapshot has, see rex.PublishHosts.
 const (
 	MirroredEnv = "KSPACES_MIRRORED"
 	AfterEnv    = "KSPACES_MIRROR_AFTER"

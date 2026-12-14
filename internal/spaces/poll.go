@@ -316,7 +316,7 @@ func newPoller(load func(pushed *HostData) Shared) *Poller {
 // directory, named after the kitty's remote control socket, which is what `kitten @` talks to, else its
 // process.
 func kittyPath() string {
-	// Rex's server, when kspaces runs on Rex, see rexkitty.
+	// Rex's server, when kspaces runs on Rex, see package rex.
 	key := cmp.Or(os.Getenv("KITTY_LISTEN_ON"), os.Getenv("REX_SERVER"))
 	if key == "" {
 		key = "pid:" + os.Getenv("KITTY_PID")
