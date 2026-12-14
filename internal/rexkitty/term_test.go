@@ -23,11 +23,11 @@ func TestSpecOf(t *testing.T) {
 	}
 	want := []launchSpec{
 		{
-			Type: "window", Location: "hsplit", Bias: 30, Cwd: "/src/gr", Session: "gr@dev",
+			Where: inSplit, Side: term.SideBelow, Size: 30, Cwd: "/src/gr", Session: "gr@dev",
 			Vars: map[string]string{"kspaces_space": "gr", "kspaces_worktree": "dev"}, Env: []string{"HOME=/home/me"},
 			Argv: []string{"make", "test"}, Hold: true, KeepFocus: true,
 		},
-		{Type: "tab", Session: "gr", TabTitle: "logs"},
+		{Where: inTab, Session: "gr", TabTitle: "logs"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)
@@ -44,9 +44,9 @@ func TestPopupSpec(t *testing.T) {
 		popupSpec(term.Popup{Panel: true}, "", "kspaces_picker", argv),
 	}
 	want := []launchSpec{
-		{Type: "os-panel", Columns: 80, Lines: 20, Vars: map[string]string{"kspaces_form": "1", "kspaces_popup": "1"}, Env: []string{"KSPACES_FROM=7"}, Argv: argv},
-		{Type: "float-tab", FloatSize: "60%x50%", Vars: map[string]string{"kspaces_form": "1"}, Argv: argv},
-		{Type: "overlay", Vars: map[string]string{"kspaces_picker": "1"}, Argv: argv},
+		{Where: inPanel, Columns: 80, Lines: 20, Vars: map[string]string{"kspaces_form": "1", "kspaces_popup": "1"}, Env: []string{"KSPACES_FROM=7"}, Argv: argv},
+		{Where: inFloat, FloatSize: "60%x50%", Vars: map[string]string{"kspaces_form": "1"}, Argv: argv},
+		{Where: overAnchor, Vars: map[string]string{"kspaces_picker": "1"}, Argv: argv},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)
@@ -61,16 +61,16 @@ func TestRelayed(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := []launchSpec{
-		launchSpec{Type: "overlay", Cwd: "/src/gr", Env: []string{"A=1"}, Argv: []string{exe, "edit-space", "gr"}}.relayed(),
-		launchSpec{Type: "window", Cwd: "/home/me", Argv: []string{"htop"}}.relayed(),
+		launchSpec{Where: overAnchor, Cwd: "/src/gr", Env: []string{"A=1"}, Argv: []string{exe, "edit-space", "gr"}}.relayed(),
+		launchSpec{Where: inSplit, Cwd: "/home/me", Argv: []string{"htop"}}.relayed(),
 	}
 	argv := []string{"kspaces", "mirror", "run", "--front", mirror.Name(), "--cwd", "/src/gr"}
 	for _, kv := range append(PassEnv(), "A=1") {
 		argv = append(argv, "--env", kv)
 	}
 	want := []launchSpec{
-		{Type: "overlay", Argv: append(argv, "--", "edit-space", "gr")},
-		{Type: "window", Cwd: "/home/me", Argv: []string{"htop"}},
+		{Where: overAnchor, Argv: append(argv, "--", "edit-space", "gr")},
+		{Where: inSplit, Cwd: "/home/me", Argv: []string{"htop"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("relayed\n%+v\nwant\n%+v", got, want)

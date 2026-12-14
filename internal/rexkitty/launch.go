@@ -3,7 +3,6 @@ package rexkitty
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -86,24 +85,21 @@ func (t *Terminal) open(ctx context.Context, spec launchSpec, at term.ID) (term.
 	}
 	block := spec.block()
 	var id string
-	switch spec.Type {
-	case "tab", "os-window":
-		// An OS window of the session is a tab of it: a Rex session shows in one window of the app.
+	switch spec.Where {
+	case inTab:
 		id, err = t.newTab(ctx, session, spec, block)
-	case "window":
+	case inSplit:
 		if anchor == nil || anchor.Session != session {
-			// A window of a session it is not next to opens as kitty would put it: in a tab of its own.
+			// A split of a session it is not beside opens as kitty would put it: in a tab of its own.
 			id, err = t.newTab(ctx, session, spec, block)
 			break
 		}
 		id, err = t.newSplit(ctx, *anchor, spec, block)
-	case "overlay", "os-panel", "float-tab":
+	default:
 		if anchor == nil {
-			return "", fmt.Errorf("rex: a launch --type=%s needs a window to float over", spec.Type)
+			return "", errors.New("rex: a floating layer needs a pane to float over")
 		}
 		id, err = t.newFloat(ctx, l, *anchor, spec, block)
-	default:
-		return "", fmt.Errorf("rex: launch --type=%s is not supported", spec.Type)
 	}
 	if err != nil {
 		return "", err
@@ -128,19 +124,34 @@ func (t *Terminal) open(ctx context.Context, spec launchSpec, at term.ID) (term.
 	return id, nil
 }
 
-// launchSpec is what launch reads of its options.
+// where is where a launch opens its pane.
+type where int
+
+const (
+	// inTab is a new tab of the session; a window of its own, as kitty's OS windows are, is one too, as a
+	// Rex session shows in one window of the app.
+	inTab where = iota
+	// inSplit is beside the anchor, on the launch's Side.
+	inSplit
+	// overAnchor is a floating layer over the anchor's pane, as kitty's overlay is.
+	overAnchor
+	// inPanel and inFloat are a floating layer in the middle of the anchor's tab: a panel Columns by
+	// Lines cells, a float FloatSize big.
+	inPanel
+	inFloat
+)
+
+// launchSpec is a pane to open, as open reads it.
 type launchSpec struct {
-	Type    string
+	Where   where
 	Cwd     string
 	Env     []string
 	Vars    map[string]string
 	Session string
-	// Match and NextTo name the window it opens next to.
-	Match, NextTo string
-	// Location is where a window goes: vsplit to the right, hsplit below, else beside.
-	Location string
-	// Bias is the share of the room the new window takes, in percent, zero for half.
-	Bias      int
+	// Side is where a split goes, beside the anchor by default; Size is its share of the anchor's room,
+	// in percent, zero for half.
+	Side      term.Side
+	Size      int
 	KeepFocus bool
 	Hold      bool
 	TabTitle  string
@@ -269,12 +280,12 @@ func (t *Terminal) newTab(ctx context.Context, session string, s launchSpec, blo
 // newSplit opens block in a split beside the block at, as s's location and bias say, and is its ID.
 func (t *Terminal) newSplit(ctx context.Context, at ref, s launchSpec, block map[string]any) (string, error) {
 	direction := "horizontal"
-	if s.Location == "hsplit" {
+	if s.Side == term.SideBelow {
 		direction = "vertical"
 	}
 	in := map[string]any{"session_id": at.Session, "anchor_id": at.Block, "direction": direction, "side": "after", "focus": !s.KeepFocus, "layout": map[string]any{"block": block}}
-	if s.Bias > 0 && s.Bias < 100 {
-		in["ratio"] = 1 - float64(s.Bias)/100
+	if s.Size > 0 && s.Size < 100 {
+		in["ratio"] = 1 - float64(s.Size)/100
 	}
 	var res struct {
 		BlockIDs []string `json:"block_ids"`
@@ -293,16 +304,16 @@ func (t *Terminal) newSplit(ctx context.Context, at ref, s launchSpec, block map
 func (t *Terminal) newFloat(ctx context.Context, l listing, at ref, s launchSpec, block map[string]any) (string, error) {
 	bounds := []float64{0.15, 0.1, 0.7, 0.8}
 	cols, rows := t.tabCells(ctx, at)
-	switch s.Type {
-	case "overlay":
+	switch s.Where {
+	case overAnchor:
 		if r, ok := t.rectOf(ctx, at); ok {
 			bounds = r
 		}
-	case "os-panel":
+	case inPanel:
 		if w, h, ok := fraction(s.Columns, s.Lines, cols, rows); ok {
 			bounds = []float64{(1 - w) / 2, (1 - h) / 2, w, h}
 		}
-	case "float-tab":
+	case inFloat:
 		c, ln, _ := strings.Cut(s.FloatSize, "x")
 		w, okw := sizeFraction(c, cols)
 		h, okh := sizeFraction(ln, rows)
@@ -399,13 +410,11 @@ func sizeFraction(v string, total int) (float64, bool) {
 }
 
 // background runs what s launches as a process of its own, with no window, which outlives this one.
-func background(s launchSpec) error {
-	if len(s.Argv) == 0 {
-		return errors.New("rex: launch --type=background with no program")
+func background(argv []string) error {
+	if len(argv) == 0 {
+		return errors.New("rex: a background process with no program")
 	}
-	cmd := exec.Command(s.Argv[0], s.Argv[1:]...)
-	cmd.Dir = s.Cwd
-	cmd.Env = append(os.Environ(), s.Env...)
+	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
 		return err
@@ -417,7 +426,7 @@ func background(s launchSpec) error {
 // showError shows title and msg in a floating layer over the tab kspaces runs in, until a key is pressed.
 func (t *Terminal) showError(ctx context.Context, title, msg string) error {
 	argv := []string{"/bin/sh", "-c", `printf '%s\n\n%s\n\n[press enter]' "$1" "$2"; read -r _`, "sh", title, msg}
-	_, err := t.open(ctx, launchSpec{Type: "overlay", Title: "error", Argv: argv}, "")
+	_, err := t.open(ctx, launchSpec{Where: overAnchor, Title: "error", Argv: argv}, "")
 	return err
 }
 

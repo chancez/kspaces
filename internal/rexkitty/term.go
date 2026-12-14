@@ -158,7 +158,7 @@ func (t *Terminal) Launch(l term.Launch) (term.ID, error) {
 // specOf is l as open reads it. Via, kitty's launch action, is kitty's.
 func specOf(l term.Launch) launchSpec {
 	s := launchSpec{
-		Type: places[l.Place], Location: sides[l.Side], Bias: l.Size, Cwd: l.Cwd, Session: l.Session,
+		Where: places[l.Place], Side: l.Side, Size: l.Size, Cwd: l.Cwd, Session: l.Session,
 		KeepFocus: l.KeepFocus, Hold: l.Hold, TabTitle: l.TabTitle, Argv: l.Argv,
 	}
 	for _, kv := range l.Vars {
@@ -175,11 +175,8 @@ func specOf(l term.Launch) launchSpec {
 	return s
 }
 
-// places and sides are kitty's launch --type and --location for each place and side, which open reads.
-var (
-	places = map[term.Place]string{term.PlaceTab: "tab", term.PlaceSplit: "window", term.PlaceOverlay: "overlay", term.PlaceWindow: "os-window"}
-	sides  = map[term.Side]string{term.SideRight: "vsplit", term.SideBelow: "hsplit"}
-)
+// places are where open opens a pane for each place a launch says.
+var places = map[term.Place]where{term.PlaceTab: inTab, term.PlaceSplit: inSplit, term.PlaceOverlay: overAnchor, term.PlaceWindow: inTab}
 
 // Popup opens a panel as a float in the middle of from's tab, a float there too, and an overlay over from.
 // One for no pane opens over kspaces' own.
@@ -197,14 +194,14 @@ func (t *Terminal) Popup(p term.Popup, from term.ID, mark string, args ...string
 
 // popupSpec is the popup p running argv for the pane from, marked mark, as open reads it.
 func popupSpec(p term.Popup, from term.ID, mark string, argv []string) launchSpec {
-	s := launchSpec{Type: "overlay", Vars: map[string]string{mark: "1"}, Argv: argv}
+	s := launchSpec{Where: overAnchor, Vars: map[string]string{mark: "1"}, Argv: argv}
 	switch {
 	case p.Panel && from != "":
-		s.Type, s.Columns, s.Lines = "os-panel", p.Columns, p.Lines
+		s.Where, s.Columns, s.Lines = inPanel, p.Columns, p.Lines
 		s.Vars[term.PopupVar] = "1"
 		s.Env = []string{term.FromEnv + "=" + from}
 	case p.Float && from != "":
-		s.Type, s.FloatSize = "float-tab", p.Size
+		s.Where, s.FloatSize = inFloat, p.Size
 	}
 	return s
 }
@@ -236,7 +233,7 @@ func (t *Terminal) Background(args ...string) error {
 	if err != nil {
 		return err
 	}
-	return background(launchSpec{Type: "background", Argv: append([]string{exe}, args...)})
+	return background(append([]string{exe}, args...))
 }
 
 func (t *Terminal) Switch(_, file string) error {
