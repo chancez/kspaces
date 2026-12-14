@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/rex"
 	"github.com/chancez/kspaces/internal/status"
 	"github.com/chancez/kspaces/internal/term"
@@ -15,9 +14,6 @@ import (
 
 // SidebarLabel labels the sidebar's block, kitty's sidebar dock.
 const SidebarLabel = "kspaces"
-
-// dockVar is the user variable that marks kitty's sidebar dock, see kitty's dockVar.
-const dockVar = "kspaces"
 
 // ref is where a block is: its session and window, or for a window only those.
 type ref struct {
@@ -119,7 +115,7 @@ func paneOf(r snapBlock, st store, focus focusTimes, b rex.Block, session string
 		p.Vars[k] = v
 	}
 	if b.Label == SidebarLabel {
-		p.Vars[dockVar] = "1"
+		p.Vars[term.DockVar] = "1"
 		p.Aside = true
 	}
 	if r.Title != nil {
@@ -169,7 +165,7 @@ func paneOf(r snapBlock, st store, focus focusTimes, b rex.Block, session string
 			p.Vars[status.AtVar] = string(raw)
 		}
 	}
-	p.Own = kitty.OwnVars(p.Vars)
+	p.Own = term.OwnVars(p.Vars)
 	return p
 }
 

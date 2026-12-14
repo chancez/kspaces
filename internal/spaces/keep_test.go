@@ -13,6 +13,7 @@ import (
 
 	"github.com/chancez/kspaces/internal/config"
 	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // fakeKeepTools puts a kitten and a keeper on PATH that record each call, a line of its words, in order,
@@ -375,8 +376,8 @@ func TestSettleKept(t *testing.T) {
 		{ID: "c", Name: "tests", State: "shelved"},
 	}}
 	data := []kitty.OSWindow{{Tabs: []kitty.Tab{{Windows: []kitty.Window{
-		{ID: 10, SessionName: "gr@a", UserVars: map[string]string{kitty.KeepVar: "suspend"}},
-		{ID: 20, SessionName: "gr@b", UserVars: map[string]string{kitty.KeepVar: "close"}},
+		{ID: 10, SessionName: "gr@a", UserVars: map[string]string{term.KeepVar: "suspend"}},
+		{ID: 20, SessionName: "gr@b", UserVars: map[string]string{term.KeepVar: "close"}},
 	}}}}}
 	var got []any
 	for _, c := range []struct {

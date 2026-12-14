@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -136,7 +135,7 @@ func reopenWindow(cfg config.Config, st term.State, m spaceMove) error {
 			return fmt.Errorf("opening %s: %w", m.Session.Name, err)
 		}
 	}
-	if err := term.Current().MarkPane(m.Window, kitty.KeepVar+"="+string(KeepClosed)); err != nil {
+	if err := term.Current().MarkPane(m.Window, term.KeepVar+"="+string(KeepClosed)); err != nil {
 		return err
 	}
 	return term.Current().ClosePane(m.Window)

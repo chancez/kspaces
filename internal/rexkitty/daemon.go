@@ -13,10 +13,10 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/owners"
 	"github.com/chancez/kspaces/internal/rex"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // ErrRunning is that another daemon holds the lock.
@@ -222,7 +222,7 @@ func (d Daemon) Run(ctx context.Context) error {
 // to open again.
 func closedCM(block string, now time.Time) error {
 	return update(func(st *store) {
-		if v := st.Vars[block]; v[sessionVar] != "" && v[kitty.KeepVar] == "" {
+		if v := st.Vars[block]; v[sessionVar] != "" && v[term.KeepVar] == "" {
 			st.Closed[v[sessionVar]] = now
 		}
 	})

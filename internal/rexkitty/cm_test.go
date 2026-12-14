@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chancez/kspaces/internal/kitty"
+	"github.com/chancez/kspaces/internal/term"
 )
 
 // kittyFile is a kitty session file as kitty's session saver writes one: a tab of a split, the window on
@@ -186,7 +186,7 @@ func TestClosedCM(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	if err := update(func(st *store) {
 		st.Vars["b1"] = map[string]string{sessionVar: "kitty.1"}
-		st.Vars["b2"] = map[string]string{sessionVar: "kitty.2", kitty.KeepVar: "closed"}
+		st.Vars["b2"] = map[string]string{sessionVar: "kitty.2", term.KeepVar: "closed"}
 		st.Vars["b3"] = map[string]string{"kspaces": "1"}
 	}); err != nil {
 		t.Fatal(err)

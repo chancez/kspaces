@@ -9,7 +9,6 @@ import (
 	"sync/atomic"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -202,8 +201,8 @@ func popupSpec(p term.Popup, from term.ID, mark string, argv []string) launchSpe
 	switch {
 	case p.Panel && from != "":
 		s.Type, s.Columns, s.Lines = "os-panel", p.Columns, p.Lines
-		s.Vars[kitty.PopupVar] = "1"
-		s.Env = []string{kitty.FromEnv + "=" + from}
+		s.Vars[term.PopupVar] = "1"
+		s.Env = []string{term.FromEnv + "=" + from}
 	case p.Float && from != "":
 		s.Type, s.FloatSize = "float-tab", p.Size
 	}
@@ -267,7 +266,7 @@ func (t *Terminal) Snapshot() (term.Snapshot, error) {
 }
 
 // From is the pane the popup kspaces runs in is for, as Popup's panel says.
-func (t *Terminal) From() term.ID { return os.Getenv(kitty.FromEnv) }
+func (t *Terminal) From() term.ID { return os.Getenv(term.FromEnv) }
 
 func (t *Terminal) Acted() bool { return t.acted.Load() }
 

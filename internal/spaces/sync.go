@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -141,7 +140,7 @@ func (liveShared) GotoLayout(id term.ID, layout string) error {
 }
 
 func (liveShared) Close(id term.ID) error {
-	if err := term.Current().MarkPane(id, kitty.KeepVar+"="+string(KeepClosed)); err != nil {
+	if err := term.Current().MarkPane(id, term.KeepVar+"="+string(KeepClosed)); err != nil {
 		return err
 	}
 	return term.Current().ClosePane(id)

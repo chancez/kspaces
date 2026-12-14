@@ -12,7 +12,7 @@ import (
 // default or a topic space's, is a space of its own name. A window of another host's copy, HOST:SESSION,
 // carries kspaces_host too, see SplitCopy. A window of a space with an ID, see SpaceIDOf, carries it as
 // kspaces_space_id, and as KSPACES_SPACE_ID in its environment, see placeEnv, so a program in it finds its
-// space by an ID that a rename leaves as it was. See kitty.LaunchVars, which are not kspaces' own windows'
+// space by an ID that a rename leaves as it was. See term.LaunchVars, which are not kspaces' own windows'
 // marks.
 func placeVars(session string) []string {
 	id := SpaceIDOf(session)

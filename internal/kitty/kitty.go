@@ -19,29 +19,8 @@ import (
 	"github.com/chancez/kspaces/internal/term"
 )
 
-// dockVar is the user variable that marks a sidebar dock, so it is never mistaken for one of the
-// session's own windows.
-const dockVar = "kspaces"
-
-// LaunchVars are the user variables every window kspaces opens in a session carries for a launch wrapper,
-// see spaces.inSession, which mark no window of kspaces' own, unlike every other kspaces* variable. A
-// window of another host's copy carries kspaces_host and kspaces_dir too: the host, and its directory
-// there; one of a space with an ID, kspaces_space_id.
-var LaunchVars = []string{"kspaces_space", "kspaces_worktree", "kspaces_host", "kspaces_dir", "kspaces_space_id"}
-
-// ownWindow reports whether w is one of kspaces' own, a dock, form or picker, which mark themselves with a
-// user variable starting kspaces, as the saved sessions leave them out; a launch variable is not one.
-func ownWindow(w Window) bool { return OwnVars(w.UserVars) }
-
-// OwnVars says whether a window with the user variables vars is one of kspaces' own, see ownWindow.
-func OwnVars(vars map[string]string) bool {
-	for k := range vars {
-		if strings.HasPrefix(k, dockVar) && !slices.Contains(LaunchVars, k) {
-			return true
-		}
-	}
-	return false
-}
+// ownWindow reports whether w is one of kspaces' own, see term.OwnVars.
+func ownWindow(w Window) bool { return term.OwnVars(w.UserVars) }
 
 // KittenPath is the kitten to run, see kittenPath.
 func KittenPath() string { return kittenPath() }
@@ -271,7 +250,7 @@ func splitOf(s *Split) *term.Split {
 // paneOf is the window w as a pane. The sidebar's dock and the menu float, which follow the active tab,
 // are aside.
 func paneOf(w Window) term.Pane {
-	_, isDock := w.UserVars[dockVar]
+	_, isDock := w.UserVars[term.DockVar]
 	_, isMenu := w.UserVars[MenuVar]
 	p := term.Pane{
 		ID: idOf(w.ID), Session: w.SessionName, Title: w.Title, Cwd: w.Cwd, Program: w.Cmdline, PID: w.PID,
@@ -296,16 +275,8 @@ func envID(name string) term.ID {
 	return strconv.Itoa(id)
 }
 
-// FromEnv tells kspaces in a panel which window it was opened from. A panel is an OS window of its own,
-// its tab in no session, so it cannot learn the session it is for from its own tab as an overlay does.
-const FromEnv = "KSPACES_FROM"
-
-// PopupVar marks every panel kspaces opens, beside kspaces_form or kspaces_picker, so kitty.conf's watcher
-// can hide its tab bar.
-const PopupVar = "kspaces_popup"
-
 // PanelFrom is the window the panel kspaces runs in was opened from, "" when it runs in no panel.
-func PanelFrom() term.ID { return envID(FromEnv) }
+func PanelFrom() term.ID { return envID(term.FromEnv) }
 
 // ThisWindowID is the window kspaces works for: in a panel the one it was opened from, else the one it
 // runs in.
@@ -370,8 +341,8 @@ func panelLaunch(p term.Popup, from term.ID, v string) []string {
 		"--os-panel", fmt.Sprintf("lines=%d", p.Lines),
 		"--os-panel", "focus-policy=exclusive",
 		"--os-panel", "layer=overlay",
-		"--var=" + v + "=1", "--var=" + PopupVar + "=1",
-		"--env", FromEnv + "=" + from,
+		"--var=" + v + "=1", "--var=" + term.PopupVar + "=1",
+		"--env", term.FromEnv + "=" + from,
 	}
 }
 
@@ -451,12 +422,6 @@ func CloseSession(session string) error {
 	_, err := kitten("close-window", "--ignore-no-match", "--match", "session:^"+regexp.QuoteMeta(session)+"$")
 	return err
 }
-
-// KeepVar marks the windows of a session kspaces closes to open again later, its value the way it keeps
-// the session, see spaces.KeepSession. The session saver leaves the file of a session whose windows close
-// with it, and a watcher that ends each window's multiplexer session as it closes can leave that too. As it
-// starts with kspaces, the marked windows are no longer saved, nor counted as the session's own.
-const KeepVar = "kspaces_keep"
 
 // SetSessionVar sets the user variable key to value on every window of session, or unsets it when value
 // is empty.
@@ -632,7 +597,7 @@ func SidebarWidths(data []OSWindow) []int {
 	for _, osw := range data {
 		for _, tab := range osw.Tabs {
 			for _, w := range tab.Windows {
-				if _, ok := w.UserVars[dockVar]; ok {
+				if _, ok := w.UserVars[term.DockVar]; ok {
 					sidebar[w.ID] = true
 				}
 			}

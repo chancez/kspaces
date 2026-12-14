@@ -6,7 +6,6 @@ import (
 	"os"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -126,7 +125,7 @@ func (liveGone) Move(session, to, space string) bool {
 }
 
 func (liveGone) Close(session string) error {
-	if err := term.Current().MarkSession(session, kitty.KeepVar, string(KeepClosed)); err != nil {
+	if err := term.Current().MarkSession(session, term.KeepVar, string(KeepClosed)); err != nil {
 		return err
 	}
 	return term.Current().CloseSession(session)

@@ -11,7 +11,7 @@ import (
 )
 
 func TestStateFrom(t *testing.T) {
-	dock := map[string]string{dockVar: "1"}
+	dock := map[string]string{term.DockVar: "1"}
 	data := []OSWindow{{Tabs: []Tab{
 		{ID: 1, Windows: []Window{
 			{ID: 10, SessionName: "gr", LastFocusedAt: 5, Cwd: "/src/gr/docs"},
@@ -59,7 +59,7 @@ func TestStateInPanel(t *testing.T) {
 		{Tabs: []Tab{{ID: 1, IsActive: true, Windows: []Window{
 			{ID: 10, SessionName: "gr", LastFocusedAt: 5, Cwd: "/src/gr/docs"},
 			{ID: 11, SessionName: "gr", LastFocusedAt: 9, Cwd: "/src/gr", IsActive: true},
-			{ID: 12, SessionName: "gr", UserVars: map[string]string{dockVar: "1"}, Cwd: "/"},
+			{ID: 12, SessionName: "gr", UserVars: map[string]string{term.DockVar: "1"}, Cwd: "/"},
 		}}}},
 		{IsFocused: true, LastFocused: true, Tabs: []Tab{{ID: 2, IsActive: true, Windows: []Window{
 			{ID: 20, LastFocusedAt: 50, IsActive: true, UserVars: map[string]string{"kspaces_form": "1"}},
@@ -71,7 +71,7 @@ func TestStateInPanel(t *testing.T) {
 		Screens: map[string]term.ID{"gr": "11"}, Own: map[term.ID]bool{"12": true, "20": true},
 		Tabs: map[string][]term.SessionTab{"gr": {{ID: "1", Window: "11", Cwd: "/src/gr"}}},
 	}
-	t.Setenv(FromEnv, "11")
+	t.Setenv(term.FromEnv, "11")
 	for _, self := range []term.ID{"20", term.FocusedPane} {
 		if got := StateOf(data, self); !reflect.DeepEqual(got, inPanel) {
 			t.Errorf("from 11 in %s: got %#v\nwant %#v", self, got, inPanel)
@@ -79,7 +79,7 @@ func TestStateInPanel(t *testing.T) {
 	}
 
 	// Without it, the panel's own tab, in no session.
-	t.Setenv(FromEnv, "")
+	t.Setenv(term.FromEnv, "")
 	alone := inPanel
 	alone.Current, alone.Home, alone.HomeDir = "", "20", ""
 	if got := StateOf(data, "20"); !reflect.DeepEqual(got, alone) {
@@ -95,7 +95,7 @@ func TestScreens(t *testing.T) {
 		{ID: 1, IsActive: true, Windows: []Window{
 			{ID: 10, SessionName: "gr", LastFocusedAt: 5},
 			{ID: 11, SessionName: "gr", LastFocusedAt: 9},
-			{ID: 12, SessionName: "gr", LastFocusedAt: 20, UserVars: map[string]string{dockVar: "1"}},
+			{ID: 12, SessionName: "gr", LastFocusedAt: 20, UserVars: map[string]string{term.DockVar: "1"}},
 			{ID: 13, SessionName: "gr", LastFocusedAt: 30, UserVars: map[string]string{"kspaces_form": "1"}},
 			// The picker's overlay, which has focus.
 			{ID: 14, SessionName: "gr", LastFocusedAt: 40, IsActive: true, UserVars: picker},
@@ -168,7 +168,7 @@ func TestStatuses(t *testing.T) {
 		{ID: 2, Windows: []Window{
 			{ID: 20, SessionName: "kitty", UserVars: map[string]string{status.AtVar: `{"records": {"": ["done", 300]}}`}, ProgramStatus: []status.Record{{State: "done", App: "make"}}},
 			{ID: 21, Title: "scratch", ProgramStatus: []status.Record{{State: "error", Msg: "exit 1"}}},
-			{ID: 22, SessionName: "kitty", UserVars: map[string]string{dockVar: "1"}, ProgramStatus: []status.Record{{State: "blocked"}}},
+			{ID: 22, SessionName: "kitty", UserVars: map[string]string{term.DockVar: "1"}, ProgramStatus: []status.Record{{State: "blocked"}}},
 		}},
 	}}}
 

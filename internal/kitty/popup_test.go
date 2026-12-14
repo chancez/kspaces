@@ -118,7 +118,7 @@ func TestActionInPanel(t *testing.T) {
 	if err := Action("launch", "--type=tab"); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(FromEnv, "11")
+	t.Setenv(term.FromEnv, "11")
 	if err := Action("launch", "--type=tab"); err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestActionKeptInPanel(t *testing.T) {
 	defer func(d time.Duration) { leaveWait = d }(leaveWait)
 	leaveWait = 0
 	calls := fakeKitten(t, `[{"tabs": [{"windows": [{"id": 11}]}]}, {"is_focused": true, "tabs": [{"windows": [{"id": 20}]}]}]`, "")
-	t.Setenv(FromEnv, "11")
+	t.Setenv(term.FromEnv, "11")
 	if err := Action("launch", "--type=tab"); err == nil || err.Error() != "kitty did not move its focus to window 11, so this panel would have taken the session" {
 		t.Errorf("kept in the panel: %v", err)
 	}
@@ -163,7 +163,7 @@ func TestLeavePanel(t *testing.T) {
 	if err := LeavePanel(); err != nil || calls() != nil {
 		t.Fatalf("outside a panel: %v, %q", err, calls())
 	}
-	t.Setenv(FromEnv, "11")
+	t.Setenv(term.FromEnv, "11")
 	for range 2 {
 		if err := LeavePanel(); err != nil {
 			t.Fatal(err)

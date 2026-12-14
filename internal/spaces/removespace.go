@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/term"
 )
 
@@ -164,7 +163,7 @@ func RemoveSpace(cfg config.Config, ref string, fate Fate) error {
 	for _, s := range r.Sessions {
 		if state.Windows[s] > 0 {
 			if fate == FateLeave {
-				errs = append(errs, term.Current().MarkSession(s, kitty.KeepVar, string(KeepClosed)))
+				errs = append(errs, term.Current().MarkSession(s, term.KeepVar, string(KeepClosed)))
 			}
 			if err := CloseSession(s); err != nil {
 				errs = append(errs, err)

@@ -11,7 +11,7 @@ import (
 // The session to go back to is the one focused most recently other than the focused window's, docks left
 // out, the first by name of equal times, in a space or not.
 func TestRecentSession(t *testing.T) {
-	t.Setenv(kitty.FromEnv, "")
+	t.Setenv(term.FromEnv, "")
 	dock := map[string]string{"kspaces": "1"}
 	// Each tab has a dock, focused last of all, in notes, which has no other window. The focused window is
 	// the active one of the active tab.

@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/chancez/kspaces/internal/config"
-	"github.com/chancez/kspaces/internal/kitty"
 	"github.com/chancez/kspaces/internal/logs"
 	"github.com/chancez/kspaces/internal/term"
 )
@@ -212,7 +211,7 @@ func settleKept(cfg config.Config, st *ProviderState, data term.Snapshot, now ti
 		}
 		// Unmarked first: listed no longer, a marked window would be left out of what the provider is told.
 		if hasWindows(data, name) {
-			errs = append(errs, term.Current().MarkSession(name, kitty.KeepVar, ""))
+			errs = append(errs, term.Current().MarkSession(name, term.KeepVar, ""))
 		}
 		errs = append(errs, setKept(cfg.SessionsDir, name, nil))
 	}
@@ -297,10 +296,10 @@ func keepSession(cfg config.Config, session string, mode KeepMode, ask bool, the
 	// Marked before the provider ends anything: a window whose program ends closes on its own, and the saver
 	// and whatever ends a window's multiplexer session as it closes have to see it is kept by then.
 	undo := func(err error) error {
-		_ = term.Current().MarkSession(session, kitty.KeepVar, "")
+		_ = term.Current().MarkSession(session, term.KeepVar, "")
 		return errors.Join(err, setKept(cfg.SessionsDir, session, nil))
 	}
-	if err := term.Current().MarkSession(session, kitty.KeepVar, string(mode)); err != nil {
+	if err := term.Current().MarkSession(session, term.KeepVar, string(mode)); err != nil {
 		return undo(err)
 	}
 	if keeps {
@@ -427,7 +426,7 @@ func CloseSessionAs(cfg config.Config, session string, mode KeepMode, fate Fate)
 	if mode != "" {
 		return keepSession(cfg, session, mode, keeps, end)
 	}
-	if err := term.Current().MarkSession(session, kitty.KeepVar, string(KeepClosed)); err != nil {
+	if err := term.Current().MarkSession(session, term.KeepVar, string(KeepClosed)); err != nil {
 		return err
 	}
 	return errors.Join(end(), term.Current().CloseSession(session))

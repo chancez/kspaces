@@ -164,7 +164,7 @@ func savedNodeOf(n *rex.Node, blocks []rex.Block, st store, l listing, resume fu
 		b.Label = label
 	}
 	for k, v := range st.Vars[n.BlockID] {
-		if k != kitty.KeepVar {
+		if k != term.KeepVar {
 			b.Vars[k] = v
 		}
 	}
