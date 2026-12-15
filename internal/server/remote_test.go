@@ -3,8 +3,11 @@ package server
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // fakeSSH puts an ssh on PATH that runs script, with what it was run with in $ARGS_FILE.
@@ -66,3 +69,32 @@ type stdio struct{}
 func (stdio) Read(b []byte) (int, error)  { return os.Stdin.Read(b) }
 func (stdio) Write(b []byte) (int, error) { return os.Stdout.Write(b) }
 func (stdio) Close() error                { return os.Stdin.Close() }
+
+// Closing the connection ends what ssh started, as its ProxyCommand: ssh, killed, cannot hang it up, and a
+// proxy such as aws ec2-instance-connect open-tunnel outlives it for good.
+func TestRemoteCloseEndsProxy(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "pid")
+	fakeSSH(t, "sleep 300 </dev/null >/dev/null 2>&1 & echo $! > "+pidFile+"\nwait")
+	conn, err := dialSSH("white", "kspaces")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pid int
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		b, _ := os.ReadFile(pidFile)
+		if pid, err = strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the fake ssh did not start its proxy")
+		}
+	}
+	t.Cleanup(func() { syscall.Kill(pid, syscall.SIGKILL) })
+	conn.Close()
+	// Once dead the proxy is reparented and reaped, which takes a moment.
+	for deadline := time.Now().Add(5 * time.Second); syscall.Kill(pid, 0) == nil; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the proxy outlived ssh")
+		}
+	}
+}

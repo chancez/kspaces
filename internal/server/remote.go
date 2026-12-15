@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"syscall"
 )
 
 // NewRemote is a client of the server on another machine, reached by `ssh DEST KSPACES server proxy`,
@@ -25,9 +26,11 @@ func sshArgs(dest, kspaces string) []string {
 		dest, kspaces, "server", "proxy"}
 }
 
-// dialSSH runs ssh to the server on dest, its stdin and stdout the connection.
+// dialSSH runs ssh to the server on dest, its stdin and stdout the connection. ssh leads a process group of
+// its own, for end to kill what it starts, such as a ProxyCommand, with it.
 func dialSSH(dest, kspaces string) (io.ReadWriteCloser, error) {
 	cmd := exec.Command("ssh", sshArgs(dest, kspaces)...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -74,13 +77,13 @@ func (p *pipeConn) Close() error {
 	return nil
 }
 
-// end closes the command's stdin, which ends the proxy there and ssh with it, killing it too when kill, and
-// waits for it.
+// end closes the command's stdin, which ends the proxy there and ssh with it, killing its process group too
+// when kill, and waits for it. ssh hangs up its ProxyCommand when it exits, but killed it cannot.
 func (p *pipeConn) end(kill bool) {
 	p.once.Do(func() {
 		p.in.Close()
 		if kill {
-			p.cmd.Process.Kill()
+			syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
 		}
 		p.cmd.Wait()
 	})
