@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/chancez/kspaces/internal/logs"
@@ -110,7 +111,7 @@ func Forward(ctx context.Context, name, host, dest, kspaces, local string) {
 func forward(ctx context.Context, name, host, dest, kspaces, local string) error {
 	opts := []string{"-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3"}
 	var stderr bytes.Buffer
-	prep := exec.CommandContext(ctx, "ssh", append(opts, dest, kspaces, "mirror", "prepare", name)...)
+	prep := sshCommand(ctx, append(opts, dest, kspaces, "mirror", "prepare", name)...)
 	prep.Stderr = &stderr
 	out, err := prep.Output()
 	if err != nil {
@@ -123,10 +124,19 @@ func forward(ctx context.Context, name, host, dest, kspaces, local string) error
 		args = append(args, "-L", LocalRexSocket(host)+":"+rexSocket)
 	}
 	stderr.Reset()
-	cmd := exec.CommandContext(ctx, "ssh", append(args, dest)...)
+	cmd := sshCommand(ctx, append(args, dest)...)
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	return nil
+}
+
+// sshCommand runs ssh with args until ctx is done, in a process group of its own, which ctx's end kills: ssh
+// hangs up what it starts, such as a ProxyCommand, when it exits, but killed it cannot.
+func sshCommand(ctx context.Context, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "ssh", args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	return cmd
 }
